@@ -1,6 +1,7 @@
 extends Node
 
 signal screen_mode_changed
+signal interface_style_changed
 
 const AUDIO_BUSES := [&"Master", &"Music", &"SFX"]
 
@@ -24,6 +25,17 @@ func set_fullscreen(enabled: bool) -> void:
  config.set_value("screen", "fullscreen", is_fullscreen())
  _save()
  screen_mode_changed.emit()
+
+func interface_style() -> String:
+ var value = config.get_value("graphics", "interface_style", "modern")
+ return value if value in ["modern", "urban_dead"] else "modern"
+
+func set_interface_style(style: String) -> void:
+ var value := "urban_dead" if style == "urban_dead" else "modern"
+ if value == interface_style(): return
+ config.set_value("graphics", "interface_style", value)
+ _save()
+ interface_style_changed.emit()
 
 func toggle_fullscreen() -> void:
  set_fullscreen(not is_fullscreen())

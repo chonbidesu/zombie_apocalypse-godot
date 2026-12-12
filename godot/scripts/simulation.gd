@@ -652,8 +652,12 @@ func consume(a: Dictionary, item: Dictionary) -> void:
  if a.equipped == item.uid: a.equipped = -1
  a.inventory.erase(item)
 
+func weapon_for_action(a: Dictionary, data: Dictionary = {}) -> Dictionary:
+ var uid: int = int(data.get("uid",a.equipped))
+ return item_by_uid(a,uid)
+
 func uses_newspaper(a: Dictionary, command: String, data: Dictionary) -> bool:
- return a.human and command == "attack" and not data.get("unarmed",false) and item_by_uid(a,a.equipped).get("kind","") == "newspaper"
+ return a.human and command == "attack" and not data.get("unarmed",false) and weapon_for_action(a,data).get("kind","") == "newspaper"
 
 func cost(a: Dictionary, command: String, target_id: int = -1, data: Dictionary = {}) -> int:
  if command == "view_map": return 0
@@ -729,7 +733,7 @@ func reason(a: Dictionary, command: String, target_id: int = -1, data: Dictionar
   if command in ["attack", "bite", "heal", "request", "give"] and t.down: return "That character is down."
   if command in ["attack","bite"]:
    if a.id == t.id or (a.human == t.human and not uses_newspaper(a,command,data)): return "Choose a character on the other side."
-   var weapon = item_by_uid(a,a.equipped) if command == "attack" and not data.get("unarmed",false) else {}
+   var weapon = weapon_for_action(a,data) if command == "attack" and not data.get("unarmed",false) else {}
    if a.human and not weapon.is_empty() and C.ITEMS[weapon.kind].has("capacity") and weapon.ammo == 0: return "The %s is empty. Reload or switch weapons." % C.ITEMS[weapon.kind].name.to_lower()
   if command == "heal":
    if t.hp >= max_hp(t) and not t.infected: return "Already at full health."
@@ -756,7 +760,7 @@ func reason(a: Dictionary, command: String, target_id: int = -1, data: Dictionar
    if command == "equip" and not a.human and item.kind not in C.ZOMBIE_MELEE_ITEMS: return "Zombies can only wield a crowbar, baseball bat or length of pipe."
    if command == "equip" and not C.ITEMS[item.kind].has("damage"): return "This item is used by its action button."
   "reload":
-   var weapon = item_by_uid(a,a.equipped)
+   var weapon = weapon_for_action(a,data)
    if weapon.is_empty() or not C.ITEMS[weapon.kind].has("capacity"): return "Equip a firearm first."
    var def = C.ITEMS[weapon.kind]
    if weapon.ammo >= def.capacity: return "The firearm is already loaded."
@@ -875,7 +879,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
  var attack_hit = false
  var initial_target_hp = actors[target_id].hp if target_id >= 0 else -1
  var initial_barricade_strength = barricade_strength(b)
- var attack_weapon = item_by_uid(a,a.equipped) if narrate and command == "attack" and not data.get("unarmed",false) else {}
+ var attack_weapon = weapon_for_action(a,data) if narrate and command == "attack" and not data.get("unarmed",false) else {}
  var firearm_attack = not attack_weapon.is_empty() and C.ITEMS[attack_weapon.kind].has("capacity")
  var name = "You" if a.id == 0 else (display_name(a) if narrate else "")
  var text = ""
@@ -924,7 +928,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
   "attack","bite":
    var t = actors[target_id]
    if a.grasp_target >= 0 and a.grasp_target != target_id: clear_grasp(a)
-   var weapon = item_by_uid(a,a.equipped) if command == "attack" and not data.get("unarmed",false) else {}
+   var weapon = weapon_for_action(a,data) if command == "attack" and not data.get("unarmed",false) else {}
    if not a.human and not weapon.is_empty() and weapon.kind not in C.ZOMBIE_MELEE_ITEMS: weapon = {}
    var stats = attack_stats(a,t,command,weapon)
    var fragile = false
@@ -1030,7 +1034,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
    if narrate: text = "%s as %s." % [action_phrase(a,"rise","rises"),"a survivor" if a.human else "a zombie"]
   "search": text = _search(a,b,name,str(data.get("store","")),narrate)
   "reload":
-   var weapon = item_by_uid(a,a.equipped)
+   var weapon = weapon_for_action(a,data)
    var def = C.ITEMS[weapon.kind]
    weapon.ammo = mini(def.capacity,weapon.ammo+def.reload_amount)
    consume(a,item_kind(a,def.ammo_kind))
@@ -1992,7 +1996,7 @@ func barricade_material(b: Dictionary) -> String:
  return materials[rng.randi_range(0,materials.size()-1)]
 
 func barricade_attack_stats(a: Dictionary, data: Dictionary = {}) -> Dictionary:
- var weapon = item_by_uid(a,a.equipped) if not data.get("unarmed",false) else {}
+ var weapon = weapon_for_action(a,data) if not data.get("unarmed",false) else {}
  var ineffective = {"hit":0,"structural":0.0,"weapon":weapon}
  if data.get("attack","") == "bite": return ineffective
  if not weapon.is_empty():

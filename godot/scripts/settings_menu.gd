@@ -9,6 +9,7 @@ const CREAM := Color("ece4ca")
 
 var settings: Settings
 var screen_mode: OptionButton
+var interface_style: OptionButton
 
 func _ready() -> void:
  settings = get_node("/root/PlayerSettings") as Settings
@@ -16,7 +17,12 @@ func _ready() -> void:
  mouse_filter = Control.MOUSE_FILTER_STOP
 
  var ui_theme := Theme.new()
- ui_theme.default_font = FONT
+ if settings.interface_style() == "urban_dead":
+  var classic_font := SystemFont.new()
+  classic_font.font_names = PackedStringArray(["Trebuchet MS", "Verdana"])
+  ui_theme.default_font = classic_font
+ else:
+  ui_theme.default_font = FONT
  ui_theme.default_font_size = 22
  ui_theme.set_color("font_color", "Label", CREAM)
  theme = ui_theme
@@ -70,6 +76,22 @@ func _ready() -> void:
  settings.screen_mode_changed.connect(_sync_screen_mode)
  _sync_screen_mode()
 
+ var style_row := HBoxContainer.new()
+ content.add_child(style_row)
+ var style_label := Label.new()
+ style_label.text = "Interface skin"
+ style_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ style_row.add_child(style_label)
+ interface_style = OptionButton.new()
+ interface_style.name = "InterfaceStyle"
+ interface_style.accessibility_name = "Interface skin"
+ interface_style.custom_minimum_size = Vector2(220, 46)
+ interface_style.add_item("Modern")
+ interface_style.add_item("Urban Dead Classic")
+ interface_style.select(1 if settings.interface_style() == "urban_dead" else 0)
+ interface_style.item_selected.connect(func(index: int): settings.set_interface_style("urban_dead" if index == 1 else "modern"))
+ style_row.add_child(interface_style)
+
  var divider := HSeparator.new()
  content.add_child(divider)
  var audio := GridContainer.new()
@@ -77,7 +99,7 @@ func _ready() -> void:
  audio.add_theme_constant_override("h_separation", 20)
  audio.add_theme_constant_override("v_separation", 16)
  content.add_child(audio)
- var controls: Array[Control] = [screen_mode]
+ var controls: Array[Control] = [screen_mode, interface_style]
  controls.append(_volume_row(audio, &"Master", "Master volume"))
  controls.append(_volume_row(audio, &"Music", "Music"))
  controls.append(_volume_row(audio, &"SFX", "Sound effects"))
