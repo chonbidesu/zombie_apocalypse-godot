@@ -66,6 +66,10 @@ func _turn(s, a: Dictionary) -> int:
 	if a.down:
 		s._try(a, "stand")
 		return 0
+	var player: Dictionary = s.player()
+	if s.hostile_survivor(a) and not player.down and s.nearby(a,player):
+		if s.weapon_for_action(a).get("kind","") != "newspaper" and s._try(a,"attack",player.id): return 0
+		if s._try(a,"reload") or s._try(a,"attack",player.id,{"unarmed":true}): return 0
 	if s.npc_local_awareness: s.observe_npc_landmarks(a)
 	s._maybe_speak(a)
 	_context = prepared
@@ -227,6 +231,7 @@ func _medical_choices(s, a: Dictionary, here: Dictionary, present: Array, contex
 		var diagnosis: bool = s.has_skill(a, "diagnosis")
 		for other in present:
 			if not other.human or other.down or (other.hp > s.max_hp(other) - 8 and not other.infected): continue
+			if other.id == 0 and s.hostile_survivor(a): continue
 			if other.id != a.id and not diagnosis and other.hp > 40 and not other.infected: continue
 			var role_bonus: float = 0.25 if a.job in ["Doctor", "Medic"] and other.id != a.id else 0.0
 			var heal: float = Desire.heal(float(other.hp) / s.max_hp(other), 0.95 if other.infected else 0.0)

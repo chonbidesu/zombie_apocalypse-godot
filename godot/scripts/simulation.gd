@@ -86,6 +86,7 @@ const BRAIN_ROT_REVIVAL_BLOCKED = "Brain Rot requires a powered NecroTech lab an
 const BRAIN_ROT_EXTRACTION_BLOCKED = "Brain Rot prevents DNA extraction."
 const DNA_SCAN_DAILY_BLOCKED = "Scan failed: this zombie has already been scanned. Try again after midnight or after it dies and stands up again."
 const CORPSE_REVIVAL_BLOCKED = "You cannot revive that body."
+const SURVIVOR_HOSTILITY_MINUTES = 3 * 1440
 var metrics: Dictionary = {"attacks":0, "deaths":0, "revivals":0, "npc_actions":0}
 
 func start(seed_value: int = DEFAULT_SEED, occupation: String = "Volunteer", config: Dictionary = {}) -> String:
@@ -598,6 +599,28 @@ func dna_target(a: Dictionary, preferred: int = -1) -> int:
   if fresh < 0: fresh = other.id
  return fresh if fresh >= 0 else (unscanned if unscanned >= 0 else fallback)
 
+func player_action_target(command: String, target: int, data: Dictionary) -> int:
+ var p := player()
+ if command == "extract": return dna_target(p,target)
+ if not data.get("classic_stack",false): return target
+ var next_zombie: int = -1
+ var order: int = 0
+ var next_body: int = -1
+ for actor: Dictionary in occupants(current_block(p),p.inside):
+  if actor.id == p.id: continue
+  if actor.down:
+   if command == "dump": return actor.id
+   if command == "feed" and not actor.human and int(actor.get("fed",0)) < 10: return actor.id
+   if next_body < 0 and (command == "feed" or not actor.human): next_body = actor.id
+  elif not actor.human:
+   var position: int = int(actor.get("tagged_step",0)) if actor.tagged_until > minute else -1
+   if next_zombie < 0 or position < order:
+    next_zombie = actor.id
+    order = position
+ if command in ["attack","heal"]: return next_zombie
+ if command == "revive" and next_zombie >= 0: return next_zombie
+ return next_body
+
 func _relocate(a: Dictionary, from: int, to: int) -> void:
  if from == to: return
  for id in scent_trackers.keys():
@@ -746,7 +769,9 @@ func reason(a: Dictionary, command: String, target_id: int = -1, data: Dictionar
   if not nearby(a, t): return "That character is not within reach."
   if command in ["attack", "bite", "heal", "request", "give"] and t.down: return "That character is down."
   if command in ["attack","bite"]:
-   if a.id == t.id or (a.human == t.human and not uses_newspaper(a,command,data)): return "Choose a character on the other side."
+   var survivor_attack: bool = command == "attack" and a.human and t.human and (
+    (a.id == 0 and t.id > 0) or (t.id == 0 and hostile_survivor(a)))
+   if a.id == t.id or (a.human == t.human and not survivor_attack and not uses_newspaper(a,command,data)): return "Choose a character on the other side."
    var weapon = weapon_for_action(a,data) if command == "attack" and not data.get("unarmed",false) else {}
    if a.human and not weapon.is_empty() and C.ITEMS[weapon.kind].has("capacity") and weapon.ammo == 0: return "The %s is empty. Reload or switch weapons." % C.ITEMS[weapon.kind].name.to_lower()
   if command == "heal":
@@ -841,7 +866,7 @@ func reason(a: Dictionary, command: String, target_id: int = -1, data: Dictionar
 func act(command: String, target_id: int = -1, data: Dictionary = {}) -> Dictionary:
  if resting: return {"ok":false, "message":"Cancel rest before acting."}
  var p = player()
- if command == "extract": target_id = dna_target(p, target_id)
+ target_id = player_action_target(command,target_id,data)
  var rejection = reason(p, command, target_id, data)
  if not rejection.is_empty():
   if rejection == BRAIN_ROT_REVIVAL_BLOCKED: start_scent_trail(actors[target_id],p)
@@ -888,7 +913,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
  a.last_action = command
  var b = current_block(a)
  var origin = {"x":a.x, "y":a.y, "inside":a.inside}
- var friendly = a.human == player().human
+ var friendly = a.human == player().human and not hostile_survivor(a)
  var critical = false
  var attack_hit = false
  var initial_target_hp = actors[target_id].hp if target_id >= 0 else -1
@@ -944,6 +969,8 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
    if a.grasp_target >= 0 and a.grasp_target != target_id: clear_grasp(a)
    var weapon = weapon_for_action(a,data) if command == "attack" and not data.get("unarmed",false) else {}
    if not a.human and not weapon.is_empty() and weapon.kind not in C.ZOMBIE_MELEE_ITEMS: weapon = {}
+   var survivor_attack: bool = a.human and t.human and weapon.get("kind","") != "newspaper"
+   var new_hostiles: int = _witness_survivor_attack(a,b) if a.id == 0 and survivor_attack else 0
    var stats = attack_stats(a,t,command,weapon)
    var fragile = false
    set_pose(a,"attack")
@@ -964,7 +991,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
     var actual = mini(t.hp,damage)
     t.hp -= actual
     if t.id == 0 and actual > 0: player_damaged.emit(actual,t.human)
-    a.xp += actual
+    a.xp += actual/2 if survivor_attack else actual
     set_pose(t,"hurt")
     if narrate: text = "%s %s for %d damage." % [action_phrase(a,"bite","bites") if command == "bite" else action_phrase(a,"hit","hits"),display_name(t),actual]
     if weapon.get("kind","") == "fuel_can":
@@ -989,7 +1016,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
      if narrate: text += " The pool cue splinters and breaks."
     if t.hp <= 0:
      var penalty = 5 if not t.human and has_skill(a,"headshot") else 0
-     a.xp += 10
+     a.xp += 5 if survivor_attack else 10
      if t.human and has_skill(a,"scent_fear"): a.xp += 10
      die(t,penalty)
      critical = true
@@ -999,6 +1026,8 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
     if a.grasp_target == target_id and rng.randf() < 0.5:
      clear_grasp(a)
      if narrate: text += " The grasp slips free."
+   if narrate and new_hostiles > 0:
+    text += " A survivor turns hostile." if new_hostiles == 1 else " %d survivors turn hostile." % new_hostiles
   "heal":
    var t = actors[target_id]
    var healing = (10 if has_skill(a,"first_aid") else 5)+(5 if has_skill(a,"surgery") and a.inside and b.type in ["hospital","infirmary"] and powered(b) else 0)
@@ -1767,7 +1796,7 @@ func threats() -> bool:
  var p = player()
  if p.down: return false
  for a in occupants(current_block(p), p.inside):
-  if a.id != 0 and a.human != p.human and not a.down: return true
+  if a.id != 0 and not a.down and (a.human != p.human or hostile_survivor(a)): return true
  return false
 
 func begin_rest(amount: int) -> String:
@@ -2030,7 +2059,7 @@ func melee_break_chance(item: Dictionary) -> float:
  return float(C.ITEMS[item.kind].get("break_on_hit",0.0))
 
 func action_feedback(a: Dictionary, command: String, target: int = -1, data: Dictionary = {}, context_only: bool = false) -> String:
- if command == "extract" and a.id == 0: target = dna_target(a, target)
+ if a.id == 0: target = player_action_target(command,target,data)
  var why = reason(a, command, target, data, context_only)
  if command == "extract" and why in [DNA_SCAN_DAILY_BLOCKED, BRAIN_ROT_EXTRACTION_BLOCKED]: return ""
  # Entry remains an attempt the player can make, with feedback on rejection.
@@ -2268,14 +2297,31 @@ func speak(a: Dictionary, line: String) -> bool:
  a.speech = line
  a.speech_until = now()+6.0
  var text = "%s: %s" % [display_name(a),line]
- log_event(text,"ALLY" if a.human == player().human else "ENEMY",a.id,"speech")
+ log_event(text,"ALLY" if a.human == player().human and not hostile_survivor(a) else "ENEMY",a.id,"speech")
  return true
 
 func trust_level(npc: Dictionary, helper: Dictionary) -> int:
+ if helper.id == 0:
+  var remaining: int = int(npc.get("hostile_to_player_until",0))-minute
+  if remaining > 0: return -ceili(100.0*remaining/SURVIVOR_HOSTILITY_MINUTES)
  return int(npc.trust.get(str(helper.id),0))
+
+func hostile_survivor(a: Dictionary) -> bool:
+ return a.id > 0 and a.human and player().human and int(a.get("hostile_to_player_until",0)) > minute
+
+func _witness_survivor_attack(attacker: Dictionary, site: Dictionary) -> int:
+ var new_hostiles: int = 0
+ for witness: Dictionary in occupants(site,attacker.inside):
+  if witness.id == attacker.id or not witness.human or witness.down: continue
+  if not hostile_survivor(witness): new_hostiles += 1
+  witness.trust.erase(str(attacker.id))
+  witness.hostile_to_player_until = minute+SURVIVOR_HOSTILITY_MINUTES
+  wake_npc(witness)
+ return new_hostiles
 
 func add_trust(npc: Dictionary, helper: Dictionary, amount: int) -> void:
  if npc.id == helper.id or not npc.human or not helper.human: return
+ if helper.id == 0 and hostile_survivor(npc): return
  npc.trust[str(helper.id)] = clampi(trust_level(npc,helper)+amount,0,100)
 
 func gain_local_trust(helper: Dictionary, b: Dictionary, amount: int) -> void:
@@ -2284,6 +2330,7 @@ func gain_local_trust(helper: Dictionary, b: Dictionary, amount: int) -> void:
 
 func trust_description(npc: Dictionary, helper: Dictionary) -> String:
  var value = trust_level(npc,helper)
+ if value < 0: return "Hostile to you"
  if value >= 60: return "Trusts you"
  if value >= 30: return "Growing trust"
  if value >= 15: return "Getting to know you"
@@ -2338,6 +2385,8 @@ func level(a: Dictionary) -> int:
  return maxi(1,a.human_skills.size()+a.zombie_skills.size())
 
 func initialize_actor(a: Dictionary) -> void:
+ a.hostile_to_player_until = int(a.get("hostile_to_player_until",0))
+ a.tagged_step = int(a.get("tagged_step",0))
  if not a.has("npc_necro_start"):
   a.npc_necro_start = a.id > 0 and a.job in ["NecroTech Lab Assistant", "Scientist", "Volunteer", "Engineer"]
  if a.get("sex","") not in ["male","female"]: a.sex = C.occupation_sex(a.job)

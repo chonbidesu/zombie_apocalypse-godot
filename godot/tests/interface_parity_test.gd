@@ -132,7 +132,7 @@ func _play() -> Dictionary:
 	_check(pistol.ammo == 6 and sim.item_by_uid(player,clip.uid).is_empty(),"Reload fills the pistol and consumes the magazine")
 
 	if classic:
-		_choose(_classic("ClassicAttackTarget"),zombie.id)
+		_choose(_classic("ClassicAttackTarget"),game.CLASSIC_ZOMBIE)
 		_choose(_classic("ClassicAttackWeapon"),pistol.uid)
 	else: await _select_actor(zombie.id)
 	await _act("attack","ClassicAttackButton",zombie.id)
@@ -149,21 +149,36 @@ func _play() -> Dictionary:
 	game.refresh()
 	if classic:
 		await _click(_inventory_item(zombie_aid),"Select a second first aid kit")
-		_choose(_classic("ClassicItemTargetSelect"),zombie.id)
+		_choose(_classic("ClassicItemTargetSelect"),game.CLASSIC_ZOMBIE)
 	else: await _select_actor(zombie.id)
 	await _act("heal","ClassicUseItem",zombie.id)
 	_check(zombie.hp > 38 and sim.item_by_uid(player,zombie_aid.uid).is_empty(),"Both interfaces can treat a standing zombie with first aid")
 	if classic:
-		await _click(_inventory_item(syringe),"Select revivification syringe")
-		_choose(_classic("ClassicItemTargetSelect"),zombie.id)
-	else: await _select_actor(zombie.id)
-	await _act("revive","ClassicUseItem",zombie.id)
+		_ready_action()
+		await _click(_inventory_item(syringe),"Use revivification syringe")
+	else:
+		await _select_actor(zombie.id)
+		await _act("revive","",zombie.id)
 	_check(zombie.human and zombie.down and sim.item_by_uid(player,syringe.uid).is_empty(),"Revive treats the same standing zombie")
 	outcomes.treatment = [ally.hp,zombie.human,zombie.down,player.ap]
 
-	await _act("say")
-	_check(game.modal == "message","Speak opens the communication form")
-	await _close_modal()
+	if classic:
+		var speech := _classic("ClassicText_say") as LineEdit
+		speech.text = "Stay inside tonight."
+		await _act("say")
+		_check(game.modal.is_empty() and player.speech == "Stay inside tonight." and speech.text.is_empty(),
+			"Classic speaks inline and clears the submitted draft")
+	else:
+		await _act("say")
+		_check(game.modal == "message","Modern opens the communication form")
+		var speech := game.overlay.find_children("*","LineEdit",true,false)[0] as LineEdit
+		speech.text = "Stay inside tonight."
+		for button: Button in game.overlay.find_children("*","Button",true,false):
+			if button.text != "Send / apply": continue
+			await _click(button,"Send speech")
+			break
+		_check(game.modal.is_empty() and player.speech == "Stay inside tonight.","Modern submits the same speech through its form")
+	outcomes.speech = [player.speech,player.ap]
 	await _click(_control("ClassicHistory","History"),"History")
 	_check(game.modal == "history","History opens the shared activity log")
 	await _close_modal()
@@ -193,9 +208,42 @@ func _play() -> Dictionary:
 	await _click(_control("ClassicMenu_3","RestButton"),"Wake")
 	_check(not sim.sleeping,"Wake returns to the dashboard")
 
+	ally.inside = false
+	var witness := _place_actor(3,true,50)
+	witness.inside = false
+	var bystander := _place_actor(4,true,50)
+	sim.reindex()
+	game.refresh()
+	if classic: _choose(_classic("ClassicAttackTarget"),ally.id)
+	else: await _select_actor(ally.id)
+	var ammo: int = pistol.ammo
+	await _act("attack","ClassicAttackButton",ally.id)
+	_check(pistol.ammo == ammo-1 and player.last_action == "attack","A human can attack another survivor from either interface")
+	_check(sim.hostile_survivor(ally) and sim.hostile_survivor(witness) and not sim.hostile_survivor(bystander) and sim.threats(),
+		"The victim and local witnesses turn hostile, while an NPC inside the mall does not")
+	_check(sim.trust_level(witness,player) == -100 and sim.reason(witness,"attack",player.id,{"unarmed":true},true).is_empty(),
+		"Witness hostility enables retaliation against the player")
+	witness.dormant = false
+	witness.ap = 50
+	witness.busy_until = sim.now()
+	sim._npc_turn(witness)
+	_check(witness.last_action == "attack","A hostile witness retaliates on their next turn")
+	var hostility_save := "user://interface-parity-hostility-%s.json" % ("classic" if classic else "modern")
+	var restored := Sim.new()
+	_check(sim.save_to(hostility_save) == OK and restored.load_from(hostility_save).is_empty(),"Witness hostility survives a save and load")
+	var restored_witness: Dictionary = restored.actors[witness.id]
+	var deadline: int = int(restored_witness.hostile_to_player_until)
+	_check(deadline == sim.minute+3*1440,"Hostility lasts three full game days")
+	restored.minute = deadline-2160
+	_check(restored.trust_level(restored_witness,restored.player()) == -50 and restored.hostile_survivor(restored_witness),
+		"Trust recovers gradually while the witness remains hostile")
+	restored.minute = deadline
+	_check(restored.trust_level(restored_witness,restored.player()) == 0 and not restored.hostile_survivor(restored_witness),
+		"The witness becomes neutral after three full days")
+	outcomes.survivor_combat = [ally.hp,player.hp,pistol.ammo,deadline]
+
 	player.human = false
 	player.zombie_skills = ["vigour_mortis","neck_lurch"]
-	ally.inside = false
 	sim.reindex()
 	outcomes.stand_health = []
 	outcomes.stand_ap = []

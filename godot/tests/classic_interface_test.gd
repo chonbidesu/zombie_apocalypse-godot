@@ -37,7 +37,7 @@ func _run() -> void:
 	block.generator_hp = C.GENERATOR_HP
 	block.fuel_until = sim.minute+100
 	_add_item("map")
-	_add_item("dna_extractor")
+	var scanner := _add_item("dna_extractor")
 	var shotgun := _add_item("shotgun")
 	var shell := _add_item("shotgun_shell")
 	var pistol_one := _add_item("pistol")
@@ -109,7 +109,7 @@ func _run() -> void:
 	game.refresh()
 	var targets := _classic("ClassicAttackTarget") as OptionButton
 	_check(targets.item_count == 3,"An empty equipped firearm allows nearby zombies and barricades as targets")
-	_choose(targets,nearby_zombie.id)
+	_choose(targets,game.CLASSIC_ZOMBIE)
 	_choose(_classic("ClassicAttackWeapon"),pistol_two.uid)
 	_ready_action()
 	_press("ClassicAttackButton")
@@ -135,33 +135,58 @@ func _run() -> void:
 		"A real inventory rebuild keeps the chosen drop item by ID")
 	_check(not game.page.get_node("ModernMallStore").visible,"Rebuilt Modern controls remain hidden in Classic")
 
+	var next_zombie: Dictionary = sim.actors[2]
+	next_zombie.x = p.x
+	next_zombie.y = p.y
+	next_zombie.inside = true
+	next_zombie.human = false
+	next_zombie.down = false
+	next_zombie.hp = 50
+	sim.reindex()
+	game.refresh()
+	_check((_classic("ClassicAttackTarget") as OptionButton).item_count == 3,"Two zombies still have one attack choice")
 	_ready_action()
-	_press("ClassicAction_extract")
+	_press("ClassicItem_%d" % scanner.uid)
 	var dna_event: Dictionary = sim.messages.back()
-	_check(dna_event.has("dna_report"),"Classic DNA sample finds the nearby zombie")
+	_check(dna_event.has("dna_report") and nearby_zombie.tagged_until > sim.minute and next_zombie.tagged_until <= sim.minute,
+		"Classic scanner directly samples the first unscanned zombie")
+	_check(sim.player_action_target("attack",-1,{"classic_stack":true}) == next_zombie.id,
+		"The scanned zombie moves behind the unscanned zombie in the stack")
 	_classic("ClassicEvents").meta_clicked.emit("dna:%d" % dna_event.id)
 	_check(game.modal == "dna","Classic event links open the DNA report")
 	game.modal = ""
+	sim.advance_steps(1)
 	game.refresh()
+	_ready_action()
+	_press("ClassicItem_%d" % scanner.uid)
+	_check(next_zombie.tagged_until > sim.minute,"The next use samples the next zombie in the stack")
+	block.type = "necrotech_lab"
+	p.human_skills.append("necronet")
+	game.refresh()
+	_ready_action()
+	_press("ClassicAction_scan")
+	_check(game.modal.is_empty() and _classic("NecroNetGrid").get_child_count() == 81 and sim.scan_cells[40].count == 2,
+		"Classic shows the nine-square-wide NecroNet grid inline, with both DNA tags counted")
+	await _capture_report("classic-necronet.png")
+	_press("ClassicReportClose")
 
 	var spare := _add_item("syringe")
 	var syringe := _add_item("syringe")
 	game.refresh()
-	_press("ClassicItem_%d" % syringe.uid)
-	_choose(_classic("ClassicItemTargetSelect"),nearby_zombie.id)
 	_ready_action()
-	_press("ClassicUseItem")
-	_check(nearby_zombie.human and nearby_zombie.down and _carried(spare) and not _carried(syringe),
-		"Classic revivifies a standing zombie using the chosen syringe")
+	_press("ClassicItem_%d" % syringe.uid)
+	_check(nearby_zombie.human and nearby_zombie.down and _carried(spare) and not _carried(syringe) and _classic("ClassicItemTargetSelect") == null,
+		"Classic revivifies the first standing zombie directly from the chosen syringe")
+	_ready_action()
+	_press("ClassicAction_DumpBody")
+	_check(not nearby_zombie.inside and next_zombie.inside,"Dump moves the next corpse outside without a target menu")
 	nearby_zombie.human = false
 	nearby_zombie.inside = false
 	p.inside = false
 	sim.reindex()
 	game.refresh()
-	_press("ClassicItem_%d" % spare.uid)
-	_choose(_classic("ClassicItemTargetSelect"),nearby_zombie.id)
 	_ready_action()
-	_press("ClassicUseItem")
+	_press("ClassicItem_%d" % spare.uid)
 	_check(nearby_zombie.human and nearby_zombie.down and not _carried(spare),"Classic can also revivify a downed zombie")
 
 	var flare := _add_item("flare_gun")
@@ -191,7 +216,9 @@ func _run() -> void:
 	var gift := _add_item("book")
 	game.refresh()
 	_press("ClassicItem_%d" % gift.uid)
-	_choose(_classic("ClassicNearbyTarget"),nearby_zombie.id)
+	_check(_classic("ClassicNearbyTarget") == null and _classic("ClassicTarget_request") != _classic("ClassicTarget_give"),
+		"Request and Give have their own target selectors")
+	_choose(_classic("ClassicTarget_give"),nearby_zombie.id)
 	_ready_action()
 	_press("ClassicAction_give")
 	_check(not _carried(gift) and not sim.item_kind(nearby_zombie,"book").is_empty(),
@@ -216,6 +243,21 @@ func _run() -> void:
 	_press("ClassicAttackButton")
 	_check(p.last_action == "bite","Classic dispatches a Bite rather than a claw attack")
 
+	p.zombie_skills.append("scent_death")
+	game.refresh()
+	_ready_action()
+	_press("ClassicAction_smell")
+	_check(game.modal.is_empty() and _classic("ScentDeathGrid").get_child_count() == 121,
+		"Classic shows Scent Death as an eleven-square-wide inline grid")
+	await _capture_report("classic-scent-death.png")
+	_press("ClassicReportClose")
+	_check(_classic("ClassicReport") == null,"Closing the inline report returns to the location view")
+	_check(str(_classic("ClassicQuit").text) == "Quit","Classic uses the Quit label")
+	_press("ClassicQuit")
+	_check(game.modal == "quit" and game.overlay.find_children("*","Button",true,false).filter(
+		func(button: Button): return button.text in ["Quit to Menu","Quit to Desktop"]).size() == 2,"Quit offers both destinations")
+	game.modal = ""
+	game.refresh()
 	_press("ClassicMenu_4")
 	_check(game.modal == "map","The dedicated Classic Map button still opens the city map")
 	_switch_style(original_style)
@@ -263,6 +305,13 @@ func _carried(item: Dictionary) -> bool:
 func _ready_action() -> void:
 	p.busy_until = sim.now()
 	game._update_action_controls()
+
+func _capture_report(filename: String) -> void:
+	var output := OS.get_environment("MALTON_PLAYTEST_OUTPUT")
+	if output.is_empty() or DisplayServer.get_name() == "headless": return
+	await process_frame
+	await RenderingServer.frame_post_draw
+	_check(root.get_texture().get_image().save_png(output.path_join(filename)) == OK,"Captured "+filename)
 
 func _use_item(item: Dictionary) -> void:
 	_ready_action()

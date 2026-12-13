@@ -29,7 +29,7 @@ static func command_reason(s,a: Dictionary, command: String, target: int, data: 
  var skill = {"feed":"digestion","drag":"feeding_drag","groan":"feeding_groan","bellow":"bellow","gesture":"flailing_gesture","smell":"scent_death","scout":"scout_safehouse","extract":"necro_employment"}.get(command,"")
  if not skill.is_empty() and not s.has_skill(a,skill): return "Requires "+C.SKILLS[skill].name+"."
  if command in ["feed","drag","groan","bellow","gesture","destroy_radio","smash_decorations","smell"] and a.human: return "This is an undead ability."
- if command == "gesture" and target >= s.actors.size(): return "Select a nearby character."
+ if command == "gesture" and (target >= s.actors.size() or (target >= 0 and not s.nearby(a,s.actors[target]))): return "Select a nearby character."
  if command in ["feed","drag","extract"]:
   if target < 0 or target >= s.actors.size() or not s.nearby(a,s.actors[target]): return "Select a nearby character."
   var t = s.actors[target]
@@ -44,14 +44,14 @@ static func command_reason(s,a: Dictionary, command: String, target: int, data: 
    if t.down and not t.human: return CORPSE_DRAG_BLOCKED
   if command == "extract":
    if t.human or t.down: return "Choose a standing zombie."
-   if s.item_kind(a,"dna_extractor").is_empty(): return "You need a DNA extractor."
+   if s.action_item(a,"dna_extractor",data).is_empty(): return "You need a DNA extractor."
    if t.tagged_until > s.minute: return s.DNA_SCAN_DAILY_BLOCKED
    if s.has_skill(t,"brain_rot"): return s.BRAIN_ROT_EXTRACTION_BLOCKED
  if command in ["install_radio","repair_radio","destroy_radio","decorate","smash_decorations","scout"] and (not a.inside or not s.is_building(b)): return "You must be inside."
  if command == "scout" and b.ruin >= 3: return "Repair this shelter before scouting it."
  if command in ["groan","bellow"] and s.occupants(b,a.inside).filter(func(t): return t.human and not t.down).is_empty(): return "You need living prey nearby to call a feeding horde."
  if command == "say" and not a.human and not s.has_skill(a,"death_rattle"): return "Death Rattle is needed for zombie speech."
- if command in ["tag","broadcast"] and data.has("text") and str(data.text).strip_edges().is_empty(): return "Enter a message first."
+ if command in ["say","tag","broadcast","phone"] and data.has("text") and str(data.text).strip_edges().is_empty(): return "Enter a message first."
  if command == "tag" and s.action_item(a,"spray_can",data).is_empty(): return "You need a spray can."
  if command == "install_radio":
   if b.radio: return "A transmitter is already installed."
@@ -165,6 +165,7 @@ static func perform(s,a: Dictionary, command: String, target: int, data: Diction
   "extract":
    var t = s.actors[target]
    t.tagged_until = (s.minute / 1440 + 1) * 1440
+   t.tagged_step = s.clock_step
    t.tagged_skills = t.human_skills.duplicate()
    t.tagged_skills.append_array(t.zombie_skills)
    a.xp += 4
