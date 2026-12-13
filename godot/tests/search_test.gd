@@ -103,7 +103,11 @@ func _initialize() -> void:
  check(is_equal_approx(s.item_search_chance(b,"first_aid_kit",p,"drugstore"),pharmacy_rate*2),"Bargain Hunting doubles mall yield")
  check(is_equal_approx(s.search_chance(b,p,"gun_store"),0.52) and absf(s.item_search_chance(b,"pistol_clip",p,"gun_store")-0.17) < 0.001,"Boosted lit mall gun store: fifty-two percent total, seventeen percent pistol magazines")
  check(absf(s.item_search_chance(b,"shotgun_shell",p,"gun_store")-0.17) < 0.001 and s.item_search_chance(b,"flak_jacket",p,"gun_store") == 0 and s.item_search_chance(b,"flare_gun",p,"gun_store") == 0,"Mall gun stores provide ammunition without police-only equipment")
+ b.generator = false
+ check(is_equal_approx(s.search_chance(b,p,"gun_store"),0.40),"Bargain Hunting makes intact unpowered malls better than ordinary unlit buildings")
  b.ruin = 1
+ check(is_equal_approx(s.search_chance(b,p,"gun_store"),0.01),"A dark damaged mall still gets no Bargain Hunting bonus")
+ b.generator = true
  check(is_equal_approx(s.search_chance(b,p,"gun_store"),0.1),"Ruin overrides Bargain Hunting and darkness")
  p.inside = false
  check(is_equal_approx(s.search_chance(b,p,"gun_store"),0.05) and not s.search_distribution(b,p,"gun_store").has("shotgun"),"Outside a mall uses outdoor odds and loot without store or skill bonuses")

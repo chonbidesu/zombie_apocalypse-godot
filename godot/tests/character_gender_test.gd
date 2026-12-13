@@ -8,7 +8,7 @@ var checks := 0
 
 class CaptureMenu extends "res://scripts/start_screen.gd":
  var captured: Sim
- func enter_game(simulation: Sim, _message: String, _new_game: bool = false) -> void:
+ func enter_game(simulation: Sim, _message: String, _new_game: bool = false, _loaded_slot: String = "") -> void:
   captured = simulation
 
 func check(ok: bool, message: String) -> void:

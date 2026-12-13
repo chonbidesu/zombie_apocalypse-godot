@@ -116,6 +116,10 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Widescreen and powered-ruin tests failed.' }
         & $GodotPath --headless --path $projectDirectory --script res://tests/minimap_movement_test.gd --log-file minimap-movement-tests.log
         if ($LASTEXITCODE -ne 0) { throw 'Minimap movement tests failed.' }
+        & $GodotPath --headless --path $projectDirectory --script res://tests/classic_interface_test.gd --log-file classic-interface-tests.log
+        if ($LASTEXITCODE -ne 0) { throw 'Classic interface tests failed.' }
+        & $GodotPath --headless --path $projectDirectory --script res://tests/interface_parity_test.gd --log-file interface-parity-tests.log
+        if ($LASTEXITCODE -ne 0) { throw 'Interface parity tests failed.' }
         & $GodotPath --path $projectDirectory --script res://tests/interface_test.gd --log-file interface-tests.log
         if ($LASTEXITCODE -ne 0) { throw 'Interface tests failed.' }
         & $GodotPath --path $projectDirectory --script res://tests/damage_feedback_test.gd --log-file damage-feedback-tests.log

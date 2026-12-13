@@ -6640,7 +6640,7 @@
   },
   "mall_stores": {
     "bookstore": {
-      "bargain_hunting": "Double intact powered odds; no bonus to ransacked/ruined or pitch-black rooms.",
+      "bargain_hunting": "Intact malls have 40% total find odds without power or 52% with power. Ransacked and ruined malls get no bonus.",
       "powered_shopping": {
         "book": 0.138101978511584,
         "newspaper": 0.0528470322326245,
@@ -6648,7 +6648,7 @@
       }
     },
     "drugstore": {
-      "bargain_hunting": "Double intact powered odds; no bonus to ransacked/ruined or pitch-black rooms.",
+      "bargain_hunting": "Intact malls have 40% total find odds without power or 52% with power. Ransacked and ruined malls get no bonus.",
       "powered_shopping": {
         "book": 0.052,
         "candy": 0.026,
@@ -6656,7 +6656,7 @@
       }
     },
     "gun_store": {
-      "bargain_hunting": "Double intact powered odds; no bonus to ransacked/ruined or pitch-black rooms.",
+      "bargain_hunting": "Intact malls have 40% total find odds without power or 52% with power. Ransacked and ruined malls get no bonus.",
       "powered_shopping": {
         "pistol": 0.04498,
         "pistol_clip": 0.08502,
@@ -6665,7 +6665,7 @@
       }
     },
     "hardware": {
-      "bargain_hunting": "Double intact powered odds; no bonus to ransacked/ruined or pitch-black rooms.",
+      "bargain_hunting": "Intact malls have 40% total find odds without power or 52% with power. Ransacked and ruined malls get no bonus.",
       "powered_shopping": {
         "crowbar": 0.0858,
         "fire_axe": 0.0416,
@@ -6677,14 +6677,14 @@
       }
     },
     "liquor": {
-      "bargain_hunting": "Double intact powered odds; no bonus to ransacked/ruined or pitch-black rooms.",
+      "bargain_hunting": "Intact malls have 40% total find odds without power or 52% with power. Ransacked and ruined malls get no bonus.",
       "powered_shopping": {
         "beer": 0.144444444444444,
         "wine": 0.115555555555556
       }
     },
     "sports": {
-      "bargain_hunting": "Double intact powered odds; no bonus to ransacked/ruined or pitch-black rooms.",
+      "bargain_hunting": "Intact malls have 40% total find odds without power or 52% with power. Ransacked and ruined malls get no bonus.",
       "powered_shopping": {
         "baseball_bat": 0.0511475409836066,
         "binoculars": 0.00852459016393443,
@@ -6698,7 +6698,7 @@
       }
     },
     "tech": {
-      "bargain_hunting": "Double intact powered odds; no bonus to ransacked/ruined or pitch-black rooms.",
+      "bargain_hunting": "Intact malls have 40% total find odds without power or 52% with power. Ransacked and ruined malls get no bonus.",
       "powered_shopping": {
         "gps_unit": 0.0175769696628264,
         "mobile_phone": 0.0956934170868426,

@@ -5,18 +5,18 @@ Searches use two independent rolls: first whether anything is found, then a weig
 | State | Total find chance |
 |---|---|
 | Intact, powered indoor building | 30% (NecroTech 28%; mall 26%) |
-| Intact, unpowered indoor building | 20% |
-| Unpowered dark indoor building, including ruins | 1% (prototype estimate for near-zero searching) |
+| Intact, unpowered indoor building | 20% in ordinary buildings, 40% in malls with Bargain Hunting |
+| Unpowered dark indoor building, including ruins | 1% (prototype estimate for near-zero searching), except intact malls with Bargain Hunting |
 | Ransacked/ruined building with enough light to search | 10%, overriding powered bonuses and Bargain Hunting |
 | Outside any building or on open ground | 5%, without mall bonuses |
 
 Dark search buildings are banks, cinemas, nightclubs, armouries and malls. Building exteriors and most open ground use the same street grab bag. Fort exercise yards and training grounds have separate tables, still with a 5% total find chance and no generator or lighting bonus. Exercise yards favor clothing and discarded items, with occasional sports gear or first aid; training grounds include tools and rare pistol magazines or shotgun shells. The shared street table excludes syringes, firearms and ammunition. Barracks include radios, first-aid kits, flashlights, binoculars and candy alongside books, beer and clothing; normal indoor lighting rules apply. Flashlights are inspectable, weigh 2%, and do not change building lighting or search bonuses. No entry is required for an outside search.
 
-Shopping selects a store's distribution inside a mall. Without Shopping, store selections are ignored. Bargain Hunting doubles intact indoor mall find odds: 26% becomes 52% when lit. Gun-store weights give approximately 17% each for magazines and shells with that boost. Targeted hardware searches include fuel, crowbars, axes and rare generators. Drugstores mainly supply first aid, with books and candy as minor supplies; an ordinary unlit hospital is a better FAK source than an ordinary mall drugstore.
+Shopping selects a store's distribution inside a mall. Without Shopping, store selections are ignored. Bargain Hunting gives intact indoor malls a 40% total find chance without power and 52% with power. Gun-store weights give approximately 17% each for magazines and shells in a powered mall with Bargain Hunting. Targeted hardware searches include fuel, crowbars, axes and rare generators. Drugstores mainly supply first aid, with books and candy as minor supplies.
 
 An unlit hospital finds FAKs at 17% per search. NT syringe rates are 12.5% unlit and 17.5% lit. Police departments favor ammunition and firearms, with flak jackets and flare guns absent from targeted mall gun stores. Found firearms are empty 25% of the time; otherwise they contain between one round and one less than capacity. Player narration reports their ammunition.
 
-Some approximate per-item percentages supplied in the design add up beyond the global find total. Global totals take precedence; loot weights preserve the requested relative priorities rather than promising incompatible individual rates. The lit NT and mall totals are chosen within the requested 25–33% range to reproduce the syringe and boosted gun-store examples. Total darkness takes precedence at 1%; otherwise ransacking or ruin sets a flat 10%. Standard unlit buildings remain at 20%.
+Some approximate per-item percentages supplied in the design add up beyond the global find total. Loot weights preserve the relative priorities within the global totals. The lit NT and mall totals are chosen within the requested 25–33% range to reproduce the syringe and boosted gun-store examples. Dark ransacked or ruined buildings have a 1% find chance, and ransacked or ruined buildings with enough light have a 10% find chance.
 
 The 100-item hard stop is additional to existing percentage encumbrance. Rejected searches spend no AP, consume no RNG and generate no items. Dropping or using an item restores eligibility if both limits permit collection. Low-level fixture creation and existing overloaded saves remain supported.
 

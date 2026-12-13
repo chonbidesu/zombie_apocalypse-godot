@@ -48,11 +48,14 @@ func _initialize() -> void:
  check(not s.skill_reason(p,"advanced_pistol").is_empty(),"Advanced training cannot bypass prerequisites")
  check(not s.skill_reason(p,"headshot").is_empty(),"Headshot cannot bypass level ten")
  for skill in ["advanced_pistol","advanced_shotgun","necronet","rend_flesh","bellow","infectious_bite"]:
-  var parent = {"advanced_pistol":"firearms","advanced_shotgun":"firearms","necronet":"necro_employment","rend_flesh":"vigour_mortis","bellow":"memories","infectious_bite":"digestion"}[skill]
+  var parent = {"advanced_pistol":"pistol_training","advanced_shotgun":"shotgun_training","necronet":"necro_employment","rend_flesh":"vigour_mortis","bellow":"memories","infectious_bite":"digestion"}[skill]
   check(not s.skill_reason(p,skill).is_empty(),"Root skill is required for "+skill)
+  if skill in ["advanced_pistol","advanced_shotgun"]:
+   p.human_skills = ["firearms"]
+   check(not s.learn(skill).is_empty(),"Basic Firearms Training cannot skip "+C.SKILLS[parent].name)
   p.human_skills = [parent] if C.SKILLS[parent].side == "human" else []
   p.zombie_skills = [parent] if C.SKILLS[parent].side == "zombie" else []
-  check(s.skill_reason(p,skill).is_empty(),"The table's bold skill unlocks "+skill)
+  check(s.skill_reason(p,skill).is_empty(),"The prerequisite skill unlocks "+skill)
   p.human_skills.clear()
   p.zombie_skills.clear()
  for pass_number in range(4):
@@ -74,7 +77,7 @@ func _initialize() -> void:
  check(hand.hit == 25 and hand.damage == 2 and bite.hit == 0 and not s.reason(p,"bite",t.id,{},true).is_empty(),"Bite is locked until Neck Lurch is learned")
  check(s.cost(p,"move") == 2 and s.cost(p,"stand") == 10,"Untrained zombies move for two AP and stand for ten")
  p.zombie_skills = ["death_lurch"]
- check(s.cost(p,"move") == 1 and s.cost(p,"stand") == 5,"Death Lurch improves movement and standing costs")
+ check(s.cost(p,"move") == 1 and s.cost(p,"stand") == 10,"Death Lurch discounts movement and leaves standing at ten AP")
  p.zombie_skills = ["lurching_gait","ankle_grab"]
  check(s.cost(p,"move") == 1 and s.cost(p,"stand") == 1,"Lurching Gait and Ankle Grab specialize in movement and standing")
  p.zombie_skills = ["vigour_mortis","neck_lurch","death_grip","tangling_grasp"]
@@ -206,6 +209,8 @@ func _initialize() -> void:
  p.scout_site = -1
  p.inventory.clear()
  s.give_item(p,"dna_extractor")
+ var other_side: bool = z.inside
+ z.inside = not p.inside
  t.zombie_skills.clear()
  ready(s,p)
  var xp = p.xp
@@ -213,11 +218,12 @@ func _initialize() -> void:
  check(not s.act("extract",t.id).ok,"DNA extraction requires NecroTech Employment")
  p.human_skills.append("necro_employment")
  t.zombie_skills.append("brain_rot")
- check(not s.act("extract",t.id).ok and p.xp == xp,"Brain Rot blocks DNA extraction outright")
+ var blocked_sample = s.act("extract",t.id)
+ check(not blocked_sample.ok and blocked_sample.message == s.BRAIN_ROT_EXTRACTION_BLOCKED and p.xp == xp,"Brain Rot blocks DNA extraction when no other zombie can be sampled")
  t.zombie_skills.clear()
- s.execute(p,"extract",t.id)
- check(t.tagged_until > s.minute and p.xp == xp+4,"DNA extraction marks a zombie and awards four XP")
+ check(s.act("extract",t.id).ok and t.tagged_until > s.minute and p.xp == xp+4,"DNA extraction marks a zombie and awards four XP")
  check(not s.reason(p,"extract",t.id).is_empty(),"Current DNA tag prevents repeated XP farming")
+ z.inside = other_side
  p.inventory.clear()
  s.give_item(p,"radio_transmitter")
  ready(s,p)
@@ -409,7 +415,7 @@ func scent_rules() -> void:
  survivor.inventory.clear()
  s.reindex()
  var description = s.location_description(p)
- check(description.contains("dying, 12 HP, infected"),"Zombie room text combines Scent Fear and Scent Blood")
+ check(description.contains("[12/50 HP] (dying, infected)"),"Zombie room text combines Scent Fear and Scent Blood")
  survivor.hp = 24
  check(s.survivor_condition(p,survivor) == "wounded","Scent Fear shows wounded below twenty-five HP")
  survivor.hp = 25

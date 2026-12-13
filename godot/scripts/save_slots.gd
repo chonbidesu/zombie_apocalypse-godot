@@ -35,7 +35,13 @@ func _ready() -> void:
  center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  content = VBoxContainer.new()
  var ui_theme := Theme.new()
- ui_theme.default_font = load("res://assets/fonts/PixelifySans.ttf")
+ var player_settings = get_node_or_null("/root/PlayerSettings")
+ if player_settings != null and player_settings.interface_style() == "urban_dead":
+  var classic_font := SystemFont.new()
+  classic_font.font_names = PackedStringArray(["Trebuchet MS", "Verdana"])
+  ui_theme.default_font = classic_font
+ else:
+  ui_theme.default_font = load("res://assets/fonts/PixelifySans.ttf")
  ui_theme.default_font_size = 20
  content.theme = ui_theme
  content.custom_minimum_size = Vector2(700,0)

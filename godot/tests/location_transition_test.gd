@@ -15,10 +15,12 @@ func _initialize() -> void:
 func run() -> void:
  var scene = load("res://main.tscn").instantiate()
  scene.initial_world_mode = "sandbox"
+ scene.get_node("GameMusic").free()
  root.add_child(scene)
  await process_frame
  scene.set_process(false)
  var sim = scene.sim
+ sim.sound_requested.disconnect(scene.game_sounds.play_effect)
  var p = sim.player()
  p.human = true; p.down = false; p.inside = false; p.x = 4; p.y = 4; p.ap = 50; p.busy_until = 0.0
  sim.reindex()
@@ -65,4 +67,6 @@ func run() -> void:
  scene._animate_scene_transition()
  check(scene.scene_transition.is_empty() and scene.page.get_node("EnvironmentArt/Artwork").scale == Vector2.ONE,"The exterior returns to its normal scale")
  print("LOCATION TRANSITION CHECKS: ",checks," FAILURES: ",failures)
+ scene.queue_free()
+ await process_frame
  quit(0 if failures == 0 else 1)

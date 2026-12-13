@@ -384,7 +384,7 @@
     "cost": 100,
     "requires": "",
     "min_level": 0,
-    "description": "Stand for 5 AP and move one square for 1 AP."
+    "description": "Move one square for 1 AP while undead."
   },
   "ankle_grab": {
     "name": "Ankle Grab",

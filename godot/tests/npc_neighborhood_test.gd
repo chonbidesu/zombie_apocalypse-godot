@@ -44,9 +44,10 @@ class ComparedSim extends Sim:
 
 	func _reference_light(a: Dictionary) -> Dictionary:
 		var best: Dictionary = {}
-		var distance: int = 4
-		for y in range(maxi(0, a.y - 3), mini(height, a.y + 4)):
-			for x in range(maxi(0, a.x - 3), mini(width, a.x + 4)):
+		var radius: int = 1 if npc_local_awareness and a.get("id", -1) > 0 else 3
+		var distance: int = radius + 1
+		for y in range(maxi(0, a.y - radius), mini(height, a.y + radius + 1)):
+			for x in range(maxi(0, a.x - radius), mini(width, a.x + radius + 1)):
 				var b: Dictionary = block_at(x, y)
 				var d: int = maxi(absi(x - a.x), absi(y - a.y))
 				if powered(b) and d < distance:
@@ -98,6 +99,12 @@ func _check_corner_cases(sim: ComparedSim) -> void:
 		site.generator_hp = Catalog.GENERATOR_HP
 		site.fuel_until = sim.minute + 1
 	sim.nearby_light(observer)
+	observer.id = 1
+	sim.nearby_light(observer)
+	sim.npc_local_awareness = false
+	sim.nearby_light(observer)
+	sim.npc_local_awareness = true
+	observer.erase("id")
 	sim.block_at(2, 0).fuel_until = sim.minute
 	sim.nearby_light(observer)
 	sim.block_at(0, 2).generator_hp = 0

@@ -1,4 +1,7 @@
 extends SceneTree
+
+const Sim = preload("res://scripts/simulation.gd")
+
 var checks = 0
 var failures = 0
 func check(value: bool, message: String) -> void:
@@ -13,12 +16,25 @@ func capture(path: String) -> void:
  await RenderingServer.frame_post_draw
  root.get_texture().get_image().save_png(path)
 func run() -> void:
+ root.get_node("PlayerSettings").config.set_value("graphics","interface_style","modern")
  var scene = load("res://main.tscn").instantiate()
- scene.initial_world_mode = "sandbox"
+ var sim := Sim.new()
+ sim.start()
+ scene.sim = sim
+ var p: Dictionary = sim.player()
+ var actor: Dictionary = sim.actors[1]
+ actor.x = p.x
+ actor.y = p.y
+ actor.inside = p.inside
+ actor.human = true
+ actor.down = false
+ actor.dormant = true
+ actor.hp = sim.max_hp(actor)
+ sim.reindex()
+ scene.get_node("GameMusic").free()
  root.add_child(scene)
- await process_frame
  scene.set_process(false)
- var p = scene.sim.player()
+ await process_frame
  var art = scene.page.get_node("EnvironmentArt")
  check(art.get_node("Artwork").stretch_mode == TextureRect.STRETCH_KEEP_ASPECT_COVERED and art.size.y == 572 and art.clip_contents,"Environment artwork covers the setting frame without distortion")
  check(scene.page.get_node("PlayerHealth").get_visible_line_count() == 1 and scene.page.get_node("PlayerEnergy").get_visible_line_count() == 1,"Personal HP/XP and AP values remain visible")
@@ -31,9 +47,12 @@ func run() -> void:
    var feet = entry.node.position.y+entry.node.size.y*bottom
    floor_ok = floor_ok and absf(feet-entry.ground) < 0.01
  check(floor_ok,"Visible feet remain on their ground line through animated frames")
- var first = scene.actor_buttons[0]
- var standing_feet = first.node.get_parent().position.y+first.ground+scene.page.get_node("SceneActors").position.y
- check(standing_feet >= scene.ENVIRONMENT_RECT.end.y-30 and standing_feet < scene.ENVIRONMENT_RECT.end.y,"Sprites stand on the foreground near the bottom of the full image")
+ var visible_actors: Array = scene.actor_buttons.filter(func(entry: Dictionary): return entry.id == actor.id)
+ check(not visible_actors.is_empty(),"The fixture survivor is visible on the environment art")
+ if not visible_actors.is_empty():
+  var first: Dictionary = visible_actors[0]
+  var standing_feet = first.node.get_parent().position.y+first.ground+scene.page.get_node("SceneActors").position.y
+  check(standing_feet >= scene.ENVIRONMENT_RECT.end.y-30 and standing_feet < scene.ENVIRONMENT_RECT.end.y,"Sprites stand on the foreground near the bottom of the full image")
  check(scene.actions_bottom <= 1040 and scene.log_view.position.x >= 1440 and scene.log_view.position.y+scene.log_view.size.y <= 1034,"Actions fit below the description with a separate full-height activity feed")
  scene.paused = false
  p.inventory.clear()
@@ -98,4 +117,6 @@ func run() -> void:
  check(scene.page.has_node("DarkEnvironment") and not scene.page.has_node("EnvironmentArt") and scene.action_controls.any(func(e): return e.command == "stand"),"Expanded darkness still hides the world while leaving standing available")
  await capture("res://tests/full_height_downed_preview.png")
  print("ENVIRONMENT/INVENTORY UI CHECKS: ",checks," FAILURES: ",failures)
+ scene.queue_free()
+ await process_frame
  quit(0 if failures == 0 else 1)

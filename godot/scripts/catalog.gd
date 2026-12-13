@@ -382,7 +382,7 @@ const SKILLS = {
   "cost": 100,
   "requires": "shopping",
   "min_level": 0,
-  "description": "Improve the total chance of finding items in malls."
+  "description": "Find items in intact malls 40% of the time without power and 52% with power."
  },
  "body_building": {
   "name": "Body Building",
@@ -443,7 +443,7 @@ const SKILLS = {
   "side": "human",
   "category": "military",
   "cost": 100,
-  "requires": "firearms",
+  "requires": "pistol_training",
   "min_level": 0,
   "description": "Add another 10 points to pistol accuracy."
  },
@@ -461,7 +461,7 @@ const SKILLS = {
   "side": "human",
   "category": "military",
   "cost": 100,
-  "requires": "firearms",
+  "requires": "shotgun_training",
   "min_level": 0,
   "description": "Add another 10 points to shotgun accuracy."
  },
@@ -751,7 +751,7 @@ const SKILLS = {
   "cost": 100,
   "requires": "",
   "min_level": 0,
-  "description": "Stand for 5 AP and move one square for 1 AP."
+  "description": "Move one square for 1 AP while undead."
  },
 "ankle_grab": {
   "name": "Ankle Grab",

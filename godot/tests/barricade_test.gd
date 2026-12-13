@@ -61,7 +61,7 @@ func _initialize() -> void:
   check(s.barricade_strength(b) == before,"Ineffective weapon does no structural damage: "+kind)
  for kind in C.ITEMS:
   var def = C.ITEMS[kind]
-  if def.get("damage",0) <= 0 or def.has("capacity") or def.get("ranged",false) or kind == "knife": continue
+  if def.get("damage",0) <= 0 or def.has("capacity") or def.get("ranged",false) or kind in ["knife","fuel_can"]: continue
   s.give_item(p,kind)
   p.equipped = p.inventory.back().uid
   var stats = s.barricade_attack_stats(p)

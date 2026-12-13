@@ -84,8 +84,9 @@ func run() -> void:
  office.type = "office"
  check(scene.map_art(b) == scene.map_art(office),"Office and lab map art share exactly the same texture")
  check(not scene.page.get_node("CityMinimap/MapTile_97").has_node("NecroTechLogo_97"),"Untrained survivor sees no NecroTech map logo")
- var outside = scene.page.get_children().filter(func(n): return n is TextureRect and n.texture != null and n.texture.resource_path.ends_with("office_outside.png"))
- check(outside.size() == 1,"Hidden lab exterior uses the exact office scene")
+ var outside: Texture2D = scene.page.get_node("EnvironmentArt/Artwork").texture
+ check(b.type == "necrotech_lab" and outside == scene.location_architecture.setting_for(scene.sim,office,false),
+  "The hidden lab and an office at the same coordinates use identical exterior artwork")
  p.human = false
  scene.refresh()
  check(not scene.page.get_node("CityMinimap/MapTile_97").has_node("NecroTechLogo_97"),"Untrained zombie also sees no logo")

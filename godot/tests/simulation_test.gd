@@ -104,7 +104,7 @@ func _initialize() -> void:
  check(not s.act("equip",-1,{"uid":inventory[0].uid}).ok,"Undead cannot equip")
  check(not s.act("stand").ok,"Death cooldown enforced")
  s.advance(30)
- check(s.act("stand").ok and not p.down and p.hp == 25,"Zombie rises")
+ check(s.act("stand").ok and not p.down and p.hp == 50,"Zombie rises with full health")
  check(p.ap == 49,"Ankle Grab reduces zombie standing cost")
  check(not s.has_skill(p,"construction"),"Human skill dormant as zombie")
  s.elapse(2.0)

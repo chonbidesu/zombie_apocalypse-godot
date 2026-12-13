@@ -656,6 +656,20 @@ func weapon_for_action(a: Dictionary, data: Dictionary = {}) -> Dictionary:
  var uid: int = int(data.get("uid",a.equipped))
  return item_by_uid(a,uid)
 
+func reload_weapon_for_ammo(a: Dictionary, ammo: Dictionary, preferred_uid: int) -> Dictionary:
+ var first: Dictionary = {}
+ for weapon: Dictionary in a.inventory:
+  var definition: Dictionary = C.ITEMS[weapon.kind]
+  if definition.get("ammo_kind","") != ammo.kind or weapon.ammo >= definition.capacity: continue
+  if weapon.uid == preferred_uid: return weapon
+  if first.is_empty(): first = weapon
+ return first
+
+func reload_ammo(a: Dictionary, kind: String, data: Dictionary) -> Dictionary:
+ if data.has("ammo_uid"):
+  return action_item(a,kind,{"uid":data.ammo_uid})
+ return item_kind(a,kind)
+
 func uses_newspaper(a: Dictionary, command: String, data: Dictionary) -> bool:
  return a.human and command == "attack" and not data.get("unarmed",false) and weapon_for_action(a,data).get("kind","") == "newspaper"
 
@@ -674,7 +688,7 @@ func cost(a: Dictionary, command: String, target_id: int = -1, data: Dictionary 
   "revive": return 10 if target_id >= 0 and target_id < actors.size() and has_skill(actors[target_id],"brain_rot") else 1
   "scout": base = 30
   "bellow": base = 10 if occupants(current_block(a),a.inside).filter(func(t): return t.human and not t.down).size() >= 25 else 1
-  "stand": base = (1 if has_skill(a,"ankle_grab") else (5 if has_skill(a,"death_lurch") else 10))+int(a.get("headshot",0))
+  "stand": base = (1 if has_skill(a,"ankle_grab") else 10)+(5 if int(a.get("headshot",0)) > 0 else 0)
   "equip","drop": base = 0
  if a.human and a.inside and a.get("scout_site",-1) == current_block(a).id and current_block(a).ruin < 3 and command not in ["scout","stand","move"]:
   var used = int(a.scout_used) if int(a.scout_day) == minute/1440 else 0
@@ -737,11 +751,11 @@ func reason(a: Dictionary, command: String, target_id: int = -1, data: Dictionar
    if a.human and not weapon.is_empty() and C.ITEMS[weapon.kind].has("capacity") and weapon.ammo == 0: return "The %s is empty. Reload or switch weapons." % C.ITEMS[weapon.kind].name.to_lower()
   if command == "heal":
    if t.hp >= max_hp(t) and not t.infected: return "Already at full health."
-   if item_kind(a, "first_aid_kit").is_empty(): return "You need a first aid kit."
+   if action_item(a,"first_aid_kit",data).is_empty(): return "You need a first aid kit."
   if command == "revive":
    if t.human and not t.down: return "Already human."
    if not has_skill(a, "lab_experience"): return "Lab experience is required."
-   if item_kind(a, "syringe").is_empty(): return "You need a syringe."
+   if action_item(a,"syringe",data).is_empty(): return "You need a syringe."
    if t.human: return CORPSE_REVIVAL_BLOCKED
    if has_skill(t, "brain_rot") and not (a.inside and b.type == "necrotech_lab" and powered(b) and has_skill(a, "necronet")): return BRAIN_ROT_REVIVAL_BLOCKED
   if command in ["request", "give"]:
@@ -764,7 +778,7 @@ func reason(a: Dictionary, command: String, target_id: int = -1, data: Dictionar
    if weapon.is_empty() or not C.ITEMS[weapon.kind].has("capacity"): return "Equip a firearm first."
    var def = C.ITEMS[weapon.kind]
    if weapon.ammo >= def.capacity: return "The firearm is already loaded."
-   if item_kind(a,def.ammo_kind).is_empty(): return "You need %s." % C.ITEMS[def.ammo_kind].name.to_lower()
+   if reload_ammo(a,def.ammo_kind,data).is_empty(): return "You need %s." % C.ITEMS[def.ammo_kind].name.to_lower()
   "barricade":
    if not can_barricade(b): return "This open ground has no entrance to barricade."
    if barricade_strength(b) == 21: return "The barricade cannot be built any higher."
@@ -994,7 +1008,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
    if t.id != a.id:
     add_trust(t,a,amount*2)
     if amount > 0: a.xp += 5
-   consume(a, item_kind(a, "first_aid_kit"))
+   consume(a, action_item(a,"first_aid_kit",data))
    if narrate: text = "%s %s for %d HP." % [action_phrase(a,"heal","heals"),display_name(t), amount]
   "revive":
    critical = true
@@ -1018,7 +1032,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
      t.home = a.home
      t.next_trip = minute+90
     _schedule_npc(t,t.ready_at*C.CLOCK_STEPS_PER_MINUTE)
-   consume(a, item_kind(a, "syringe"))
+   consume(a, action_item(a,"syringe",data))
    a.xp += 10
    add_trust(t,a,25)
    metrics.revivals += 1
@@ -1030,14 +1044,14 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
    a.down = false
    a.headshot = 0
    set_pose(a,"idle")
-   a.hp = max_hp(a)/2
+   a.hp = max_hp(a)/2 if a.human else max_hp(a)
    if narrate: text = "%s as %s." % [action_phrase(a,"rise","rises"),"a survivor" if a.human else "a zombie"]
   "search": text = _search(a,b,name,str(data.get("store","")),narrate)
   "reload":
    var weapon = weapon_for_action(a,data)
    var def = C.ITEMS[weapon.kind]
    weapon.ammo = mini(def.capacity,weapon.ammo+def.reload_amount)
-   consume(a,item_kind(a,def.ammo_kind))
+   consume(a,reload_ammo(a,def.ammo_kind,data))
    if narrate: text = "%s a single shell into the shotgun." % action_phrase(a,"load","loads") if weapon.kind == "shotgun" else "%s the pistol with a magazine." % action_phrase(a,"reload","reloads")
   "barricade":
    var pipe = {} if has_skill(a,"construction") else item_kind(a,"length_of_pipe")
@@ -1306,6 +1320,8 @@ func _search(a: Dictionary, b: Dictionary, name: String, store: String = "", nar
  if a.id != 0: return "%s searches the area for supplies." % name
  var outside = search_is_outside(b,a)
  var spot = "the surrounding streets and discarded debris" if outside else search_spot(b)
+ if not outside and b.type == "mall" and has_skill(a,"shopping") and C.MALL_STORES.has(store):
+  spot = "the "+C.pretty(store).to_lower()
  var lit = not outside and powered(b)
  if found.is_empty():
   var finds = ["only rotting paper and empty wrappers; nothing worth carrying", "a promising container, but its contents have spoiled", "a broken item whose working parts have rusted away", "a heap of useless scraps, which you leave behind", "an empty hiding place beneath a thick layer of dust"]
@@ -1346,13 +1362,16 @@ func item_search_chance(b: Dictionary, kind: String, a: Dictionary = {}, store: 
 
 func search_chance(b: Dictionary, a: Dictionary = {}, _store: String = "") -> float:
  if search_is_outside(b,a): return C.SEARCH_OUTSIDE_CHANCE
- # Total darkness includes ruins. Lighting permits repair without erasing ruin.
- if is_dark_building(b) and not powered(b): return C.SEARCH_DARK_CHANCE
+ var lit: bool = powered(b)
+ var bargain_hunting: bool = b.type == "mall" and not a.is_empty() and has_skill(a,"bargain_hunting")
+ if is_dark_building(b) and not lit:
+  if bargain_hunting and b.ruin == 0: return C.SEARCH_UNLIT_CHANCE*2.0
+  return C.SEARCH_DARK_CHANCE
  if b.ruin > 0: return C.SEARCH_RUIN_CHANCE
  var chance = C.SEARCH_UNLIT_CHANCE
- if powered(b):
+ if lit:
   chance = 0.26 if b.type == "mall" else (0.28 if b.type == "necrotech_lab" else C.SEARCH_LIT_CHANCE)
- if b.type == "mall" and not a.is_empty() and has_skill(a,"bargain_hunting"): chance *= 2.0
+ if bargain_hunting: chance *= 2.0
  return minf(chance,1.0)
 
 func roll_search(b: Dictionary, a: Dictionary = {}, store: String = "") -> String:
@@ -2001,7 +2020,7 @@ func barricade_attack_stats(a: Dictionary, data: Dictionary = {}) -> Dictionary:
  if data.get("attack","") == "bite": return ineffective
  if not weapon.is_empty():
   var def = C.ITEMS[weapon.kind]
-  if def.get("damage",0) <= 0 or def.has("capacity") or def.get("ranged",false) or weapon.kind == "knife": return ineffective
+  if def.get("damage",0) <= 0 or def.has("capacity") or def.get("ranged",false) or weapon.kind in ["knife","fuel_can"]: return ineffective
   if not a.human and weapon.kind not in C.ZOMBIE_MELEE_ITEMS: return ineffective
  var stats = attack_stats(a,{},"attack",weapon)
  return {"hit":stats.hit,"structural":1.0 if not weapon.is_empty() and weapon.kind == "crowbar" else C.BARRICADE_STRUCTURE_CHANCE,"weapon":weapon}
@@ -2092,12 +2111,20 @@ func location_description(a: Dictionary) -> String:
  var names: Array[String] = []
  var zombies = 0
  var bodies = 0
+ var revivifying = 0
  for other in occupants(b,a.inside):
   if other.id == a.id: continue
-  if other.down: bodies += 1
+  if other.down:
+   bodies += 1
+   if other.human: revivifying += 1
   elif other.human:
    var name = display_name(other)
    if sees_survivor_hp(a,other): name += " [%d/%d HP]" % [other.hp,max_hp(other)]
+   var signs := PackedStringArray()
+   var condition := survivor_condition(a,other)
+   if not condition.is_empty(): signs.append(condition)
+   if has_skill(a,"scent_blood") and other.infected: signs.append("infected")
+   if not signs.is_empty(): name += " ("+", ".join(signs)+")"
    names.append(name)
   else: zombies += 1
  if not names.is_empty():
@@ -2116,8 +2143,16 @@ func location_description(a: Dictionary) -> String:
  if zombies > 0:
   if a.human:
    paragraphs.append("There is a lone zombie here." if zombies == 1 else ("There are two zombies here." if zombies == 2 else "There is a group of %d zombies here." % zombies))
-  else: paragraphs.append("There is another zombie here." if zombies == 1 else "There are another %d zombies here." % zombies)
- if bodies > 0: paragraphs.append("There is 1 dead body here." if bodies == 1 else "There are %d dead bodies here." % bodies)
+  else: paragraphs.append("There is another zombie here." if zombies == 1 else "There are %d other zombies here." % zombies)
+ if bodies > 0:
+  var body_text: String = "There is 1 dead body here." if bodies == 1 else "There are %d dead bodies here." % bodies
+  if has_skill(a,"scent_death") and revivifying > 0:
+   if bodies == 1: body_text += " It smells strange."
+   elif revivifying == 1: body_text += " One of them smells strange."
+   else: body_text += " %d of them smell strange." % revivifying
+  paragraphs.append(body_text)
+ var trail := scent_trail_text(a)
+ if not trail.is_empty(): paragraphs.append(trail)
  return "\n\n".join(paragraphs)
 
 func time_speed() -> float:

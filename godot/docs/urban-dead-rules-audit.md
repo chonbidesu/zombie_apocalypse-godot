@@ -9,7 +9,8 @@ Fort movement, five-AP corpse dumping and nonlethal ruined-roof falls now have d
 | Rule | Current behavior |
 |---|---|
 | Healing experience | Restoring another character's HP earns 5 XP. Self-healing and curing infection without restoring HP earn none. Humans can also treat standing zombies. |
-| Revived health | Standing after revival restores half maximum HP, including 30 HP with Body Building. |
+| Standing health | Zombies stand at full health, 50 HP or 60 with Body Building or Flesh Rot. Revived survivors stand at half their maximum, including 30 HP with Body Building. |
+| Standing AP | Standing costs 10 AP, or 1 AP with Ankle Grab in either form. A Headshot adds 5 AP to either cost. |
 | Building repair | Standing zombies prevent repair. Successful repair earns 1 XP and retains the project's Construction/toolbox requirements. |
 | Generator experience | A repair action earns 1 XP; a zombie earns 5 XP when it finishes destroying a generator. Partial damage gives no destruction XP. |
 | Transmitter experience | Repair earns 1 XP; final destruction earns 5 XP rather than farming XP on every hit. |

@@ -40,7 +40,7 @@ func _initialize() -> void:
  for store in C.MALL_STORES:
   var rates = {}
   for kind in s.search_distribution(b,p,store): rates[kind] = s.item_search_chance(b,kind,p,store)
-  report.mall_stores[store] = {"powered_shopping":rates,"bargain_hunting":"Double intact powered odds; no bonus to ransacked/ruined or pitch-black rooms."}
+  report.mall_stores[store] = {"powered_shopping":rates,"bargain_hunting":"Intact malls have 40% total find odds without power or 52% with power. Ransacked and ruined malls get no bonus."}
  var file = FileAccess.open("res://assets/tables/search_coverage.json",FileAccess.WRITE)
  check(file != null,"Coverage report can be written")
  if file: file.store_string(JSON.stringify(report,"  ")+"\n"); file.close()

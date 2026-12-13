@@ -4,6 +4,7 @@ func _initialize():
 func run():
  var scene = load("res://main.tscn").instantiate()
  scene.initial_world_mode = "sandbox"
+ scene.get_node("GameMusic").free()
  root.add_child(scene)
  await process_frame
  var sample = "St. Bartholomew's Metropolitan Police Department"
@@ -62,4 +63,6 @@ func run():
  scene.open_city_map()
  assert(scene.overlay.get_node("Neighbourhood_%d_%d/MapName" % [bx,by]).text.replace("\n"," ") == target.suburb)
  print("Map labels fit and are visible")
+ scene.queue_free()
+ await process_frame
  quit()

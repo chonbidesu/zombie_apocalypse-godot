@@ -168,6 +168,10 @@ func _initialize() -> void:
  npc.y = p.y
  npc.inside = true
  npc.down = false
+ npc.job = "Doctor"
+ npc.inventory.clear()
+ npc.equipped = -1
+ for i in range(3): s.give_item(npc,"first_aid_kit")
  s.reindex()
  inventory_before = p.inventory.size()
  check(s.act("request",npc.id).ok and p.inventory.size() == inventory_before and s.messages.back().text.contains("refuses"),"An untrusted request gets a real refusal instead of free supplies")
