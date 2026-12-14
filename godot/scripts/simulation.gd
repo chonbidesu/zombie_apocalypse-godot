@@ -73,6 +73,7 @@ var npc_recovery_skips: int
 var npc_landmark_version: int
 var _npc_landmark_views: Dictionary[int, Vector3i] = {}
 var revive_sites: Dictionary[int, bool] = {}
+var malton_revive_points_seeded: bool = false
 var radio_defense: Dictionary = {}
 var next_dialogue: float = 500.0
 var sense_report: String = "No recent field report."
@@ -87,6 +88,11 @@ const BRAIN_ROT_EXTRACTION_BLOCKED = "Brain Rot prevents DNA extraction."
 const DNA_SCAN_DAILY_BLOCKED = "Scan failed: this zombie has already been scanned. Try again after midnight or after it dies and stands up again."
 const CORPSE_REVIVAL_BLOCKED = "You cannot revive that body."
 const SURVIVOR_HOSTILITY_MINUTES = 3 * 1440
+const NPC_EXHAUSTED_REST_AP = 20
+const NPC_SURVIVOR_REACTION_STEPS = 32
+const NPC_SURVIVOR_TRAVEL_STEPS = 30
+const NPC_SURVIVOR_REACTION_INTERVAL = 120
+const MALTON_REVIVE_ANCHORS = [Vector2i(2,3),Vector2i(7,6)]
 var metrics: Dictionary = {"attacks":0, "deaths":0, "revivals":0, "npc_actions":0}
 
 func start(seed_value: int = DEFAULT_SEED, occupation: String = "Volunteer", config: Dictionary = {}) -> String:
@@ -101,6 +107,7 @@ func start(seed_value: int = DEFAULT_SEED, occupation: String = "Volunteer", con
  world_config = config.duplicate(true)
  geography_source = {}
  world_seed = seed_value
+ malton_revive_points_seeded = false
  rng.seed = seed_value
  blocks.clear()
  visited_neighbourhoods.clear()
@@ -264,6 +271,7 @@ func _start_geography(geography: Dictionary, occupation: String, config: Diction
    a.dormant = true
  ensure_unique_npc_names()
  for a in actors: a.home = a.y*width+a.x
+ _seed_malton_revive_points()
  reindex()
  discover()
  log_event("You awaken at %s in %s." % [start_site.name,start_site.get("suburb",world_title)])
@@ -463,7 +471,7 @@ func _reset_npc_runtime(saved_memory: Variant = []) -> void:
  npc_schedule.clear()
  for a in actors:
   if a.id > 0 and not a.dormant:
-   if npc_full_recovery and (a.ap <= 0 or (not str(a.get("recovery_mode", "")).is_empty() and a.ap < C.AP_CAP)):
+   if npc_is_offline(a):
     _begin_npc_recovery(a)
    else:
     _schedule_npc(a,_npc_due(a))
@@ -480,11 +488,29 @@ func _schedule_npc(a: Dictionary, step: int) -> void:
  npc_schedule.add(a.id,due)
 
 func wake_npc(a: Dictionary) -> void:
- if npc_full_recovery and not str(a.get("recovery_mode", "")).is_empty() and a.ap < C.AP_CAP: return
+ if a.id == 0 or a.dormant or npc_is_offline(a): return
  var step = maxi(clock_step+1,ceili(float(a.busy_until)*C.CLOCK_STEPS_PER_MINUTE-0.00001))
  if a.get("recovery_mode", "") == "sleep": return
  a.recovery_mode = ""
  if _npc_due(a) > step: _schedule_npc(a,step)
+
+func _register_survivor_encounter(a: Dictionary) -> void:
+ if a.id == 0 or not a.human or a.down or a.dormant or npc_is_offline(a) or clock_step < a.next_survivor_reaction_step: return
+ # Give the player time to act on contact without delaying every later retreat.
+ a.next_survivor_reaction_step = clock_step+NPC_SURVIVOR_REACTION_INTERVAL
+ a.busy_until = maxf(a.busy_until,float(clock_step+NPC_SURVIVOR_REACTION_STEPS)/C.CLOCK_STEPS_PER_MINUTE)
+ wake_npc(a)
+
+func _survivor_visible_to_zombie(place: Dictionary, zombie: Dictionary) -> bool:
+ if place.inside or zombie.inside: return nearby(place,zombie)
+ return scent_distance(place,zombie) <= 1
+
+func npc_is_offline(a: Dictionary) -> bool:
+ if not npc_full_recovery or a.id == 0: return false
+ return a.ap <= 0 or (not str(a.get("recovery_mode","")).is_empty() and a.ap < _npc_recovery_target(a))
+
+func _npc_recovery_target(a: Dictionary) -> int:
+ return NPC_EXHAUSTED_REST_AP if a.get("recovery_mode","") == "exhausted_rest" else C.AP_CAP
 
 func _begin_npc_recovery(a: Dictionary) -> void:
  if a.id == 0 or a.dormant: return
@@ -492,13 +518,15 @@ func _begin_npc_recovery(a: Dictionary) -> void:
   var safe: bool = a.human and a.inside and not a.down
   if safe:
    for other: Dictionary in occupants(current_block(a), a.inside):
-    if not other.human and not other.down and not other.wants_revive:
+    if not other.down and ((not other.human and not other.wants_revive) or (other.id == 0 and hostile_survivor(a))):
      safe = false
      break
-  a.recovery_mode = "sleep" if safe else "rest"
+  if safe: a.recovery_mode = "sleep"
+  elif a.ap <= 0: a.recovery_mode = "exhausted_rest"
+  else: a.recovery_mode = "rest"
   npc_recovery_entries += 1
  var gain: int = 2 if a.recovery_mode == "sleep" else 1
- var intervals: int = ceili(float(C.AP_CAP - int(a.ap)) / gain)
+ var intervals: int = ceili(float(_npc_recovery_target(a) - int(a.ap)) / gain)
  var due: int = (clock_step / NpcGate.AP_INTERVAL_STEPS + intervals) * NpcGate.AP_INTERVAL_STEPS
  _schedule_npc(a, maxi(due, ceili(float(a.busy_until) * C.CLOCK_STEPS_PER_MINUTE)))
 
@@ -507,7 +535,7 @@ func _ready_npcs(due: Array) -> Array:
  for id: int in due:
   var a: Dictionary = actors[id]
   if a.dormant or _npc_due(a) != clock_step: continue
-  if a.ap <= 0 or (not str(a.get("recovery_mode", "")).is_empty() and a.ap < C.AP_CAP):
+  if npc_is_offline(a):
    npc_recovery_skips += 1
    _begin_npc_recovery(a)
    continue
@@ -524,6 +552,47 @@ func set_graffiti(b: Dictionary, text: String, outside: bool) -> void:
  b.revive_point = b.fort.is_empty() and text.strip_edges().to_lower() == "revive point"
  if b.revive_point: revive_sites[b.id] = true
  else: revive_sites.erase(b.id)
+
+func _seed_malton_revive_points() -> void:
+ if world_mode != "malton" or malton_revive_points_seeded: return
+ malton_revive_points_seeded = true
+ var district_markers := {}
+ for district_y in range(0,height,10):
+  for district_x in range(0,width,10):
+   var candidates: Array[Dictionary] = []
+   var markers: Array[int] = []
+   for y in range(district_y,mini(district_y+10,height)):
+    for x in range(district_x,mini(district_x+10,width)):
+     var site: Dictionary = block_at(x,y)
+     if not site.fort.is_empty(): continue
+     if site.revive_point: markers.append(int(site.id))
+     elif site.graffiti.strip_edges().is_empty(): candidates.append(site)
+   for index in range(markers.size(),MALTON_REVIVE_ANCHORS.size()):
+    if candidates.is_empty(): break
+    var anchor: Vector2i = Vector2i(district_x,district_y)+MALTON_REVIVE_ANCHORS[index]
+    var best := candidates[0]
+    var best_score: int = 9999
+    for site in candidates:
+     var offset := Vector2i(site.x,site.y)-anchor
+     var score: int = offset.length_squared()
+     if site.type not in ["cemetery","church","cathedral","park","street","wasteland"]: score += 9
+     if score >= best_score: continue
+     best = site
+     best_score = score
+    set_graffiti(best,"Revive point",true)
+    markers.append(int(best.id))
+    candidates.erase(best)
+   district_markers[neighbourhood_key(district_x,district_y)] = markers
+ # Local residents know their own neighbourhood's public meeting places.
+ for a: Dictionary in actors:
+  if a.id == 0 or not a.original_human: continue
+  var home: Dictionary = blocks[a.home] if a.home in range(blocks.size()) else current_block(a)
+  var known: Array = a.get("npc_known_markers",[])
+  for id: int in district_markers.get(neighbourhood_key(home.x,home.y),[]):
+   if id in known: continue
+   known.append(id)
+   if known.size() > 8: known.pop_front()
+  a.npc_known_markers = known
 
 func revive_site_ids() -> Array:
  # Equally close markers are visited in map order.
@@ -723,6 +792,7 @@ func reason(a: Dictionary, command: String, target_id: int = -1, data: Dictionar
   if a.down: return "Stand up before using the map."
   if item_kind(a,"map").is_empty(): return "You need a city map."
   return ""
+ if not context_only and npc_is_offline(a): return "This character is offline and recovering AP."
  if not context_only and a.busy_until > now(): return "Recovering for %.2f seconds." % (a.busy_until-now())
  if a.down and command not in ["stand", "drop"]: return "You are down. Rest for AP, then stand up."
  if command == "stand":
@@ -1056,6 +1126,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
    t.memory = -1
    t.supply_goal = -1
    t.supply_kind = ""
+   t.recovery_mode = ""
    if t.id > 0:
     if t.original_human and a.id > 0:
      t.home = a.home
@@ -1247,13 +1318,20 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
   if a.hp == 0: die(a)
   if a.id == 0: text += " Infection costs %d HP." % ap_spent
  if a.id > 0: a.busy_until = float(NpcGate.ready_after_action(clock_step))/C.CLOCK_STEPS_PER_MINUTE
+ var p = player()
+ if not resting and not p.human and not p.down:
+  if a.id == 0 and command in ["move","enter","leave","stand","attack","bite"]:
+   for other: Dictionary in occupants(current_block(p),p.inside): _register_survivor_encounter(other)
+  elif a.human and not a.down and command in ["move","enter","leave","stand"]:
+   if _survivor_visible_to_zombie(a,p) or _survivor_visible_to_zombie(origin,p):
+    a.busy_until = maxf(a.busy_until,float(clock_step+NPC_SURVIVOR_TRAVEL_STEPS)/C.CLOCK_STEPS_PER_MINUTE)
+   if nearby(a,p): _register_survivor_encounter(a)
  if a.id > 0 and command in ["scan","smell","broadcast","gesture"]: a.npc_special_at = minute+180
  if command in ["move","enter","leave","break","attack","bite","drag","revive"]:
   for id in spatial.get(current_block(a).id,[]):
    var other: Dictionary = actors[id]
    if id > 0 and id != a.id and other.human != a.human and not other.down:
     if other.get("recovery_mode", "") != "rest" or other.inside == a.inside: wake_npc(other)
- var p = player()
  var event_action = command
  if command == "break" and not a.human and not a.inside and p.inside and a.x == p.x and a.y == p.y:
   event_action = "breach_noise"
@@ -1566,7 +1644,7 @@ func _clock_step() -> void:
    if a.ap <= 0 and not a.down:
     var nearby_danger = occupants(current_block(a),a.inside).any(func(other): return other.id != a.id and other.human != a.human and not other.down)
     a.recovery_mode = "sleep" if a.human and a.inside and not nearby_danger else "rest"
-    var target_ap = C.AP_CAP if a.recovery_mode == "sleep" else 20
+    var target_ap = C.AP_CAP if a.recovery_mode == "sleep" else NPC_EXHAUSTED_REST_AP
     var intervals = ceili(float(target_ap-int(a.ap))/(2.0 if a.recovery_mode == "sleep" else 1.0))
     var recovery_due = (clock_step/NpcGate.AP_INTERVAL_STEPS+intervals)*NpcGate.AP_INTERVAL_STEPS
     _schedule_npc(a,recovery_due)
@@ -1867,7 +1945,7 @@ func save_to(path: String) -> Error:
   "next_item_id":next_item_id, "scan_report":scan_report, "scan_minute":scan_minute, "scan_cells":scan_cells,
   "npc_cursor":npc_cursor, "next_dialogue":next_dialogue, "sense_report":sense_report, "metrics":metrics,
   "npc_locations":npc_planner.memory.save_records(), "radio_defense":radio_defense,
-  "visited_neighbourhoods":visited_neighbourhoods
+  "visited_neighbourhoods":visited_neighbourhoods, "malton_revive_points_seeded":malton_revive_points_seeded
  }
  # Preserve fractional clock and actor deadlines across a JSON round trip.
  file.store_string(JSON.stringify(state,"",true,true))
@@ -1914,6 +1992,7 @@ func load_from(path: String) -> String:
  world_mode = str(parsed.get("world_mode","sandbox"))
  world_title = str(parsed.get("world_title","Dulston"))
  world_config = parsed.get("world_config",{})
+ malton_revive_points_seeded = bool(parsed.get("malton_revive_points_seeded",false))
  geography_source = parsed.get("geography_source",{})
  blocks = parsed.blocks
  actors = parsed.actors
@@ -2007,6 +2086,7 @@ func load_from(path: String) -> String:
    var site = int(call.get("site",-1))
    var until = int(call.get("until",0))
    if site >= 0 and site < blocks.size() and until > minute: radio_defense[str(frequency)] = {"site":site,"until":until}
+ _seed_malton_revive_points()
  rebuild_geography_index()
  reindex()
  _reset_npc_runtime(parsed.get("npc_locations",[]))
@@ -2294,6 +2374,8 @@ func speech_options(a: Dictionary) -> Array:
 
 func speak(a: Dictionary, line: String) -> bool:
  if a.id == 0 or a.down or player().down or not nearby(a,player()): return false
+ # An action that spends the final AP can finish before recovery mode starts.
+ if not str(a.get("recovery_mode","")).is_empty() and npc_is_offline(a): return false
  a.speech = line
  a.speech_until = now()+6.0
  var text = "%s: %s" % [display_name(a),line]
@@ -2385,6 +2467,7 @@ func level(a: Dictionary) -> int:
  return maxi(1,a.human_skills.size()+a.zombie_skills.size())
 
 func initialize_actor(a: Dictionary) -> void:
+ a.next_survivor_reaction_step = int(a.get("next_survivor_reaction_step",0))
  a.hostile_to_player_until = int(a.get("hostile_to_player_until",0))
  a.tagged_step = int(a.get("tagged_step",0))
  if not a.has("npc_necro_start"):

@@ -38,6 +38,10 @@ const ENVIRONMENT_RECT = Rect2(402,161,1016,572)
 const LOCAL_MAP_FRAME = Rect2(20,88,358,358)
 const LOCAL_MAP_ORIGIN = Vector2(40,108)
 const LOCAL_MAP_TILE_SIZE = 106
+const CLASSIC_MAP_FRAME = Rect2(20,100,484,474)
+const CLASSIC_MAP_INSET = Vector2(10,10)
+const CLASSIC_MAP_TILE_SIZE = 150
+const CLASSIC_MAP_PITCH = 154
 const INTERIOR_ZOOM = 1.1
 const HUMAN_IDLE_FRAMES = [0,5,7,5]
 const NPC_EXIT_SPEED = 260.0
@@ -55,14 +59,19 @@ const MUTED = Color("a8b6a5")
 const GOLD = Color("d8b76b")
 const RED = Color("df8d77")
 const GREEN = Color("a9c69a")
-const CLASSIC_BACKGROUND = Color("232b23")
-const CLASSIC_PANEL = Color("303c30")
-const CLASSIC_INSET = Color("283328")
-const CLASSIC_BORDER = Color("4e5d47")
-const CLASSIC_INK = Color("eee8d7")
-const CLASSIC_MUTED = Color("c0c6ad")
-const CLASSIC_PAPER = Color("e8dfc9")
-const CLASSIC_ACCENT = Color("d7b679")
+const CLASSIC_BACKGROUND = Color("223322")
+const CLASSIC_PANEL = Color("556655")
+const CLASSIC_INSET = Color("667766")
+const CLASSIC_BORDER = Color("465645")
+const CLASSIC_INK = Color("edf2e7")
+const CLASSIC_MUTED = Color("dce6d7")
+const CLASSIC_PAPER = Color("f0f0e9")
+const CLASSIC_ACCENT = Color("eed68e")
+const CLASSIC_CONTROL_INK = Color("9c2d34")
+const MAP_SURVIVOR_CHIP = Color("263a2d")
+const MAP_ZOMBIE_CHIP = Color("4c272c")
+const MAP_SURVIVOR_TEXT = Color("f2f8eb")
+const MAP_ZOMBIE_TEXT = Color("ffe7df")
 const CLASSIC_BLOCK_RUINED = Color("585858")
 const CLASSIC_BLOCK_INTACT = Color("dedede")
 const CLASSIC_BLOCK_POWERED = Color("fff0a8")
@@ -736,7 +745,7 @@ func _render_classic_interface() -> void:
    if map_x not in range(sim.width) or map_y not in range(sim.height): continue
    var map_block: Dictionary = sim.block_at(map_x,map_y)
    var occupants: Array = sim.occupants(map_block).filter(func(actor: Dictionary): return actor.id != 0)
-   people_signature.append([map_block.id,map_block.type,map_block.name,map_block.ruin,sim.powered(map_block),occupants.map(func(actor: Dictionary):
+   people_signature.append([map_block.id,map_block.type,map_block.name,map_block.ruin,map_block.revive_point,sim.powered(map_block),occupants.map(func(actor: Dictionary):
     return [actor.id,actor.human,actor.down,actor.inside,actor.first,actor.last,actor.tagged_until > sim.minute,sim.hostile_survivor(actor)])])
  var current_actions: Array = _action_options(-1).filter(func(option: Array):
   return option[0] not in ["attack","bite","break","heal","revive","dump","give","request","feed","drag","reload","view_map","extract","phone","lookout"])
@@ -773,27 +782,28 @@ func _render_classic_interface() -> void:
  layer.mouse_filter = Control.MOUSE_FILTER_STOP
  layer.visible = modal.is_empty()
  page.add_child(layer)
- var left_x := LOCAL_MAP_FRAME.position.x
- var left_width := LOCAL_MAP_FRAME.size.x
- var right_x := 400.0
- var right_width := 1020.0
- var activity_x := 1440.0
- var activity_width := 460.0
+ var left_x := CLASSIC_MAP_FRAME.position.x
+ var left_width := CLASSIC_MAP_FRAME.size.x
+ var right_x := 530.0
+ var right_width := 1368.0
  var in_dark: bool = p.down or sim.sleeping
- var report_height := 185.0 if not classic_report.is_empty() else 0.0
- var inventory_offset := 99.0 if report_height > 0 else 0.0
+ var report_height := 158.0 if not classic_report.is_empty() else 0.0
+ var inventory_offset := 104.0 if report_height > 0 else 0.0
+ var activity_y := 317.0+report_height
+ var activity_height := 97.0 if report_height > 0 else 123.0
+ var actions_y := activity_y+activity_height+38.0
+ var use_y := 815.0+inventory_offset
+ var drop_y := 894.0+inventory_offset
  rect(layer,Rect2(0,0,1920,1080),CLASSIC_BACKGROUND)
- rect(layer,Rect2(left_x,76,1880,2),CLASSIC_BORDER)
- label(layer,"Malton Reborn",Rect2(left_x,27,500,40),32,CLASSIC_INK)
- var clock := label(layer,"%s  ·  %s" % [sim.time_text(),sim.world_title],Rect2(1236,36,664,24),17,CLASSIC_MUTED)
+ label(layer,"MALTON  /  FIELD REPORT",Rect2(left_x+4,6,590,36),28,CLASSIC_INK)
+ var clock := label(layer,"%s  ·  %s" % [sim.time_text(),sim.world_title],Rect2(left_x+8,41,left_width-16,24),15,CLASSIC_MUTED)
  clock.name = "ClassicClock"
- clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
  _classic_minimap(layer,p,in_dark)
- rect(layer,Rect2(left_x,511,left_width,96),CLASSIC_PANEL,CLASSIC_BORDER)
- label(layer,sim.display_name(p),Rect2(left_x+16,524,left_width-32,28),22,CLASSIC_INK)
- var status := label(layer,_classic_status_text(p.hp,sim.max_hp(p),p.xp,p.ap),Rect2(left_x+16,559,left_width-32,26),18,CLASSIC_ACCENT)
+ rect(layer,Rect2(left_x,584,left_width,78),CLASSIC_INSET,CLASSIC_BORDER)
+ var status := label(layer,_classic_status_text(p.hp,sim.max_hp(p),p.xp,p.ap),Rect2(left_x+8,591,left_width-16,47),17,CLASSIC_INK)
  status.name = "ClassicStatus"
- var timing := label(layer,_classic_timing_text(),Rect2(left_x+16,585,left_width-32,18),13,CLASSIC_MUTED)
+ status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ var timing := label(layer,_classic_timing_text(),Rect2(left_x+8,640,left_width-16,18),13,CLASSIC_MUTED)
  timing.name = "ClassicTiming"
  var menu_actions: Array = [
   ["Buy Skills",func(): open_modal("skills")],
@@ -807,25 +817,24 @@ func _render_classic_interface() -> void:
   ["Load",_load]
  ]
  for i in range(menu_actions.size()):
-  var col: int = i%3
-  var row: int = i/3
+  var col: int = i%4
+  var row: int = i/4
   var action: Array = menu_actions[i]
-  var control := _classic_button(layer,action[0],Rect2(left_x+col*121,625+row*42,116,34),action[1])
+  var control := _classic_button(layer,action[0],Rect2(left_x+col*122,670+row*46,118,38),action[1])
   control.name = "ClassicMenu_%d" % i
   control.disabled = sim.sleeping and i not in [1,3,7,8] or paused and i not in [1,4,5,6,7,8]
- var quit_button := _classic_button(layer,"Quit",Rect2(left_x,751,left_width,34),func(): open_modal("quit"))
+ var quit_button := _classic_button(layer,"Quit",Rect2(left_x+122,762,240,38),func(): open_modal("quit"))
  quit_button.name = "ClassicQuit"
- var action_notice := label(layer,_notice_text(p),Rect2(left_x,807,left_width,220),16,CLASSIC_MUTED)
+ var action_notice := label(layer,_notice_text(p),Rect2(left_x,815,left_width,220),16,CLASSIC_MUTED)
  action_notice.name = "ClassicNotice"
  action_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
- rect(layer,Rect2(right_x,88,right_width,272+report_height),CLASSIC_PANEL,CLASSIC_BORDER)
- var location_title: String = "Asleep" if sim.sleeping else ("Downed" if p.down else str(b.name))
- label(layer,location_title,Rect2(right_x+16,101,right_width-32,34),26,CLASSIC_INK)
+ rect(layer,Rect2(right_x,76,right_width,877+inventory_offset),CLASSIC_PANEL,CLASSIC_BORDER)
+ rect(layer,Rect2(right_x+18,86,right_width-30,218+report_height),CLASSIC_INSET,CLASSIC_BORDER)
  var location := RichTextLabel.new()
  location.name = "ClassicLocationText"
- location.position = Vector2(right_x+16,142)
- location.size = Vector2(right_width-32,120 if report_height > 0 else 202)
+ location.position = Vector2(right_x+28,95)
+ location.size = Vector2(right_width-54,108 if report_height > 0 else 199)
  location.bbcode_enabled = true
  location.add_theme_color_override("default_color",CLASSIC_INK)
  location.add_theme_constant_override("line_separation",4)
@@ -833,18 +842,18 @@ func _render_classic_interface() -> void:
  location.text = _classic_location_bbcode(p)
  location.meta_clicked.connect(_on_classic_location_meta)
  layer.add_child(location)
- if report_height > 0: _classic_inline_report(layer,Vector2(right_x+16,271))
+ if report_height > 0: _classic_inline_report(layer,Vector2(right_x+28,203))
 
- rect(layer,Rect2(activity_x,88,activity_width,946),CLASSIC_INSET,CLASSIC_BORDER)
- label(layer,"Recent activity",Rect2(activity_x+16,103,180,24),18,CLASSIC_INK)
- var history := _classic_button(layer,"History",Rect2(activity_x+activity_width-114,98,98,30),func(): open_modal("history"))
+ rect(layer,Rect2(right_x+8,activity_y,right_width-8,activity_height),Color("516251"),CLASSIC_BORDER)
+ label(layer,"RECENT ACTIVITY",Rect2(right_x+18,activity_y+2,260,22),15,CLASSIC_MUTED)
+ var history := _classic_button(layer,"History",Rect2(right_x+right_width-110,activity_y+2,98,24),func(): open_modal("history"))
  history.name = "ClassicHistory"
  history.disabled = in_dark
  var filters := OptionButton.new()
  filters.name = "ClassicActivityFilter"
  filters.accessibility_name = "Activity filter"
- filters.position = Vector2(activity_x+16,139)
- filters.size = Vector2(activity_width-32,30)
+ filters.position = Vector2(right_x+right_width-298,activity_y+2)
+ filters.size = Vector2(178,24)
  for filter: String in ["All","You","Allies","Hostiles"]:
   filters.add_item("All activity" if filter == "All" else filter)
   filters.set_item_metadata(filters.item_count-1,filter)
@@ -854,8 +863,8 @@ func _render_classic_interface() -> void:
  layer.add_child(filters)
  var events := RichTextLabel.new()
  events.name = "ClassicEvents"
- events.position = Vector2(activity_x+16,184)
- events.size = Vector2(activity_width-32,834)
+ events.position = Vector2(right_x+18,activity_y+31)
+ events.size = Vector2(right_width-32,activity_height-36)
  events.bbcode_enabled = true
  events.scroll_active = true
  events.scroll_following = true
@@ -871,12 +880,11 @@ func _render_classic_interface() -> void:
   log_filter = str(filters.get_item_metadata(index))
   _update_classic_events(events))
 
- rect(layer,Rect2(right_x,378+report_height,right_width,286+inventory_offset-report_height),CLASSIC_PANEL,CLASSIC_BORDER)
- label(layer,"Actions",Rect2(right_x+16,392+report_height,280,24),18,CLASSIC_INK)
+ label(layer,"POSSIBLE ACTIONS",Rect2(right_x+8,actions_y-28,280,24),16,CLASSIC_INK)
  var actions_scroll := ScrollContainer.new()
  actions_scroll.name = "ClassicActionsScroll"
- actions_scroll.position = Vector2(right_x+16,430+report_height)
- actions_scroll.size = Vector2(right_width-32,218+inventory_offset-report_height)
+ actions_scroll.position = Vector2(right_x+8,actions_y)
+ actions_scroll.size = Vector2(right_width-20,630+inventory_offset-actions_y)
  actions_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
  actions_scroll.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
  layer.add_child(actions_scroll)
@@ -886,8 +894,6 @@ func _render_classic_interface() -> void:
  actions_flow.add_theme_constant_override("h_separation",8)
  actions_flow.add_theme_constant_override("v_separation",7)
  actions_scroll.add_child(actions_flow)
- if not p.down and not sim.sleeping:
-  _classic_add_attack_controls(actions_flow,p,right_width-52)
  for option: Array in current_actions:
   var command: String = option[0]
   if command in ["say","broadcast"]:
@@ -905,7 +911,7 @@ func _render_classic_interface() -> void:
   if command in ["enter","leave"]: caption += " "+str(b.name)
   elif command == "search": caption = "Search area"
   elif command == "stand": caption += " (%d AP)" % option[4]
-  var action_button := _classic_button(actions_flow,caption,Rect2(Vector2.ZERO,Vector2(94,34)),
+  var action_button := _classic_button(actions_flow,caption,Rect2(Vector2.ZERO,Vector2(184,36)),
    _perform_control_action.bind(command,option[2],option[3]))
   action_button.name = "ClassicAction_"+command
   _track_classic_action(action_button,command,option[2],option[3])
@@ -919,19 +925,19 @@ func _render_classic_interface() -> void:
    _track_classic_action(stack_button,stack_command,-1,stack_data)
  for command: String in targeted_actions:
   _classic_add_targeted_action(actions_flow,command,targeted_actions[command])
+ if not in_dark:
+  _classic_add_attack_controls(actions_flow,p,right_width-52)
  if actions_flow.get_child_count() == 0 and not in_dark:
   label(actions_flow,"No actions here. Try a nearby block.",Rect2(0,0,340,30),16,CLASSIC_MUTED)
 
- rect(layer,Rect2(right_x,682+inventory_offset,right_width,352-inventory_offset),CLASSIC_PANEL,CLASSIC_BORDER)
- label(layer,"Inventory",Rect2(right_x+16,698+inventory_offset,520,26),18,CLASSIC_INK)
- var load := label(layer,"",Rect2(right_x+right_width-244,698+inventory_offset,228,26),16,CLASSIC_MUTED)
+ label(layer,"Inventory (click to use)",Rect2(right_x+8,644+inventory_offset,520,26),17,CLASSIC_INK)
+ var load := label(layer,"",Rect2(right_x+8,860+inventory_offset,360,26),16,CLASSIC_MUTED)
  load.name = "ClassicEncumbrance"
- load.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
- if not in_dark: load.text = "%d%% encumbered" % sim.encumbrance(p)
+ if not in_dark: load.text = "You are %d%% encumbered." % sim.encumbrance(p)
  var inventory_scroll := ScrollContainer.new()
  inventory_scroll.name = "ClassicInventoryScroll"
- inventory_scroll.position = Vector2(right_x+16,735+inventory_offset)
- inventory_scroll.size = Vector2(right_width-32,139-inventory_offset)
+ inventory_scroll.position = Vector2(right_x+8,675+inventory_offset)
+ inventory_scroll.size = Vector2(right_width-20,128)
  inventory_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
  inventory_scroll.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
  layer.add_child(inventory_scroll)
@@ -949,7 +955,7 @@ func _render_classic_interface() -> void:
   var item_command: String = _inventory_use_command(item)
   var item_data := {"uid":item.uid,"classic_stack":true}
   var callback: Callable = dispatch.bind(item_command,-1,item_data) if direct else _classic_select_item.bind(int(item.uid))
-  var item_button := _classic_button(inventory_flow,item_name,Rect2(Vector2.ZERO,Vector2(80,32)),callback)
+  var item_button := _classic_button(inventory_flow,item_name,Rect2(Vector2.ZERO,Vector2(200,34)),callback)
   item_button.name = "ClassicItem_%d" % int(item.uid)
   item_button.disabled = p.down or sim.sleeping or paused or resting
   item_button.tooltip_text = "Select %s" % C.ITEMS[item.kind].name
@@ -962,13 +968,13 @@ func _render_classic_interface() -> void:
  var needs_person_target: bool = selected_action in ["heal","phone"]
  var use_caption: String = "Use selected item" if selected.is_empty() else "Use "+str(selected_def.name)
  if selected_action == "flare": use_caption = "Fire signal flare"
- var use_button := _classic_button(layer,use_caption,Rect2(right_x+16,886,250,34),_classic_use_selected_item)
+ var use_button := _classic_button(layer,use_caption,Rect2(right_x+8,use_y,230,34),_classic_use_selected_item)
  use_button.name = "ClassicUseItem"
  use_button.disabled = selected_action.is_empty() or p.down or sim.sleeping or paused or resting
  if needs_person_target:
   var item_targets := OptionButton.new()
   item_targets.name = "ClassicItemTargetSelect"
-  item_targets.position = Vector2(right_x+278,886)
+  item_targets.position = Vector2(right_x+250,use_y)
   item_targets.size = Vector2(350,34)
   _classic_fill_item_targets(item_targets,selected_action)
   _classic_style_dropdown(item_targets)
@@ -979,7 +985,7 @@ func _render_classic_interface() -> void:
   layer.add_child(item_targets)
  if selected_action == "lookout" and p.inside:
   var directions := _classic_direction_dropdown()
-  directions.position = Vector2(right_x+278,886)
+  directions.position = Vector2(right_x+250,use_y)
   directions.size = Vector2(205,34)
   layer.add_child(directions)
  if not use_button.disabled:
@@ -991,14 +997,14 @@ func _render_classic_interface() -> void:
  if selected_def.has("damage") and (p.human or selected.kind in C.ZOMBIE_MELEE_ITEMS):
   var data := {"uid":selected.uid}
   var equip_caption: String = "Unequip" if selected.uid == p.equipped else "Equip"
-  var equip := _classic_button(layer,equip_caption,Rect2(right_x+278,886,136,34),dispatch.bind("equip",-1,data))
+  var equip := _classic_button(layer,equip_caption,Rect2(right_x+250,use_y,136,34),dispatch.bind("equip",-1,data))
   equip.name = "ClassicEquip"
   _track_classic_action(equip,"equip",-1,data)
 
  var drop_select := OptionButton.new()
  drop_select.name = "ClassicDropSelect"
- drop_select.position = Vector2(right_x+16,938)
- drop_select.size = Vector2(350,34)
+ drop_select.position = Vector2(right_x+8,drop_y)
+ drop_select.size = Vector2(550,36)
  drop_select.add_item("Select an item to drop")
  for item: Dictionary in [] if in_dark else p.inventory:
   var caption: String = C.ITEMS[item.kind].name
@@ -1010,7 +1016,7 @@ func _render_classic_interface() -> void:
  drop_select.disabled = p.down or sim.sleeping or paused or resting or p.inventory.is_empty()
  _classic_style_dropdown(drop_select)
  layer.add_child(drop_select)
- var drop_button := _classic_button(layer,"Drop (0 AP)",Rect2(right_x+378,938,124,34),func():
+ var drop_button := _classic_button(layer,"Drop (0 AP)",Rect2(right_x+576,drop_y,178,36),func():
   if drop_select.selected <= 0: return
   dispatch("drop",-1,{"uid":int(drop_select.get_selected_metadata())}))
  drop_button.name = "ClassicDropButton"
@@ -1044,7 +1050,7 @@ func _update_classic_interface(layer: Control) -> void:
   var description := _classic_location_bbcode(p)
   if location.text != description: location.text = description
  if action_notice != null: action_notice.text = _notice_text(p)
- if load != null and not p.down and not sim.sleeping: load.text = "%d%% encumbered" % sim.encumbrance(p)
+ if load != null and not p.down and not sim.sleeping: load.text = "You are %d%% encumbered." % sim.encumbrance(p)
  if events != null: _update_classic_events(events)
 
 func _update_classic_sleep_progress(progress: Dictionary) -> void:
@@ -1059,7 +1065,7 @@ func _update_classic_sleep_progress(progress: Dictionary) -> void:
  if timing != null: timing.text = _sleep_timing_text(progress.ap)
 
 func _classic_status_text(hp: int, max_hp: int, xp: int, ap: int) -> String:
- return "%d/%d HP   ·   %d XP   ·   %d AP" % [hp,max_hp,xp,ap]
+ return "You are %s. You have %d/%d HP, %d XP and %d AP remaining." % [sim.display_name(sim.player()),hp,max_hp,xp,ap]
 
 func _classic_timing_text() -> String:
  var timing: String = _timing_text()
@@ -1093,22 +1099,22 @@ func _classic_location_bbcode(p: Dictionary) -> String:
  return text
 
 func _classic_minimap(layer: Control, p: Dictionary, in_dark: bool) -> void:
- var frame := rect(layer,LOCAL_MAP_FRAME,CLASSIC_PANEL,CLASSIC_BORDER)
+ var frame := rect(layer,CLASSIC_MAP_FRAME,CLASSIC_INSET,CLASSIC_BORDER)
  frame.name = "ClassicMapFrame"
  var suburb: String = "Neighbourhood" if in_dark else sim.suburb_name(p)
  if not in_dark and not sim.item_kind(p,"gps_unit").is_empty():
   suburb += "  [%02d, %02d]" % [p.x,p.y]
- label(layer,suburb,Rect2(24,451,350,28),21,CLASSIC_INK)
- var origin := LOCAL_MAP_ORIGIN-LOCAL_MAP_FRAME.position
- var tile_size := Vector2(LOCAL_MAP_TILE_SIZE,LOCAL_MAP_TILE_SIZE)
+ label(layer,suburb.to_upper(),Rect2(24,74,CLASSIC_MAP_FRAME.size.x-8,24),16,CLASSIC_INK)
+ var tile_size := Vector2(CLASSIC_MAP_TILE_SIZE,CLASSIC_MAP_TILE_SIZE)
  if in_dark:
-  rect(frame,Rect2(origin,tile_size*3),CLASSIC_INSET,CLASSIC_BORDER)
+  var dim := 2*CLASSIC_MAP_PITCH+CLASSIC_MAP_TILE_SIZE
+  rect(frame,Rect2(CLASSIC_MAP_INSET,Vector2(dim,dim)),CLASSIC_BACKGROUND,CLASSIC_BORDER)
   return
  for dy in range(-1,2):
   for dx in range(-1,2):
    var x: int = p.x+dx
    var y: int = p.y+dy
-   var at := Rect2(origin+Vector2(dx+1,dy+1)*tile_size,tile_size)
+   var at := Rect2(CLASSIC_MAP_INSET+Vector2(dx+1,dy+1)*CLASSIC_MAP_PITCH,tile_size)
    if x not in range(sim.width) or y not in range(sim.height):
     rect(frame,at,CLASSIC_INSET,CLASSIC_BORDER)
     continue
@@ -1116,15 +1122,16 @@ func _classic_minimap(layer: Control, p: Dictionary, in_dark: bool) -> void:
    var here: bool = dx == 0 and dy == 0
    var movement := {"dx":dx,"dy":dy}
    var kind: String = sim.visible_type(block,p)
-   var fill: Color = _classic_block_color(kind).lerp(CLASSIC_BACKGROUND,0.25)
+   var fill: Color = _classic_block_color(kind)
    var tile := rect(frame,at,fill,CLASSIC_BORDER)
    tile.name = "ClassicBlock_%d_%d" % [dx,dy]
    if kind in ["street","wasteland"]:
     var street_art := picture(tile,tex("blocks/streets.png"),Rect2(Vector2.ONE,tile_size-Vector2(2,2)))
     street_art.name = "StreetArtwork"
+    street_art.modulate = Color("a5b0a0")
    var nameplate_color: Color = CLASSIC_BLOCK_POWERED if sim.powered(block) else (
     CLASSIC_BLOCK_RUINED if int(block.ruin) >= 3 else CLASSIC_BLOCK_INTACT)
-   var nameplate := _classic_button(tile,"",Rect2(6,31,tile_size.x-12,44),dispatch.bind("move",-1,movement),nameplate_color)
+   var nameplate := _classic_button(tile,"",Rect2(6,52,tile_size.x-12,46),dispatch.bind("move",-1,movement),nameplate_color)
    nameplate.name = "ClassicTile_%d_%d" % [dx,dy]
    nameplate.accessibility_name = str(block.name)
    nameplate.tooltip_text = "Current location" if here else sim.action_feedback(p,"move",-1,movement,true)
@@ -1144,28 +1151,29 @@ func _classic_minimap(layer: Control, p: Dictionary, in_dark: bool) -> void:
    nameplate.add_theme_stylebox_override("disabled",normal)
    nameplate.add_theme_stylebox_override("hover",hover)
    nameplate.add_theme_stylebox_override("pressed",pressed)
-   var name := map_name_label(nameplate,str(block.name),Rect2(4,1,nameplate.size.x-8,nameplate.size.y-2),14)
-   name.add_theme_color_override("font_color",CLASSIC_INK if nameplate_color == CLASSIC_BLOCK_RUINED else Color("562b27"))
-   _classic_minimap_population(tile,block,p,here and p.inside)
+   var name := map_name_label(nameplate,str(block.name),Rect2(4,1,nameplate.size.x-8,nameplate.size.y-2),15)
+   name.add_theme_color_override("font_color",CLASSIC_INK if nameplate_color == CLASSIC_BLOCK_RUINED else CLASSIC_CONTROL_INK)
+   _classic_minimap_population(tile,nameplate,block,p,here and p.inside)
    if here:
     var outline := rect(tile,Rect2(Vector2.ZERO,tile_size),Color.TRANSPARENT,CLASSIC_ACCENT)
     (outline.get_theme_stylebox("panel") as StyleBoxFlat).set_border_width_all(2)
 
-func _classic_minimap_population(tile: Control, block: Dictionary, p: Dictionary, inside: bool) -> void:
+func _classic_minimap_population(tile: Control, nameplate: Button, block: Dictionary, p: Dictionary, inside: bool) -> void:
  var visible: Array = sim.occupants(block,inside)
- var humans: Array = visible.filter(func(actor: Dictionary): return actor.id != p.id and actor.human and not actor.down)
+ var names := PackedStringArray()
+ for actor: Dictionary in visible:
+  if actor.id != p.id and actor.human and not actor.down: names.append(sim.display_name(actor))
  var sensed: Array = sim.occupants(block) if not p.human and sim.has_skill(p,"scent_death") else visible
  var zombie_count: int = sensed.filter(func(actor: Dictionary): return actor.id != p.id and not actor.human and not actor.down).size()
- if not humans.is_empty():
-  var who: String = sim.display_name(humans[0]) if humans.size() == 1 else "%d survivors" % humans.size()
-  var person_label := label(tile,who,Rect2(5,9,tile.size.x-10,16),11,CLASSIC_INK)
-  person_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-  person_label.clip_text = true
+ for i in range(mini(2,names.size())):
+  var caption := "%d more survivors" % (names.size()-1) if i == 1 and names.size() > 2 else names[i]
+  _minimap_population_chip(tile,caption,Rect2(5,5+i*21,tile.size.x-10,19),MAP_SURVIVOR_CHIP,MAP_SURVIVOR_TEXT,14)
+ if not names.is_empty(): nameplate.tooltip_text += "\n"+", ".join(names)
  if zombie_count > 0:
   var zombie_text: String = "%d zombie%s" % [zombie_count,"" if zombie_count == 1 else "s"]
-  rect(tile,Rect2(4,83,tile.size.x-8,17),Color("3a3027"))
-  var zombie_label := label(tile,zombie_text,Rect2(5,82,tile.size.x-10,17),12,Color("ffc5a2"))
-  zombie_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+  _minimap_population_chip(tile,zombie_text,Rect2(5,tile.size.y-24,tile.size.x-10,19),MAP_ZOMBIE_CHIP,MAP_ZOMBIE_TEXT,14)
+  nameplate.tooltip_text += "\n"+zombie_text
+ if block.revive_point: nameplate.tooltip_text += "\nRevive point"
 
 func _on_classic_location_meta(meta: Variant) -> void:
  var value: String = str(meta)
@@ -1202,9 +1210,8 @@ func _scroll_classic_activity(target: RichTextLabel) -> void:
 func _classic_button_style(fill: Color) -> StyleBoxFlat:
  var style := StyleBoxFlat.new()
  style.bg_color = fill
- style.border_color = CLASSIC_BORDER
- style.set_border_width_all(1)
- style.set_corner_radius_all(3)
+ style.border_color = Color("84917d")
+ style.set_border_width_all(2)
  style.content_margin_left = 9
  style.content_margin_right = 9
  style.content_margin_top = 3
@@ -1220,9 +1227,9 @@ func _classic_button(parent: Node, text: String, bounds: Rect2, callback: Callab
  node.focus_mode = Control.FOCUS_NONE
  node.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
  node.add_theme_font_size_override("font_size",15)
- node.add_theme_color_override("font_color",Color("573729"))
- node.add_theme_color_override("font_hover_color",Color("362217"))
- node.add_theme_color_override("font_pressed_color",Color("362217"))
+ node.add_theme_color_override("font_color",CLASSIC_CONTROL_INK)
+ node.add_theme_color_override("font_hover_color",CLASSIC_CONTROL_INK.darkened(0.22))
+ node.add_theme_color_override("font_pressed_color",CLASSIC_CONTROL_INK.darkened(0.22))
  node.add_theme_color_override("font_disabled_color",Color("5e5748"))
  var normal := _classic_button_style(fill)
  var hover := normal.duplicate()
@@ -1242,8 +1249,8 @@ func _classic_button(parent: Node, text: String, bounds: Rect2, callback: Callab
 
 func _classic_style_dropdown(node: OptionButton) -> void:
  node.add_theme_font_size_override("font_size",15)
- node.add_theme_color_override("font_color",Color("573729"))
- node.add_theme_color_override("font_hover_color",Color("362217"))
+ node.add_theme_color_override("font_color",CLASSIC_CONTROL_INK)
+ node.add_theme_color_override("font_hover_color",CLASSIC_CONTROL_INK.darkened(0.22))
  node.add_theme_color_override("font_disabled_color",Color("5e5748"))
  var normal := _classic_button_style(CLASSIC_PAPER)
  normal.content_margin_top = 4
@@ -1771,7 +1778,7 @@ func _update_minimap_tile(tile: Button, b: Dictionary, p: Dictionary, inside: bo
   if hp: name += " · %d HP" % person.hp
   if infected: name += " · Infected"
   names.append(name)
-  colours.append(Color("b7ef9e") if infected else GREEN)
+  colours.append(Color("b7ef9e") if infected else MAP_SURVIVOR_TEXT)
  var sensed = sim.occupants(b) if not p.human and sim.has_skill(p,"scent_death") else visible
  var zombies = sensed.filter(func(person): return person.id != p.id and not person.down and not person.human).size()
  var rows: Array[String] = []
@@ -1793,6 +1800,7 @@ func _update_minimap_tile(tile: Button, b: Dictionary, p: Dictionary, inside: bo
   _draw_minimap_population(population,rows,colours,zombies > 0)
  if not names.is_empty(): tooltip += "\n" + ", ".join(names)
  if zombies > 0: tooltip += "\n" + rows.back()
+ if b.revive_point: tooltip += "\nRevive point"
  var tracked = sim.scent_trail_target(p)
  var marker := tile.get_node_or_null("ScentTrail") as Panel
  if not tracked.is_empty() and tracked.x == b.x and tracked.y == b.y:
@@ -1807,14 +1815,22 @@ func _update_minimap_tile(tile: Button, b: Dictionary, p: Dictionary, inside: bo
  tile.tooltip_text = tooltip
 
 func _draw_minimap_population(population: Control, rows: Array[String], colours: Array[Color], has_zombies: bool) -> void:
- var y = 103-rows.size()*14
+ var stride := 14 if rows.size() > 4 else 16
+ var y := LOCAL_MAP_TILE_SIZE-3-rows.size()*stride
  for i in range(rows.size()):
-  var undead_row = has_zombies and i == rows.size()-1
-  rect(population,Rect2(3,y,100,13),Color(0.04,0.07,0.05,0.90))
-  var colour = RED if undead_row else (colours[i] if i < mini(3,colours.size()) else GREEN)
-  var caption = label(population,rows[i],Rect2(6,y-1,94,15),12,colour)
-  caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-  y += 14
+  var undead_row := has_zombies and i == rows.size()-1
+  var fill := MAP_ZOMBIE_CHIP if undead_row else MAP_SURVIVOR_CHIP
+  var ink := MAP_ZOMBIE_TEXT if undead_row else (colours[i] if i < mini(3,colours.size()) else MAP_SURVIVOR_TEXT)
+  _minimap_population_chip(population,rows[i],Rect2(3,y,100,stride-1),fill,ink,13)
+  y += stride
+
+func _minimap_population_chip(parent: Control, caption: String, bounds: Rect2, fill: Color, ink: Color, font_size: int) -> void:
+ var chip := rect(parent,bounds,fill)
+ var name := label(chip,caption,Rect2(4,0,bounds.size.x-8,bounds.size.y),font_size,ink)
+ name.add_theme_font_override("font",classic_ui_theme.default_font)
+ name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+ name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+ name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 
 func _status() -> void:
  var p = sim.player()

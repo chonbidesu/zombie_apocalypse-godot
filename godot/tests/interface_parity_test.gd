@@ -85,11 +85,15 @@ func _play() -> Dictionary:
 	var outcomes := {}
 	var east_tile: Button = _map_tile(1,0,street.id)
 	var east_block: Control = east_tile.get_parent() if classic else east_tile
-	outcomes.map_cell = east_block.get_global_rect()
-	_check(east_block.size == Vector2(106,106) and east_block.get_global_rect().position == Vector2(252,214),
-		"The neighbourhood uses the same square grid and screen position")
+	var expected_tile := Rect2(338,264,150,150) if classic else Rect2(252,214,106,106)
+	_check(east_block.get_global_rect() == expected_tile,"The interface uses square map tiles at its expected scale and position")
 	if classic:
-		_check(_classic("ClassicMapFrame").get_global_rect() == Rect2(20,88,358,358),"Classic uses the shared map frame")
+		_check(_classic("ClassicMapFrame").get_global_rect() == Rect2(20,100,484,474),"Classic uses the wider field report map")
+		var location := _classic("ClassicLocationText") as Control
+		var events := _classic("ClassicEvents") as Control
+		var actions := _classic("ClassicActionsScroll") as Control
+		_check(location.position.x > 520 and location.position.y < events.position.y and events.position.y < actions.position.y,
+			"Classic stacks location, activity and actions in the right column")
 		_check(east_block.get_node("StreetArtwork").texture.resource_path == "res://assets/blocks/streets.png",
 			"Classic uses the original workspace street art")
 		for tile: Array in [[0,0,mall.id,game.CLASSIC_BLOCK_POWERED],[1,0,street.id,game.CLASSIC_BLOCK_INTACT],[-1,0,ruined.id,game.CLASSIC_BLOCK_RUINED]]:
@@ -102,6 +106,14 @@ func _play() -> Dictionary:
 	_check(Vector2i(player.x,player.y) == home,"The map can return to the mall entrance")
 	await _act("enter")
 	_check(player.inside,"The Enter action moves the player inside")
+	var center := _map_tile(0,0,mall.id)
+	var population := center.get_parent() if classic else center.get_node("Population")
+	_check(center.tooltip_text.contains(sim.display_name(ally)) and center.tooltip_text.contains("1 zombie"),
+		"Both map modes expose full survivor names and zombie counts in the tile tooltip")
+	for fill: Color in [game.MAP_SURVIVOR_CHIP,game.MAP_ZOMBIE_CHIP]:
+		_check(population.get_children().any(func(node: Node):
+			return node is Panel and node.get_theme_stylebox("panel").bg_color == fill),
+			"Map population labels have a solid background")
 	var mall_store := _control("ClassicMallStore","ModernMallStore") as OptionButton
 	_choose(mall_store,"")
 	await _act("search")
@@ -354,6 +366,11 @@ func _click(control: Button, description: String, mouse_button: MouseButton = MO
 	var available: bool = is_instance_valid(control) and control.is_visible_in_tree() and not control.disabled
 	_check(available,description+" is clickable")
 	if not available: return
+	var parent := control.get_parent()
+	while parent != null and not parent is ScrollContainer: parent = parent.get_parent()
+	if parent is ScrollContainer:
+		parent.ensure_control_visible(control)
+		await process_frame
 	var point := control.get_global_rect().get_center()
 	var motion := InputEventMouseMotion.new()
 	motion.position = point

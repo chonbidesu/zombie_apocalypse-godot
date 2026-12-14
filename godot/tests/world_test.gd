@@ -21,14 +21,21 @@ func _initialize() -> void:
  var malls = {}
  var forts = {}
  var zoo = []
+ var revive_counts := {}
+ var exterior_revive_points := true
  var positions_valid = true
  for b in s.blocks:
   suburbs[b.suburb] = true
   if b.type == "mall": malls[b.complex] = int(malls.get(b.complex,0))+1
   if not b.fort.is_empty(): forts[b.fort] = int(forts.get(b.fort,0))+1
   if not b.zoo.is_empty(): zoo.append(b)
+  if b.revive_point:
+   revive_counts[b.suburb] = int(revive_counts.get(b.suburb,0))+1
+   exterior_revive_points = exterior_revive_points and b.graffiti == "Revive point" and b.graffiti_inside.is_empty() and b.fort.is_empty()
   positions_valid = positions_valid and b.id == b.y*s.width+b.x and not b.name.is_empty()
  check(suburbs.size() == 100 and positions_valid,"Every block has a name, suburb and row-major coordinate")
+ check(revive_counts.size() == suburbs.size() and revive_counts.values().all(func(count): return count == 2)
+  and s.revive_site_ids().size() == 200 and exterior_revive_points,"Every Malton neighbourhood has two public exterior revive points")
  check(malls.size() == 20 and malls["Lumber Mall"] == 2 and malls["Pole Mall"] == 3,"All original named malls retain exceptional footprints")
  check(forts == {"Fort Creedy":9,"Fort Perryn":9},"Both original three-by-three forts retained")
  check(zoo.size() == 20 and zoo.filter(func(b): return b.unbarricadable).size() == 14,"Only the fourteen open zoo squares are unbarricadable")
@@ -99,9 +106,22 @@ func _initialize() -> void:
  check(s.visible_type(lab,p) == "necrotech_lab","NecroTech Employment still recognises the lab after death")
  var before = s.current_block(p).name
  s.reindex()
+ var repainted: Dictionary = s.blocks[s.revive_site_ids().front()]
+ s.set_graffiti(repainted,"Follow the road",true)
+ s.set_graffiti(repainted,"Indoor notice",false)
  check(s.save_to("user://world-test.json") == OK,"Full city saves successfully")
  var restored = Sim.new()
  check(restored.load_from("user://world-test.json").is_empty() and restored.width == 100 and restored.current_block(restored.player()).name == before,"Full city dimensions, names and position survive save/load")
+ check(restored.revive_site_ids().size() == 199 and not restored.blocks[repainted.id].revive_point,
+  "A player can repaint a seeded mark without it being restored on load")
+ var legacy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://world-test.json"))
+ legacy.erase("malton_revive_points_seeded")
+ var file := FileAccess.open("user://world-test.json",FileAccess.WRITE)
+ file.store_string(JSON.stringify(legacy))
+ file.close()
+ check(restored.load_from("user://world-test.json").is_empty() and restored.revive_site_ids().size() == 200
+  and restored.blocks[repainted.id].graffiti == "Follow the road" and restored.blocks[repainted.id].graffiti_inside == "Indoor notice",
+  "Older Malton saves gain missing revive points while keeping existing exterior and interior graffiti")
  var bad = {"mode":"random","width":10,"height":10,"malls":30,"forts":0,"zoos":0,"counts":{}}
  check(not restored.start(2,"Private",bad).is_empty() and restored.width == 100,"Invalid generator requests preserve the running game")
  var config = {"mode":"random","width":30,"height":20,"malls":4,"forts":1,"zoos":1,"cathedrals":1,"mansions":1,"power_stations":1,"stadiums":1,"counts":{"hospital":7,"necrotech_lab":5,"fire_station":3,"police_department":9,"warehouse":4},"survivors":9,"zombies":18}

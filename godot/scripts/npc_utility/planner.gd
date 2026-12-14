@@ -61,7 +61,7 @@ func turn(s, a: Dictionary) -> int:
 func _turn(s, a: Dictionary) -> int:
 	if a.dormant or a.busy_until > s.now():
 		return 0
-	if s.npc_full_recovery and (a.ap <= 0 or (not str(a.get("recovery_mode", "")).is_empty() and a.ap < Catalog.AP_CAP)):
+	if s.npc_is_offline(a):
 		return Catalog.AP_CAP
 	if a.down:
 		s._try(a, "stand")
@@ -172,7 +172,7 @@ func _human_choices(s, a: Dictionary, here: Dictionary, present: Array, context:
 		_indoor_work(s, a, here, present, outside, allies, breach)
 		if enemies == 0 and a.ap >= 10 and _score < 0.55:
 			_ready_weapon(s, a)
-		if s.has_skill(a, "lab_experience") and (here.type == "necrotech_lab" or here.id == a.home) and enemies == 0:
+		if s.has_skill(a, "lab_experience") and (here.type == "necrotech_lab" or here.id == a.home or here.revive_point) and enemies == 0:
 			if here.type == "necrotech_lab" and a.ap > 8:
 				var needles: int = 0
 				for item in a.inventory:
@@ -303,6 +303,8 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 			_medical_choices(s, a, here, present, context)
 			if _score >= 0.81 and s._try(a, _command, _target, _data): return 0
 			_clear_choice()
+	if not emergency and danger < 0.55 and _service_revive_point(s, a, here):
+		return 0
 	if emergency and a.ap > 0:
 		if a.infected and a.hp <= 5 and s._try(a, "heal", a.id): return 0
 		if AI.retreat(s, a, true, breach >= 0.85):
@@ -358,8 +360,6 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 		if allies == 1 and a.supply_goal < 0 and a.ap >= 16 and not _clinician(s, a) and (not a.inside or wall < 8):
 			if _join_group(s, a, here): return 0
 		if _supply_turn(s, a, here, danger, maxf(_score, rest)):
-			return 0
-		if _service_revive_point(s, a, here):
 			return 0
 	elif not a.inside and a.supply_goal >= 0 and danger >= 0.55:
 		Supplies.abandon(s, a, a.supply_goal)
@@ -621,6 +621,7 @@ func _supply_turn(s, a: Dictionary, here: Dictionary, danger: float, competing: 
 
 func _service_revive_point(s, a: Dictionary, here: Dictionary) -> bool:
 	if a.ap < 12 or not s.has_skill(a, "lab_experience") or s.item_kind(a, "syringe").is_empty(): return false
+	var can_sample: bool = s.has_skill(a,"necro_employment") and not s.item_kind(a,"dna_extractor").is_empty()
 	var best: Dictionary = {}
 	var distance: int = 7
 	var sites: Array = s.npc_local_sites(a) if s.npc_local_awareness else s.revive_site_ids().map(func(id): return s.blocks[id])
@@ -628,7 +629,10 @@ func _service_revive_point(s, a: Dictionary, here: Dictionary) -> bool:
 		if not site.revive_point: continue
 		var d: int = s.scent_distance(a, site)
 		if s.npc_local_awareness and d > 1: continue
-		if d >= distance or not (s.npc_seen_occupants(a, site) if s.npc_local_awareness else s.occupants(site, false)).any(func(t): return not t.human and s.dna_human_training(t)): continue
+		if d >= distance: continue
+		var people: Array = s.npc_seen_occupants(a,site) if s.npc_local_awareness else s.occupants(site,false)
+		if not people.any(func(t: Dictionary): return not t.human and (t.id == 0 or s.dna_human_training(t) or (
+			can_sample and not t.down and t.tagged_until <= s.minute))): continue
 		best = site
 		distance = d
 	if best.is_empty(): return false
@@ -643,8 +647,8 @@ func _seek_revival(s, a: Dictionary, here: Dictionary) -> int:
 	if a.memory >= 0 and a.memory_until > s.minute:
 		var site: Dictionary = s.blocks[a.memory]
 		if s.npc_local_awareness and not s.npc_site_visible(a, site):
-			if a.memory in a.get("npc_known_clinics", []) or a.memory in a.get("npc_known_markers", []): best = site
-		elif site.revive_point or site.type == "necrotech_lab" or _staffed(s, site): best = site
+			if a.memory in a.get("npc_known_clinics", []) or (not rot and a.memory in a.get("npc_known_markers", [])): best = site
+		elif (not rot and (site.revive_point or _staffed(s, site))) or (site.type == "necrotech_lab" and (not rot or s.powered(site))): best = site
 	if best.is_empty():
 		best = _revival_target(s, a, rot)
 		if not best.is_empty():

@@ -8,6 +8,7 @@ var failures: int
 func _initialize() -> void:
 	_daily_scans()
 	_medical_progression()
+	_marked_revival()
 	_healing()
 	print("DNA MEDICAL CHECKS: %d FAILURES: %d" % [checks, failures])
 	quit(0 if failures == 0 else 1)
@@ -178,6 +179,65 @@ func _medical_progression() -> void:
 	sim.npc_planner._clear_choice()
 	sim.npc_planner._medical_choices(sim, scientist, sim.blocks[44], [undead], {"enemies":0})
 	_check(sim.npc_planner._command != "revive", "A hidden revival flag cannot replace evidence of human training.")
+
+func _marked_revival() -> void:
+	var sim := Sim.new()
+	sim.start(42, "Private", {"mode":"malton", "survivors":2, "zombies":1})
+	var survivors: Array = sim.actors.filter(func(actor): return actor.id > 0 and actor.original_human)
+	var medic: Dictionary = survivors[0]
+	var patient: Dictionary = survivors[1]
+	var marker: Dictionary = sim.blocks[patient.npc_known_markers.front()]
+	var approach: Dictionary = sim.block_at(marker.x-1, marker.y)
+	for a: Dictionary in sim.actors:
+		a.down = true
+		a.dormant = true
+		a.recovery_mode = ""
+	patient.x = approach.x
+	patient.y = approach.y
+	patient.inside = false
+	patient.human = true
+	patient.human_skills = ["first_aid"]
+	patient.zombie_skills.clear()
+	patient.ap = 50
+	patient.xp = 0
+	sim.reindex()
+	sim._reset_npc_runtime()
+	sim.die(patient)
+	_check(patient.wants_revive, "A killed survivor wants to return to life.")
+	sim.advance_steps((patient.ready_at-sim.minute)*10+80)
+	_check(not patient.down and not patient.human and not patient.inside and sim.current_block(patient) == marker,
+		"The former survivor stands as a zombie and walks to a nearby seeded exterior marker.")
+	sim.advance_steps(60)
+	_check(sim.current_block(patient) == marker and not patient.inside and patient.wants_revive,
+		"The patient waits outdoors at the marker across NPC turns.")
+
+	medic.x = approach.x
+	medic.y = approach.y
+	medic.inside = false
+	medic.human = true
+	medic.down = false
+	medic.dormant = false
+	medic.prefers_undead = false
+	medic.infected = false
+	medic.human_skills = ["necro_employment", "lab_experience"]
+	medic.hp = 50
+	medic.ap = 50
+	medic.busy_until = sim.now()
+	medic.inventory.clear()
+	sim.give_item(medic, "dna_extractor")
+	sim.give_item(medic, "syringe")
+	sim.reindex()
+	sim._schedule_npc(medic, sim.clock_step+1)
+	sim.advance_steps(1)
+	_check(medic.last_action == "move" and sim.current_block(medic) == marker and not medic.inside,
+		"A trained medic approaches an unscanned zombie at a marked square.")
+	for step in range(80):
+		if patient.human: break
+		sim.advance_steps(1)
+	_check(sim.dna_human_training(patient) and patient.human and patient.down and sim.metrics.revivals == 1,
+		"The medic scans for human training and revives the patient at the marker.")
+	sim.advance_steps(maxi(0,patient.ready_at*10-sim.clock_step)+1)
+	_check(patient.human and not patient.down, "The revived NPC stands up as a human after the normal recovery delay.")
 
 func _healing() -> void:
 	var sim = _city()
