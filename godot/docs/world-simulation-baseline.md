@@ -18,6 +18,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | 1 · Observational membership | 26 December 2026 | [Matched day results](#stage-1-measurements) and [six raw runs](../reports/world-simulation-stage-1.jsonl) | All matched saves are byte-identical. Single-run CPU differences in either direction were under 2%. |
 | 2 · Population registry | 26 December 2026 | [Matched days and migration](#stage-2-measurements) and [six raw runs](../reports/world-simulation-stage-2.jsonl) | v4 saves matched between modes. Removing only the new metadata reproduced all Stage 1 save hashes. |
 | 3 · Active NPCs | 26 December 2026 | [Days, play and recovery](#stage-3-measurements) and [37 raw runs](../reports/world-simulation-stage-3.jsonl) | LEGACY matched Stage 0 outcomes. HYBRID temporarily freezes distant turns. CPU dropped sharply while rendered recovery remained paced. |
+| 4 · Deferred block time | 26 December 2026 | [Days and sleep](#stage-4-measurements) and [12 raw runs](../reports/world-simulation-stage-4.jsonl) | LEGACY reproduced both matched Stage 3 saves after removing v6 metadata. Inactive midnight draws now use independent streams. |
 
 ## Stage 1 measurements
 
@@ -360,3 +361,36 @@ Use the same `$engine` as in [Reproduction](#reproduction). The commands below p
 The first batches preceded a fix for activation during a Scent Trail move. The ten repeats after the fix matched the corresponding work counters, RNG and censuses. All seven repeated day saves matched their first-run SHA-256 hashes. The repeated HYBRID days at 4,000 NPCs took 0.219 and 0.297 CPU seconds, with wall times of 0.206 and 0.253 seconds. Repeated uncapped sleep took 0.351 seconds. Rendered captures were taken once.
 
 The 34 [Stage 0 regression scripts](#verification), level and registry suites and [active NPC suite](../tests/active_npcs_test.gd) all passed. Full-map HYBRID matched LEGACY across midnight on two seeds. Restricted HYBRID matched its own uninterrupted continuation on ordered decisions, actions, RNG and all parsed save values. The test populated lazy block descriptions on both paths and compared JSON values because loading can format whole numbers in world configuration as decimals. Threaded and foreground HYBRID sleep agreed on 102 ordered actions. The 96-survivor fixture checked that the shared reaction deadline led to at most eight first decisions per step.
+
+## Stage 4 measurements
+
+26 December 2026. All 12 [raw Original Malton runs](../reports/world-simulation-stage-4.jsonl) passed the [existing probe](../tests/world_simulation_baseline.gd). Environment and workload match the headless Stage 3 runs on Windows NT 10.0.26300, Core i5-13400F with 16 logical CPUs, Godot 4.7.2 stable .NET official ed1daf0bf and project 0.2.4 Debug. Each day advances 14,400 steps from 08:00 with natural dormancy and an idle player, then checks a warm load outside the timed interval. The table uses the first HYBRID day for each pair.
+
+| Seed | NPCs | Stage 3 CPU s | Stage 4 CPU s | Wall ms | AP sweep ms | Actions | Save bytes | Load ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4815 | 1,000 | 0.094 | 0.078 | 49 | 4.5 | 80 | 6,424,430 | 599 |
+| 4815 | 3,000 | 0.141 | 0.125 | 106 | 14.6 | 122 | 8,967,098 | 784 |
+| 4815 | 4,000 | 0.234 | 0.172 | 149 | 20.1 | 243 | 10,239,518 | 796 |
+| 23 | 1,000 | 0.109 | 0.109 | 77 | 4.6 | 52 | 6,423,164 | 564 |
+| 23 | 3,000 | 0.219 | 0.188 | 158 | 14.3 | 100 | 8,977,190 | 728 |
+| 23 | 4,000 | 0.250 | 0.203 | 194 | 20.6 | 332 | 10,241,361 | 796 |
+
+At 4,000 NPCs the HYBRID repeats used 0.156 and 0.219 CPU seconds. Each repeated day reproduced its first save SHA-256. Uncapped sleep from 0 to 50 AP used 0.313 and 0.359 CPU seconds over 15,000 steps. Rendered pacing was outside this headless comparison.
+
+The refill loop still inspected 192,048 actor records per 4,000-NPC day. It skipped writes at the AP cap and used the block cursor for inactive residents below it. The first measured AP sweeps fell from about 77 ms in Stage 3 to 20–21 ms. This counter excludes the midnight pass, which now also settles the refill on blocks with daily work. Total wall time includes both. Distinct inactive streams changed the detailed actions after midnight, so the day comparisons include different work. CPU sampling at roughly 25 ms also limits precision.
+
+With 4,000 NPCs, HYBRID ended with 1,373 and 1,345 dormant bodies, 303 and 332 other down undead, and 324 and 323 standing zombies in seed order. Both runs retained 2,000 standing NPC survivors with no deaths or barricades. Distant decisions remain suspended. These opening days do not measure future neighbourhood activity or long sieges.
+
+The two LEGACY controls used 7.547 CPU seconds at 1,000 NPCs and 30.625 at 4,000 for seed 4815, compared with 7.64 and 30.50 in Stage 3. Their saves grew by exactly 280,000 bytes each across 10,000 blocks. Removing each `last_simulated_step` field and changing version 6 to 5 reproduced the corresponding [Stage 3 save hashes](../reports/world-simulation-stage-3.jsonl). HYBRID saves at 4,000 grew by 270,816 and 270,283 bytes, including differences in the simulated outcomes.
+
+Reproduce in file order using the [original runner and engine path](#reproduction).
+
+```powershell
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 4815,23 -Cases day -SimulationMode HYBRID
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 4815,23 -Populations 4000 -Cases day,sleep -SimulationMode HYBRID
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 4815 -Populations 1000,4000 -Cases day -SimulationMode LEGACY
+```
+
+The final 38-script run passed without engine errors. The [deferred block suite](../tests/deferred_blocks_test.gd) passed 82 checks. The existing intermittent minimap teardown error appeared on the first regression pass after all 85 checks succeeded. Threaded sleep agreed with 102 ordered foreground actions.
+
+A separate migration check used the retained v5 HYBRID day save matching the Stage 3 hash for seed 4815 at 4,000 NPCs. All 10,000 clocks initialized at the saved step. AP, tag deadlines, dormancy and ready times matched each saved actor, and RNG state matched the save. Advancing directly after migration and advancing after an immediate v6 save and reload produced identical file hashes after another 14,400 steps. Both population audits passed.

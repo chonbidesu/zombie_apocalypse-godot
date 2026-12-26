@@ -400,7 +400,7 @@ func _continuation() -> void:
 	for site in s.blocks: s.ensure_descriptions(site)
 	var loaded := Probe.new()
 	loaded.configure_simulation_levels(Levels.Mode.HYBRID, radii)
-	if not _check(s.save_to(SAVE) == OK and loaded.load_from(SAVE).is_empty(), "v5 round trip"): return
+	if not _check(s.save_to(SAVE) == OK and loaded.load_from(SAVE).is_empty(), "Current save round trip"): return
 	_check(loaded.simulation_levels.save_history() == s.simulation_levels.save_history()
 		and loaded.npc_in_detail(loaded.actors[1]) and loaded.npc_in_detail(loaded.actors[3])
 		and not loaded.npc_in_detail(loaded.actors[2]), "Retained, timed and distant membership restored")
@@ -437,7 +437,7 @@ func _continuation() -> void:
 	_audit(loaded)
 	var legacy := Probe.new()
 	legacy.configure_simulation_levels(Levels.Mode.LEGACY)
-	_check(legacy.load_from(SAVE).is_empty() and legacy.simulation_levels == null, "LEGACY loads v5 and restores citywide tickets")
+	_check(legacy.load_from(SAVE).is_empty() and legacy.simulation_levels == null, "LEGACY loads HYBRID and restores citywide tickets")
 	_audit(legacy)
 
 

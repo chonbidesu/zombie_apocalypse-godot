@@ -163,7 +163,7 @@ func _interactions() -> void:
 func _round_trip(s: Sim) -> void:
 	if not _check(s.save_to(SAVE) == OK, "Save succeeds"): return
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	_check(data.version == 5 and not data.has("population_registry") and not data.has("spatial"),
+	_check(data.version == Sim.SAVE_VERSION and not data.has("population_registry") and not data.has("spatial"),
 		"Save excludes derived population and spatial indexes")
 	var loaded := Sim.new()
 	loaded.configure_simulation_levels(Levels.Mode.HYBRID)

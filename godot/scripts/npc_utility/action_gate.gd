@@ -15,9 +15,9 @@ static func ready_after_action(now_step: int) -> int:
 
 # Count the existing global AP boundaries since the actor's last AP sync.
 @warning_ignore("integer_division")
-static func ap_at(ap: int, synced_step: int, now_step: int) -> int:
+static func ap_at(ap: int, synced_step: int, now_step: int, per_interval: int = 1) -> int:
 	var gained: int = now_step / AP_INTERVAL_STEPS - synced_step / AP_INTERVAL_STEPS
-	return mini(Catalog.AP_CAP, ap + gained)
+	return mini(Catalog.AP_CAP, ap + gained * per_interval)
 
 
 # The scheduler supplies unique, due IDs and the current cheapest eligible

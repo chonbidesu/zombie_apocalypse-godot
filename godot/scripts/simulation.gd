@@ -18,7 +18,8 @@ const PerformanceCounters = preload("res://scripts/performance_counters.gd")
 const SimulationLevels = preload("res://scripts/simulation_levels.gd")
 const PopulationRegistry = preload("res://scripts/population_registry.gd")
 const Significance = preload("res://scripts/npc_significance.gd")
-const SAVE_VERSION := 5
+const SAVE_VERSION := 6
+const DAY_STEPS := 1440 * C.CLOCK_STEPS_PER_MINUTE
 const SAVE_PATH = "user://prototype-save.json"
 const DEFAULT_SEED = 4815
 const COMBAT_DETAIL_STEPS = 10 * C.CLOCK_STEPS_PER_MINUTE
@@ -454,7 +455,10 @@ func secure_zombie_exit(a: Dictionary, b: Dictionary) -> void:
  if not a.human and has_doors(b): b.doors = true
 
 func powered(b: Dictionary) -> bool:
- return can_host_generator(b) and b.generator and b.generator_hp > 0 and b.fuel_until > minute
+ return powered_at(b,minute)
+
+func powered_at(b: Dictionary, at_minute: int) -> bool:
+ return can_host_generator(b) and b.generator and b.generator_hp > 0 and b.fuel_until > at_minute
 
 func can_host_generator(b: Dictionary) -> bool:
  return is_building(b) and b.type not in ["junkyard","stadium","power_station"]
@@ -463,7 +467,10 @@ func can_be_ransacked(b: Dictionary) -> bool:
  return is_building(b) and b.type not in ["junkyard","aquarium","bear_pit","elephant_house","giraffe_house","lion_enclosure","reptile_house"]
 
 func repair_cost(b: Dictionary) -> int:
- return 1+maxi(0,(minute-int(b.get("ruined_at",minute)))/1440) if b.ruin >= 3 else 1
+ return repair_cost_at(b,minute)
+
+func repair_cost_at(b: Dictionary, at_minute: int) -> int:
+ return 1+maxi(0,(at_minute-int(b.get("ruined_at",at_minute)))/1440) if b.ruin >= 3 else 1
 
 func is_dark_building(b: Dictionary) -> bool:
  return b.type in C.DARK_BUILDINGS
@@ -478,9 +485,14 @@ func _index_new_roster() -> void:
  reindex()
 
 func reindex() -> void:
+ var previous := spatial.duplicate() if simulation_levels != null else {}
  population_registry.rebuild(actors,width)
  reindex_spatial()
  if simulation_levels != null and not actors.is_empty():
+  # Fixtures can replace occupancy directly with current records. Rebuilding
+  # the same indexes must not discard any outstanding simulation intervals.
+  for site in spatial:
+   if previous.get(site) != spatial[site]: blocks[site].last_simulated_step = clock_step
   simulation_levels.move_player(Vector2i(player().x, player().y))
   _reconcile_npc_schedule()
 
@@ -500,6 +512,10 @@ func population_errors() -> PackedStringArray:
  return population_registry.integrity_errors(actors,Vector2i(width,height),spatial)
 
 func configure_simulation_levels(mode: SimulationLevels.Mode, radii: Vector3i = Vector3i(-1, -1, -1)) -> void:
+ # Close the old ownership intervals before replacing membership without signals.
+ if simulation_levels != null:
+  for site in spatial: advance_inactive_block(site,clock_step)
+ for b in blocks: b.last_simulated_step = clock_step
  _simulation_mode = mode
  if radii != Vector3i(-1, -1, -1): _simulation_radii = radii
  _reset_simulation_levels()
@@ -523,8 +539,10 @@ func npc_in_detail(a: Dictionary) -> bool:
 
 func _on_active_changed(site: int, active: bool) -> void:
  if active:
+  _advance_deferred(site,clock_step)
   materialize_encounter(site)
  else:
+  blocks[site].last_simulated_step = clock_step
   for id in population_registry.block_ids(site): npc_schedule.cancel(id)
 
 ## Resolve an active block's conserved population to live actor IDs. All actors
@@ -632,7 +650,7 @@ func _begin_npc_recovery(a: Dictionary) -> void:
   elif a.ap <= 0: a.recovery_mode = "exhausted_rest"
   else: a.recovery_mode = "rest"
   npc_recovery_entries += 1
- var gain: int = 2 if a.recovery_mode == "sleep" else 1
+ var gain := _ap_gain(a)
  var intervals: int = ceili(float(_npc_recovery_target(a) - int(a.ap)) / gain)
  var due: int = (clock_step / NpcGate.AP_INTERVAL_STEPS + intervals) * NpcGate.AP_INTERVAL_STEPS
  _schedule_npc(a, maxi(due, ceili(float(a.busy_until) * C.CLOCK_STEPS_PER_MINUTE)))
@@ -810,6 +828,10 @@ func player_action_target(command: String, target: int, data: Dictionary) -> int
  return next_body
 
 func _relocate(a: Dictionary, from: int, to: int) -> void:
+ # The old spatial buckets still identify who earned each earlier refill.
+ if simulation_levels != null and from != to:
+  advance_inactive_block(from,clock_step)
+  advance_inactive_block(to,clock_step)
  population_registry.refresh(a)
  if from == to: return
  for id in scent_trackers.keys():
@@ -1097,6 +1119,7 @@ func _action_observable(a: Dictionary, command: String, target_id: int, data: Di
 
 func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictionary = {}) -> void:
  # Internal callers must validate first. Effects happen before any time passes.
+ if simulation_levels != null and not npc_in_detail(a): advance_inactive_block(current_block(a).id,clock_step)
  var narrate: bool = not skip_unobserved_narration or _action_observable(a, command, target_id, data)
  if narrate: narrated_actions += 1
  else: unnarrated_actions += 1
@@ -1735,19 +1758,24 @@ func _record_advance(started: int, start_step: int) -> void:
  performance_counters.clock_steps += clock_step-start_step
 
 func _clock_step() -> void:
+ # Expiry transfers ownership through the last completed step. The new owner
+ # handles any midnight and refill on the very first inactive step.
+ if simulation_levels != null and simulation_levels.next_expiry_step != -1 and clock_step+1 >= simulation_levels.next_expiry_step:
+  simulation_levels.expire_activations(clock_step+1)
  clock_step += 1
  minute = clock_step/C.CLOCK_STEPS_PER_MINUTE
- if simulation_levels != null and simulation_levels.next_expiry_step != -1 and clock_step >= simulation_levels.next_expiry_step:
-  simulation_levels.expire_activations(clock_step)
- if clock_step % (1440*C.CLOCK_STEPS_PER_MINUTE) == 0: reanimate_bodies()
- if clock_step % (C.RECOVERY_MINUTES*C.CLOCK_STEPS_PER_MINUTE) == 0:
+ if clock_step % DAY_STEPS == 0: reanimate_bodies()
+ if clock_step % NpcGate.AP_INTERVAL_STEPS == 0:
   var started: int = Time.get_ticks_usec() if performance_counters != null else 0
   var grants: int = 0
-  for a in actors:
-   if performance_counters != null: grants += int(a.ap < C.AP_CAP)
-   a.ap = mini(C.AP_CAP,a.ap+(2 if a.id > 0 and a.get("recovery_mode", "") == "sleep" else 1))
-  if managed_queries.is_ready() and managed_queries.actor_mirror_enabled:
-   for a: Dictionary in actors: managed_queries.dirty_actor(a)
+  for a: Dictionary in actors:
+   if a.ap >= C.AP_CAP: continue
+   if simulation_levels != null and not npc_in_detail(a):
+    _advance_deferred(a.y*width+a.x,clock_step)
+    continue
+   a.ap = mini(C.AP_CAP,a.ap+_ap_gain(a))
+   if managed_queries.actor_mirror_enabled: managed_queries.dirty_actor(a)
+   grants += 1
   if performance_counters != null:
    performance_counters.ap_usec += Time.get_ticks_usec()-started
    performance_counters.ap_updates += actors.size()
@@ -2098,6 +2126,11 @@ func log_event(text: String, category: String = "WORLD", actor_id: int = -1, act
 
 func save_to(path: String) -> Error:
  if actors.size() != _roster_size: return ERR_INVALID_DATA
+ # Detailed blocks implicitly follow the city clock between handoffs.
+ for b in blocks:
+  if simulation_levels == null or simulation_levels.level_at(b.id) == SimulationLevels.Level.ACTIVE:
+   b.last_simulated_step = clock_step
+  elif not _valid_block_clock(b.get("last_simulated_step"),clock_step): return ERR_INVALID_DATA
  var file = FileAccess.open(path, FileAccess.WRITE)
  if file == null: return FileAccess.get_open_error()
  var state = {
@@ -2115,6 +2148,9 @@ func save_to(path: String) -> Error:
  file.store_string(JSON.stringify(state,"",true,true))
  return OK
 
+static func _valid_block_clock(value: Variant, step: int) -> bool:
+ return typeof(value) in [TYPE_INT,TYPE_FLOAT] and value == int(value) and value >= 0 and value <= step
+
 func load_from(path: String) -> String:
  var file = FileAccess.open(path, FileAccess.READ)
  if file == null: return "No prototype save found."
@@ -2124,7 +2160,10 @@ func load_from(path: String) -> String:
  var loaded_height = int(parsed.get("height",10))
  if loaded_width < 10 or loaded_width > 100 or loaded_height < 10 or loaded_height > 100: return "Invalid map dimensions."
  var version = parsed.get("version",0)
- if typeof(version) not in [TYPE_INT,TYPE_FLOAT] or version != int(version) or int(version) not in [1,2,3,4,SAVE_VERSION]: return "The save is incompatible."
+ if typeof(version) not in [TYPE_INT,TYPE_FLOAT] or version != int(version) or int(version) not in [1,2,3,4,5,SAVE_VERSION]: return "The save is incompatible."
+ if version >= 6:
+  var step = parsed.get("clock_step")
+  if typeof(step) not in [TYPE_INT,TYPE_FLOAT] or step != int(step) or step < 0: return "Invalid simulation clock."
  if not parsed.get("blocks") is Array or parsed.blocks.size() != loaded_width*loaded_height or not parsed.get("actors") is Array or parsed.actors.is_empty(): return "The save is incompatible."
  if version >= 4 and parsed.get("roster_size") != parsed.actors.size(): return "Incomplete population."
  var legacy = parsed.version == 1
@@ -2146,6 +2185,7 @@ func load_from(path: String) -> String:
   for key in ["id", "x", "y", "type", "name", "barricade", "doors", "ruin", "generator", "fuel_until", "known"]:
    if not b.has(key): return "Incomplete block."
   if b.id != i or b.x != i%loaded_width or b.y != int(i/loaded_width) or b.type not in C.BUILDINGS+C.OUTDOORS: return "Invalid block identity."
+  if version >= 6 and not _valid_block_clock(b.get("last_simulated_step"),int(parsed.clock_step)): return "Invalid block clock."
  for key in ["seed", "rng", "minute", "messages", "next_item_id", "scan_report", "scan_minute", "npc_cursor", "metrics"]:
   if not parsed.has(key): return "Incomplete save."
  if not legacy:
@@ -2205,7 +2245,11 @@ func load_from(path: String) -> String:
    if item.has("wear"): item.wear = int(item.wear)
    if item.kind == "radio": item.frequency = clampf(float(item.get("frequency",a.channel)),25.0,30.0)
    if item.kind == "spray_can" and item.has("sprays_left"): item.sprays_left = clampi(int(item.sprays_left),1,C.SPRAYS_PER_CAN)
+ minute = int(parsed.minute)
+ clock_step = int(parsed.get("clock_step",minute*C.CLOCK_STEPS_PER_MINUTE))
  for b in blocks:
+  # Versions 1–5 always processed AP and midnight citywide.
+  b.last_simulated_step = int(b.last_simulated_step) if version >= 6 else clock_step
   for key in ["id", "x", "y", "barricade", "ruin", "fuel_until"]: b[key] = int(b[key])
   if not b.has("ruined_at") and b.ruin >= 3: b.ruined_at = int(parsed.minute)
   initialize_block(b)
@@ -2214,8 +2258,6 @@ func load_from(path: String) -> String:
   b.barricade_damage = int(b.get("barricade_damage",0))
   b.generator_hp = int(b.get("generator_hp",C.GENERATOR_HP))
   b.last_pounding = int(b.get("last_pounding",-9999))
- minute = int(parsed.minute)
- clock_step = int(parsed.get("clock_step",minute*C.CLOCK_STEPS_PER_MINUTE))
  clock_fraction = float(parsed.get("clock_fraction",0.0))
  event_sequence = int(parsed.get("event_sequence",0))
  resting = false
@@ -2265,6 +2307,11 @@ func load_from(path: String) -> String:
  rebuild_geography_index()
  _index_new_roster()
  _reset_simulation_levels(history)
+ # A different radius or LEGACY may promote parked residents on load.
+ if version >= 6 and not history.is_empty():
+  for site in spatial:
+   if simulation_levels == null or simulation_levels.level_at(site) == SimulationLevels.Level.ACTIVE:
+    _advance_deferred(site,clock_step)
  _reset_npc_runtime(parsed.get("npc_locations",[]), not history.is_empty())
  return ""
 
@@ -2446,17 +2493,80 @@ func time_speed() -> float:
  if p.down and (p.ap < 1 or minute < p.ready_at): return C.DEATH_SPEED
  return C.REST_SPEED if resting else 1.0
 
+func _ap_gain(a: Dictionary) -> int:
+ return 2 if a.id > 0 and a.get("recovery_mode","") == "sleep" else 1
+
+## One stream per event interval, independent of catch-up order and chunk size.
+func abstract_rng(site: int, interval_step: int, purpose: String, actor_id: int = -1) -> RandomNumberGenerator:
+ var stream := RandomNumberGenerator.new()
+ stream.seed = hash([world_seed,site,interval_step,purpose,actor_id])
+ return stream
+
+## Owner only. Apply (last_simulated_step, target_step] without moving the city
+## clock. Power, repair debt, busy/ready times and expiring leads are read-time
+## comparisons. No timer subtraction or missed NPC turns belong here.
+func advance_inactive_block(site: int, target_step: int) -> bool:
+ if simulation_levels == null or site < 0 or site >= blocks.size(): return false
+ if simulation_levels.level_at(site) == SimulationLevels.Level.ACTIVE: return false
+ if target_step > clock_step or target_step < blocks[site].last_simulated_step: return false
+ _advance_deferred(site,target_step)
+ return true
+
+func _advance_deferred(site: int, target_step: int) -> void:
+ var b: Dictionary = blocks[site]
+ var previous: int = b.last_simulated_step
+ if previous >= target_step: return
+ b.last_simulated_step = target_step
+ if previous/NpcGate.AP_INTERVAL_STEPS == target_step/NpcGate.AP_INTERVAL_STEPS: return
+ var ids: Array = spatial.get(site,EMPTY_OCCUPANT_IDS)
+ if ids.is_empty(): return
+ var midnight := (previous/DAY_STEPS+1)*DAY_STEPS
+ while midnight <= target_step:
+  _bank_ap(ids,previous,midnight-1)
+  var still_dormant := false
+  for id: int in ids:
+   var a: Dictionary = actors[id]
+   _daily_reset(a,midnight,site)
+   if a.dormant: still_dormant = true
+   _dirty_planner_inputs(a)
+  # Include this midnight's refill in the next range, after the daily reset.
+  previous = midnight-1
+  if not still_dormant: break # No new tags or deaths without individual actions.
+  midnight += DAY_STEPS
+ _bank_ap(ids,previous,target_step)
+
+func _bank_ap(ids: Array, previous: int, target_step: int) -> void:
+ if previous/NpcGate.AP_INTERVAL_STEPS == target_step/NpcGate.AP_INTERVAL_STEPS: return
+ for id: int in ids:
+  var a: Dictionary = actors[id]
+  if a.ap >= C.AP_CAP: continue
+  var gain := _ap_gain(a)
+  var recovered := NpcGate.ap_at(a.ap,previous,target_step,gain)
+  if performance_counters != null: performance_counters.ap_grants += (recovered-int(a.ap)+gain-1)/gain
+  a.ap = recovered
+  _dirty_planner_inputs(a)
+
 func reanimate_bodies() -> void:
  managed_queries.reset()
- for a in actors:
-  # Shared daily DNA reset also upgrades rolling tags in legacy saves.
-  a.tagged_until = 0
-  a.tagged_skills.clear()
-  if a.id > 0 and a.get("dormant",false) and rng.randf() < C.DAILY_REANIMATION_CHANCE:
-   a.dormant = false
-   population_registry.refresh(a)
-   a.ready_at = minute
-   _schedule_npc(a,clock_step+rng.randi_range(10,600))
+ for a: Dictionary in actors:
+  if npc_in_detail(a):
+   _daily_reset(a,clock_step)
+  elif a.dormant or a.tagged_until != 0 or not a.tagged_skills.is_empty():
+   _advance_deferred(a.y*width+a.x,clock_step)
+
+func _daily_reset(a: Dictionary, step: int, deferred_site: int = -1) -> void:
+ # Shared daily DNA reset also upgrades rolling tags in legacy saves.
+ a.tagged_until = 0
+ a.tagged_skills.clear()
+ if a.id == 0 or not a.dormant: return
+ var stream = rng if deferred_site < 0 else abstract_rng(deferred_site,step,"reanimation",a.id)
+ if stream.randf() >= C.DAILY_REANIMATION_CHANCE: return
+ a.dormant = false
+ population_registry.refresh(a)
+ a.ready_at = step/C.CLOCK_STEPS_PER_MINUTE
+ var due: int = step+stream.randi_range(10,600)
+ if deferred_site < 0: _schedule_npc(a,due)
+ else: a.next_think = float(due)/C.CLOCK_STEPS_PER_MINUTE
 
 func generator_condition(b: Dictionary) -> String:
  if b.generator_hp <= 0: return "destroyed"
@@ -2676,6 +2786,7 @@ func initialize_actor(a: Dictionary) -> void:
  a.channel = float(a.channel)
 
 func initialize_block(b: Dictionary) -> void:
+ if not b.has("last_simulated_step"): b.last_simulated_step = clock_step
  if not b.has("ransack_hits"): b.ransack_hits = 5 if int(b.get("ruin",0)) >= 3 else int(b.get("ruin",0))
  if not b.has("ruined_at"): b.ruined_at = minute if int(b.get("ruin",0)) >= 3 else -1
  b.ransack_hits = int(b.ransack_hits)

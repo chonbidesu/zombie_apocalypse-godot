@@ -2,11 +2,11 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed at Stage 3 · 26 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed at Stage 4 · 26 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
-One fixed-step simulation owns the entire city. LEGACY remains the default and runs utility AI citywide. [Stage 3 HYBRID](#stage-3--active-individual-simulation) limits those turns to active blocks. **Distant NPC decisions are temporarily frozen in HYBRID.** Neighbourhood and strategic simulation have yet to be implemented. All actors remain in the roster and spatial index. Threaded recovery transfers exclusive ownership of the live simulation to the worker while the interface consumes published views.
+One fixed-step simulation owns the entire city. LEGACY remains the default and runs utility AI citywide. [Stage 3 HYBRID](#stage-3--active-individual-simulation) limits those turns to active blocks. [Stage 4](#stage-4--deferred-block-time) advances time-dependent effects on both inactive levels. **Distant NPC decisions are temporarily frozen in HYBRID.** All actors remain in the roster and spatial index. Threaded recovery transfers exclusive ownership of the live simulation to the worker while the interface consumes published views.
 
 The [lifecycle audit](world-simulation-baseline.md#what-the-current-engine-owns) describes the current rules. The [dependency inventory](world-simulation-baseline.md#dependency-inventory) lists the readers, writers and caches that rely on them.
 
@@ -77,9 +77,32 @@ Versions 1–4 start with fresh membership at the saved player position. Version
 
 Neighbourhood and strategic blocks have no background planner, travel, combat or building work. Global time, received signals, existing time-based effects and explicit interactions still apply. A quiet area can empty as NPCs walk away and receive no arrivals from frozen blocks. Timed requests can conversely keep a crowded siege or a chain of calls active well beyond the radius. Balance and cost will change when distant simulation is implemented.
 
+## Stage 4 · Deferred block time
+
+The existing block dictionary owns physical conditions and one new integer, `last_simulated_step`. On the simulation owner, call [Simulation.advance_inactive_block(site, target_step)](../scripts/simulation.gd) to apply the interval **(last_simulated_step, target_step]**. The call accepts neighbourhood and strategic sites. Repeating a step succeeds without doing work. Invalid sites, detailed sites, rewinds and steps beyond the city clock return false. The function leaves the city clock, turn queue and other sites alone. No actor or item changes ownership.
+
+### Which effects need work
+
+* `powered_at` and `repair_cost_at` accept **minutes**. The usual queries delegate with the current minute. Generator eligibility, HP and the exclusive fuel deadline remain the only power inputs. A ruined building costs one AP plus one per full day from `ruined_at`. Midnight alone creates no repair debt. No cached power flag, age counter or fuel subtraction is needed. Pounding, hostility, speech, avoidance, call memory, request locks and busy and ready times retain their absolute comparisons.
+* [ActionGate.ap_at](../scripts/npc_utility/action_gate.gd) counts crossed 300-step boundaries. It accepts the same gain used to schedule recovery and supports signed AP. NPC sleep gains two, every other state gains one, capped at 50. The 20/50 recovery guards, standing costs, busy deadlines and the actual return to action still belong to the individual scheduler. Passing a deadline never spends AP, stands a body or replays a decision.
+* Each inactive block uses the existing sorted spatial IDs. Bank AP through the step before midnight, clear DNA samples and roll each still dormant body, then include midnight's refill in the next AP range. Repeat for each day while bodies remain dormant. Once all have stirred, further resets have no effect until another action. The remaining grants can be combined. Stirring refreshes population membership and records the **original** midnight and 10–600 step delay. The actor stays down without a ticket. Deferred changes dirty planner inputs.
+* The fixed-step clock still checks the roster at refill and midnight boundaries so other systems can read AP, tags and the census immediately. At a refill, an inactive resident below the cap advances its whole block. At midnight, a dormant or tagged resident does the same. The shared cursor makes subsequent visits at that step harmless. Empty and fully capped sites with no daily work can remain behind for days. Detailed actors follow the original midnight, AP and dispatch order. The city does not scan all 10,000 block dictionaries on each tick.
+
+### Randomness and handoff
+
+`abstract_rng` seeds a fresh Godot stream from the ordered tuple of world seed, row-major site ID, canonical interval step, purpose and optional actor ID. Reanimation uses the exact midnight step and the resident ID. Neither visit order nor subdivision of an interval affects the roll or its delay. Detailed reanimation continues to consume the main stream in roster order. With partial coverage, removing distant draws changes seeded HYBRID outcomes relative to Stage 3. Full coverage retains LEGACY parity. Determinism is tested on the recorded engine build.
+
+Detailed blocks implicitly follow the city clock. Demotion stamps the last completed step. A timed request expiring on a boundary releases the block before that step's events. Promotion settles deferred time before ticket admission. Movement closes both inactive intervals against the old occupancy before inserting the arrival. Direct actions at inactive sites settle the block before AP spending. Live mode or radius changes settle the old occupancy and start new intervals. A full reindex retains unchanged intervals. Fixtures replacing occupants directly supply current records at the changed sites.
+
+### Save v6 and fallback
+
+Saves stamp detailed blocks at the city clock and retain inactive cursors, including partially processed intervals. Loading checks every v6 block clock for an integral value from zero through the saved step before replacing the city. Versions 1–5 start all blocks at the saved step, since those versions paid AP and resolved midnight citywide. V1 still derives its step from minutes. HYBRID restores Stage 3 membership history. A wider radius or LEGACY settles previously inactive residents before rebuilding the scheduler. The main RNG retains its saved state. Abstract streams have no mutable state to save.
+
+The [deferred block suite](../tests/deferred_blocks_test.gd) exercises the clock contract, transitions and migration. See the [Stage 4 measurements](world-simulation-baseline.md#stage-4-measurements). No distant travel, combat, building work or changes to the utility planner are implemented. Any later activity that spends AP, changes recovery mode, tags a target or moves residents must first settle the interval to the event time and preserve ordering with due actions.
+
 ## Intended architecture
 
-Stage 3 implements the active level. The other two responsibilities remain proposals.
+Stage 3 implements the active level. Stage 4 supplies time advancement to both inactive levels. Their remaining responsibilities are proposals.
 
 | Level | Intended responsibility | Constraint |
 | --- | --- | --- |
