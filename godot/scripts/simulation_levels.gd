@@ -1,6 +1,8 @@
 extends RefCounted
 ## Derived block membership. Mutate on the live simulation's owning thread.
 
+signal active_changed(site: int, active: bool)
+
 enum Mode { LEGACY, HYBRID }
 enum Level { ACTIVE, NEIGHBOURHOOD, STRATEGIC }
 
@@ -55,6 +57,51 @@ func _init(blocks: Array, size: Vector2i, radii: Vector3i, player_cell: Vector2i
 
 func level_at(site: int) -> Level:
 	return _levels[site] as Level
+
+
+## Only hysteresis and explicit deadlines cannot be derived from the current map.
+func save_history() -> Dictionary:
+	var retained := []
+	for site in _radial_active:
+		if not _active_area.has_point(Vector2i(site % _width, site / _width)):
+			retained.append(site)
+	retained.sort()
+	var timed := []
+	var sites := _activation_until.keys()
+	sites.sort()
+	for site: int in sites: timed.append([site, _activation_until[site]])
+	return {"retained":retained, "timed":timed}
+
+
+static func valid_history(history: Variant, size: int, step: int) -> bool:
+	if not history is Dictionary: return false
+	if history.is_empty(): return true # LEGACY
+	for key in ["retained", "timed"]:
+		if not history.get(key) is Array or history[key].size() > size: return false
+		var previous := -1
+		for entry in history[key]:
+			var site = entry
+			if key == "timed":
+				if not entry is Array or entry.size() != 2: return false
+				site = entry[0]
+				var until = entry[1]
+				if typeof(until) not in [TYPE_INT, TYPE_FLOAT] or until != int(until) or until <= step: return false
+			if typeof(site) not in [TYPE_INT, TYPE_FLOAT] or site != int(site) or site <= previous or site >= size: return false
+			previous = int(site)
+	return true
+
+
+## Restore before attaching the scheduler. Runtime radii still control retention.
+func restore_history(history: Dictionary) -> void:
+	var dirty: Dictionary[int, bool] = {}
+	for id in history.get("retained", []):
+		var site := int(id)
+		if _retention_area.has_point(Vector2i(site % _width, site / _width)):
+			_radial_active[site] = true
+			dirty[site] = true
+	if not dirty.is_empty(): _refresh(dirty)
+	for request in history.get("timed", []):
+		activate_until(int(request[0]), int(request[1]))
 
 
 func diagnostics() -> Dictionary:
@@ -173,3 +220,5 @@ func _refresh(dirty: Dictionary[int, bool]) -> void:
 		_counts[previous] -= 1
 		_counts[level] += 1
 		_membership_changes += 1
+		if previous == Level.ACTIVE or level == Level.ACTIVE:
+			active_changed.emit(site, level == Level.ACTIVE)

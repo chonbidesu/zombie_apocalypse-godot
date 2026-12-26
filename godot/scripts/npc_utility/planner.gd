@@ -6,6 +6,7 @@ const Desire = preload("res://scripts/npc_utility/desire.gd")
 const Progression = preload("res://scripts/npc_utility/progression.gd")
 const Supplies = preload("res://scripts/npc_utility/supplies.gd")
 const Gate = preload("res://scripts/npc_utility/action_gate.gd")
+const RADIO_RESPONSE_RADIUS := 3
 const MARKERS = ["cemetery", "church", "cathedral"]
 const SHARE = ["first_aid_kit", "toolbox", "pistol_clip", "shotgun_shell", "fuel_can"]
 
@@ -348,7 +349,7 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 				for y in range(maxi(0, a.y - 1), mini(s.height, a.y + 2)):
 					for x in range(maxi(0, a.x - 1), mini(s.width, a.x + 2)):
 						var hunting_site: Dictionary = s.block_at(x, y)
-						if _outside_hostiles(s, hunting_site) == 1 and AI.go(s, a, hunting_site): return 0
+						if _outside_hostiles(s, hunting_site) == 1 and _pursue(s, a, hunting_site): return 0
 		if _respond_to_radio(s, a, here, enemies, outside): return 0
 		if _respond_to_call(s, a, here, enemies, outside): return 0
 		if a.inside and a.ap >= 20 and a.supply_goal < 0 and here.id == a.home and here.npc_entry >= 0 and s.has_skill(a, "construction"):
@@ -406,12 +407,25 @@ func _seek_medical_target(s, a: Dictionary, here: Dictionary) -> bool:
 	return not best.is_empty() and AI.go(s, a, best)
 
 
+## Retain the actual path of an active chase or response, never an entire
+## speculative route. Ordinary travel can cross into a frozen block.
+func _pursue(s, a: Dictionary, goal: Dictionary) -> bool:
+	if not AI.go(s, a, goal): return false
+	if s.simulation_levels != null:
+		s.retain_simulation_detail(s.current_block(a).id, s.COMBAT_DETAIL_STEPS)
+	return true
+
+
+func call_responder(a: Dictionary) -> bool:
+	return a.job in ["Police Officer", "Firefighter"] or Catalog.occupation_category(a.job) == "military"
+
+
 func _respond_to_call(s, a: Dictionary, here: Dictionary, enemies: int, outside: int) -> bool:
-	if a.job not in ["Police Officer", "Firefighter"] and Catalog.occupation_category(a.job) != "military": return false
+	if not call_responder(a): return false
 	if enemies > 0 or outside > 0 or a.supply_goal >= 0 or a.ap < 18 or a.hp < 30: return false
 	var site_id: int = int(a.get("heard_call_site", -1))
 	if int(a.get("heard_call_until", 0)) <= s.minute or site_id < 0 or site_id >= s.blocks.size() or site_id == here.id: return false
-	return AI.go(s, a, s.blocks[site_id])
+	return _pursue(s, a, s.blocks[site_id])
 
 
 func _respond_to_radio(s, a: Dictionary, here: Dictionary, enemies: int, outside: int) -> bool:
@@ -422,15 +436,15 @@ func _respond_to_radio(s, a: Dictionary, here: Dictionary, enemies: int, outside
 		return false
 	var site: Dictionary = s.blocks[int(call.site)]
 	var distance: int = s.scent_distance(a, site)
-	if distance > 3:
+	if distance > RADIO_RESPONSE_RADIUS:
 		return false
 	if s.npc_local_awareness and distance > 1:
-		return AI.go(s, a, site)
+		return _pursue(s, a, site)
 	var skilled: bool = s.has_skill(a, "construction") or not s.item_kind(a, "first_aid_kit").is_empty()
 	var pressure: int = _outside_hostiles(s, site)
 	var garrison: int = s.occupants(site, true).filter(func(t): return t.human and not t.down).size()
 	if skilled and site.ruin == 0 and site.barricade > 0 and site.barricade <= 4 and pressure <= garrison + 2:
-		if AI.go(s, a, site):
+		if _pursue(s, a, site):
 			a.home = site.id
 			a.supply_goal = site.id
 			return true
@@ -882,8 +896,10 @@ func _zombie(s, a: Dictionary, here: Dictionary, present: Array, skill: String) 
 		_offer(s, a, 0.15, "smell")
 	if goal.is_empty() and _score <= wander and a.ap < 5:
 		return 5
-	if not goal.is_empty() and goal.id != here.id and hunt > maxf(_score, wander) and AI.go(s, a, goal):
-		return 0
+	if not goal.is_empty() and goal.id != here.id and hunt > maxf(_score, wander):
+		if not prey.is_empty() or (goal.id == a.memory and s.minute <= a.memory_until):
+			if _pursue(s, a, goal): return 0
+		elif AI.go(s, a, goal): return 0
 	if _score > wander and s._try(a, _command, _target, _data): return 0
 	if a.ap < s.cost(a, "move") and not a.inside: return s.cost(a, "move")
 	if a.inside and goal.get("id", -1) == here.id: a.memory = -1

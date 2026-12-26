@@ -16,7 +16,7 @@ class Member:
 	var state: State
 	var inside: bool
 	var seeking: bool
-	# Block detail levels are observational. Even dormant bodies retain this owner.
+	# Suspending a turn never transfers ownership, even for dormant bodies.
 	var owner := Owner.INDIVIDUAL
 	var group_id := NO_GROUP
 
@@ -77,6 +77,15 @@ func membership(id: int) -> Dictionary:
 func ids_at(site: int, state: State) -> Array:
 	if not _blocks.has(site) or not _blocks[site].has(state): return []
 	return _blocks[site][state].duplicate()
+
+
+## Stable encounter order across all compartments and life states.
+func block_ids(site: int) -> Array[int]:
+	var ids: Array[int] = []
+	if _blocks.has(site):
+		for bucket: Array in _blocks[site].values(): ids.append_array(bucket)
+		ids.sort()
+	return ids
 
 
 ## A seeker remains a standing zombie. Only the seven exclusive buckets sum to total.

@@ -2,7 +2,7 @@
 
 [Design and constraints](world-simulation-design.md) · [Benchmark baseline](world-simulation-baseline.md) · [Raw Stage 0 measurements](../reports/world-simulation-baseline.jsonl)
 
-**Current status · Stage 2 complete.** LEGACY is the default. Both modes index every NPC and keep the original individual AI. HYBRID also observes block levels. Saves now use v4 and load v1–v3.
+**Current status · Stage 3 complete.** LEGACY remains the default and simulates the whole city. HYBRID schedules utility AI only on active blocks. **Distant individual activity is temporarily frozen.** All actors remain indexed. Saves use v5 and load v1–v4.
 
 ## Stage 0 · Architectural audit and benchmarking
 
@@ -55,6 +55,17 @@ Completed 26 December 2026.
 * The [population suite](../tests/population_registry_test.gd) passed 4,106 checks, including lifecycle changes, two-actor moves, custom and empty worlds, 24 hourly audits, save round trips, v1–v3 migration, corrupted saves and deliberate index faults. All 35 previous regression scripts passed their checks. [Threaded recovery](../tests/threaded_sleep_test.gd) matched 26,947 ordered NPC actions and passed population audits after handoff. Minimap movement logged the Stage 0 resource cleanup error once after 85 successful checks. Two verbose repeats exited cleanly. The intermittent cause remains open.
 * Six [Original Malton days](world-simulation-baseline.md#stage-2-measurements) matched Stage 1 work, RNG and save bytes after excluding v4 metadata. At 4,000 NPCs LEGACY and HYBRID used 30.13 and 29.95 CPU seconds respectively. End-of-advance static memory increased about 7.0 MiB and saves grew 68,911 bytes at that size. Warm loads took 900–905 ms after replacing the per-actor identity search with a direct position check. [Raw results](../reports/world-simulation-stage-2.jsonl)
 * Keep checking conservation and significance coverage in longer campaigns. Future work must define group ownership, transfers and simulation intervals before replacing any individual turns. Revisit memory use, activation history and late-game workload then. No rendered performance run was repeated in Stage 2.
+
+## Stage 3 · Active individual simulation
+
+Completed 26 December 2026.
+
+* [Block membership](../scripts/simulation_levels.gd) now controls [NPC scheduling](../scripts/simulation.gd) in HYBRID. Changes resolve stable IDs through the registry. `materialize_encounter(site)` returns the existing residents and restores eligible turns. No anonymous generation, replacement actors or ownership transfer was added. Identity, both skill trees, inventory, targeting, relationships, observations and valid routes stay on the same records.
+* The [scheduler](../scripts/npc_utility/scheduler.gd) cancels and replaces individual tickets. Activation, HYBRID wakes and busy-time retries use the first available step with fewer than eight tickets. The original AP sweep, offline guards, action cooldowns, standing rules and midnight ordering remain in force. Dormancy is still a corpse mechanic.
+* Recent player departures, combat, pursuit and valid contact trails retain blocks for ten game minutes. Call and radio response use existing hearing, role, frequency and range rules. The exact connected footprint follows each request. [Save v5](world-simulation-design.md#save-v5-and-fallback) persists radial retention and timed requests. Versions 1–4 start with fresh levels. LEGACY can resume a HYBRID world citywide.
+* All 37 regression scripts passed without engine errors. The [new suite](../tests/active_npcs_test.gd) passed 140 checks including repeated crossings, inventory and memory continuity, stale tickets and routes, managed queries, a 96-survivor arrival, AP debt, rest, revival, call response, connected buildings, corrupt history and save continuation across midnight. A scheduled scent pursuit exposed mid-move route invalidation. [AI.go](../scripts/npc_ai.gd) now consumes the current hop before activation can validate the next one. The [level suite](../tests/simulation_levels_test.gd) used full coverage for two LEGACY comparisons. [Threaded recovery](../tests/threaded_sleep_test.gd) matched 102 ordered actions and final state against foreground HYBRID. Minimap teardown was clean in this run.
+* [37 benchmark runs](world-simulation-baseline.md#stage-3-measurements) passed, including ten repeats after the route fix. All six LEGACY day fixtures matched Stage 0 work, RNG and census values. At 4,000 NPCs HYBRID used 0.219–0.297 CPU seconds per day across both seeds and repeats against 29.17–29.66 in Stage 0. Rendered sleep used 6.72 CPU seconds against 39.06, with the same roughly 47-second wait. The first rest interval still took 99.30 ms. [Raw results](../reports/world-simulation-stage-3.jsonl)
+* **Temporary limitation.** Off-area NPCs accrue AP and can stir at midnight or receive signals, but do no individual travel, standing, combat or building work until active. Both 4,000-NPC HYBRID days ended with no deaths or barricades. These results cannot establish balance or forecast performance after neighbourhood and strategic simulation. Check long sieges, activation from overlapping calls, crowd spacing, distant arrivals and rest-entry cost in future work.
 
 ## After every stage
 

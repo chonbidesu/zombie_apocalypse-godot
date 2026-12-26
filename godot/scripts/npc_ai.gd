@@ -59,9 +59,11 @@ static func go(s,a: Dictionary,goal: Dictionary) -> bool:
   if s._try(a,"leave"): return true
   # Barricades cannot trap an occupant: a blocked Leave button still permits a
   # map-click ground exit, for NPCs as well as the player.
+ # Relocation can activate a block during _try, before this call returns.
+ # The remaining path must already begin with the hop out of the new site.
+ a.route.pop_front()
  var moved = s._try(a,"move",-1,{"dx":next.x-a.x,"dy":next.y-a.y,"free_run":free_run})
- if moved: a.route.pop_front()
- else: a.route.clear()
+ if not moved: a.route.clear()
  return moved
 
 static func shelter_worker(s,a: Dictionary) -> bool:

@@ -163,8 +163,8 @@ func _interactions() -> void:
 func _round_trip(s: Sim) -> void:
 	if not _check(s.save_to(SAVE) == OK, "Save succeeds"): return
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	_check(data.version == 4 and not data.has("population_registry") and not data.has("spatial"),
-		"Only persistent actor data and the roster length guard are saved")
+	_check(data.version == 5 and not data.has("population_registry") and not data.has("spatial"),
+		"Save excludes derived population and spatial indexes")
 	var loaded := Sim.new()
 	loaded.configure_simulation_levels(Levels.Mode.HYBRID)
 	if not _check(loaded.load_from(SAVE).is_empty(), "Load succeeds"): return
@@ -200,6 +200,7 @@ func _worlds() -> void:
 	_audit(s, 60)
 	var far: Dictionary = s.actors[1]
 	_place(far, s.blocks[769], false)
+	_place(s.actors[2], s.blocks[1], false)
 	_place(s.player(), s.blocks[0], false)
 	s.reindex()
 	_check(r.counts(gate.id).total == 0 and s.simulation_levels.level_at(769) == Levels.Level.STRATEGIC
@@ -210,7 +211,8 @@ func _worlds() -> void:
 	for hour in 24:
 		s.advance(60)
 		_audit(s, 60)
-	_check(s.metrics.npc_actions > 0 and far.last_action != "", "Distant AI remains active")
+	_check(s.metrics.npc_actions > 0 and far.last_action == "" and not far.dormant,
+		"Local AI acts while distant survivors stay frozen and standing")
 	for a: Dictionary in s.actors:
 		_check(identities[a.id] == [a.id, a.first, a.last, a.adjective, a.job, a.original_human], "Roster survives midnight")
 	_round_trip(s)

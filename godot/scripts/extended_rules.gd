@@ -128,10 +128,13 @@ static func perform(s,a: Dictionary, command: String, target: int, data: Diction
        other.heard_call = command
        other.heard_call_site = b.id
        other.heard_call_until = s.minute+90
+       if s.simulation_levels != null and other.human and s.npc_planner.call_responder(other):
+        s.retain_call_listener(other,other.heard_call_until)
       if other.human or other.wants_revive: continue
       other.memory = b.id
       other.memory_until = s.minute+90
       other.npc_signal = "groan"
+      if s.simulation_levels != null: s.retain_call_listener(other,other.memory_until)
       s.wake_npc(other)
    return "%s %s over the neighbourhood, calling attention to %s." % [s.action_phrase(a,"send","sends"),"a red flare" if command == "flare" else ("a thunderous bellow" if command == "bellow" else "a feeding groan"),b.name] if narrate else ""
   "gesture":
@@ -143,6 +146,7 @@ static func perform(s,a: Dictionary, command: String, target: int, data: Diction
       other.memory = s.current_block(prey).id
       other.memory_until = s.minute+45
       other.npc_signal = "gesture"
+      if s.simulation_levels != null: s.retain_call_listener(other,other.memory_until)
       s.wake_npc(other)
    return "%s towards %s." % [s.action_phrase(a,"gesture","gestures"),s.display_name(s.actors[target]) if target >= 0 else str(data.get("direction","the street"))] if narrate else ""
   "say":

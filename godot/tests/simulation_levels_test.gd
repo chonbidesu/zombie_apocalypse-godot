@@ -174,8 +174,8 @@ func _test_worlds() -> void:
 	sim.retain_simulation_detail(far, 100)
 	if not _check(sim.save_to(HYBRID_SAVE) == OK and sim.load_from(HYBRID_SAVE).is_empty(), "Rectangular world round-trips"): return
 	_check(sim.simulation_levels.level_at(0) == Levels.Level.ACTIVE
-		and sim.simulation_levels.level_at(far) == Levels.Level.STRATEGIC
-		and sim.simulation_levels.diagnostics().timed_activations == 0, "Load rebuilds levels without session activation requests")
+		and sim.simulation_levels.level_at(far) == Levels.Level.ACTIVE
+		and sim.simulation_levels.next_expiry_step == sim.clock_step + 100, "Load preserves the activation deadline")
 	sim.configure_simulation_levels(Levels.Mode.LEGACY)
 	_check(sim.simulation_levels == null, "Switching to LEGACY bypasses classification")
 	sim.configure_simulation_levels(Levels.Mode.HYBRID, Vector3i(0, 1, 2))
@@ -188,7 +188,8 @@ func _test_seeded_replay() -> void:
 		var legacy := RecordingSim.new()
 		legacy.configure_simulation_levels(Levels.Mode.LEGACY)
 		var hybrid := RecordingSim.new()
-		hybrid.configure_simulation_levels(Levels.Mode.HYBRID)
+		# Full coverage isolates the scheduling machinery from intentional distant freezing.
+		hybrid.configure_simulation_levels(Levels.Mode.HYBRID, Vector3i(35, 35, 35))
 		for sim in [legacy, hybrid]:
 			if not _check(sim.start(seed, "Private", config).is_empty(), "Seed %d starts" % seed): return
 			_place_player(sim, Vector2i(12, 10))
@@ -199,9 +200,11 @@ func _test_seeded_replay() -> void:
 		_check(hybrid.simulation_levels.diagnostics().movement_updates == 5, "Replay exercises incremental updates")
 		_check(not legacy.actions.is_empty() and legacy.actions == hybrid.actions,
 			"Seed %d matches the full ordered action stream across midnight" % seed)
-		_check(legacy.save_to(LEGACY_SAVE) == OK and hybrid.save_to(HYBRID_SAVE) == OK
-			and FileAccess.get_file_as_bytes(LEGACY_SAVE) == FileAccess.get_file_as_bytes(HYBRID_SAVE),
-			"Seed %d produces byte-identical authoritative saves" % seed)
+		if not _check(legacy.save_to(LEGACY_SAVE) == OK and hybrid.save_to(HYBRID_SAVE) == OK, "Save both modes"): return
+		var reference: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(LEGACY_SAVE))
+		var actual: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HYBRID_SAVE))
+		actual.simulation_detail = {}
+		_check(reference == actual, "Seed %d matches all state except HYBRID activation history" % seed)
 		_check(hybrid.load_from(LEGACY_SAVE).is_empty()
 			and hybrid.simulation_levels.level_at(hybrid.current_block(hybrid.player()).id) == Levels.Level.ACTIVE,
 			"HYBRID loads the LEGACY save and classifies the saved position")

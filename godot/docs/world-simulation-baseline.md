@@ -17,6 +17,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | 0 · Audit | 26 December 2026 | [24 cases](../reports/world-simulation-baseline.jsonl) and [regression results](#verification) | Reference for the original fixed-step simulation. No gameplay change or performance improvement claimed. |
 | 1 · Observational membership | 26 December 2026 | [Matched day results](#stage-1-measurements) and [six raw runs](../reports/world-simulation-stage-1.jsonl) | All matched saves are byte-identical. Single-run CPU differences in either direction were under 2%. |
 | 2 · Population registry | 26 December 2026 | [Matched days and migration](#stage-2-measurements) and [six raw runs](../reports/world-simulation-stage-2.jsonl) | v4 saves matched between modes. Removing only the new metadata reproduced all Stage 1 save hashes. |
+| 3 · Active NPCs | 26 December 2026 | [Days, play and recovery](#stage-3-measurements) and [37 raw runs](../reports/world-simulation-stage-3.jsonl) | LEGACY matched Stage 0 outcomes. HYBRID temporarily freezes distant turns. CPU dropped sharply while rendered recovery remained paced. |
 
 ## Stage 1 measurements
 
@@ -295,3 +296,67 @@ The 4,000-NPC day used 29.66 CPU seconds in Stage 0. All six Stage 2 observation
 Both modes agreed on save bytes. Steps, player AP, RNG state, planner calls, actions, routes, A* searches, AP visits and initial and final censuses matched Stage 1. To compare formats, remove the numeric `significance` fields on NPCs and the top-level `roster_size` with their trailing commas from the compact v4 JSON, then restore `"version":3` without reformatting any numbers. SHA-256 of those UTF-8 bytes matched the corresponding [Stage 1 hashes](../reports/world-simulation-stage-1.jsonl) in all six cases.
 
 An additional migration check loaded the retained seed 4815, 4,000-NPC v3 day save and its v4 counterpart. The v3 evidence identified 606 significant NPCs compared with 1,786 tracked live. Both retained every actor. After 60 further game minutes, both audits were clean. Actor records excluding significance, blocks, events, metrics and RNG agreed, including 100,420 cumulative actions and RNG state `-4548569524931089231`. This is a continuation check separate from the timing table.
+
+## Stage 3 measurements
+
+26 December 2026. The first 27 [raw results](../reports/world-simulation-stage-3.jsonl) contain six LEGACY days, six HYBRID days, nine uncapped HYBRID play and recovery runs, then three repeated 4,000-NPC controls paired with three rendered runs. The final ten rows repeat selected controls after a route correction. The [Stage 0 workload](#reproduction), seeds, natural dormancy, player position and pace caps are unchanged. The [probe](../tests/world_simulation_baseline.gd) now also checks scheduler eligibility and future deadlines at each census, outside the timed interval. All 37 runs passed. Each day includes a fresh load.
+
+Windows NT 10.0.26300, Intel Core i5-13400F (16 logical CPUs), Godot 4.7.2 stable .NET official ed1daf0bf, project 0.2.4 Debug assembly. Rendered runs used the NVIDIA GeForce RTX 4060, driver 610.88, OpenGL Compatibility, 1536×864, VSync off and 60 FPS limit. The process sampler polls about every 25 ms. Treat subsecond CPU times as approximate, especially the very short play cases.
+
+### Uncapped Original Malton day
+
+Each row covers the first run of 14,400 steps from 08:00. The last four columns describe HYBRID. Tickets count all scheduled NPCs including active recovery and downed actors.
+
+| Seed | NPCs | Stage 0 CPU s | LEGACY CPU s | HYBRID CPU s | HYBRID wall s | Tickets start → end | Planner calls | Actions | Load ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4815 | 1,000 | 7.56 | 7.64 | 0.094 | 0.059 | 2 → 1 | 107 | 80 | 585 |
+| 4815 | 3,000 | 21.72 | 22.27 | 0.141 | 0.145 | 5 → 5 | 564 | 200 | 715 |
+| 4815 | 4,000 | 29.66 | 30.50 | 0.234 | 0.204 | 7 → 6 | 942 | 178 | 783 |
+| 23 | 1,000 | 7.33 | 7.31 | 0.109 | 0.090 | 4 → 3 | 453 | 52 | 545 |
+| 23 | 3,000 | 21.64 | 22.11 | 0.219 | 0.188 | 9 → 8 | 1,201 | 59 | 700 |
+| 23 | 4,000 | 29.17 | 30.17 | 0.250 | 0.238 | 11 → 8 | 1,422 | 195 | 787 |
+
+All six LEGACY runs reproduced Stage 0 steps, player AP, RNG, planner calls, NPC actions, routes, A* searches, AP visits and every original census value. Restoring the version to 4 and removing only the empty `simulation_detail` field reproduced all three corresponding [Stage 2 LEGACY save hashes](../reports/world-simulation-stage-2.jsonl). LEGACY CPU ranged from 0.2% below to 3.4% above Stage 0 in single observations.
+
+**HYBRID temporarily skips distant decisions.** Both seeds began and ended with 49 active blocks out of 10,000. At 4,000 NPCs, decision counts fell from 291,119–292,487 to 942–1,422. A* searches fell from 7,163–7,695 to 26–49. AP still visited 192,048 records in each day, taking about 77 ms. Peak private memory was 179.1–179.2 MiB against 175.3–175.9 MiB in Stage 0. HYBRID saves were 9,968,702 and 9,971,078 bytes for seeds 4815 and 23. All 4,000 NPCs remained in each save.
+
+City outcomes diverge by design. At 4,000 NPCs HYBRID ended with 2,000 standing survivors, 323 standing zombies, 341 or 337 other down undead and 1,336 or 1,340 dormant bodies. Distant midnight rolls still stir bodies, but they cannot stand until active. There were zero deaths and zero barricaded sites compared with 45–56 deaths and 91–98 barricaded sites in Stage 0. The changed RNG stream also changes which bodies stir. These quiet openings measure the cost of active-only simulation. They cannot predict the cost or balance of the future abstract city or of sustained overlapping calls.
+
+### Play, rest and sleep
+
+Wall seconds at seed 4815. Uncapped values use the first run at each size. Play performs six searches. Rest restores 40→50 AP and sleep restores 0→50 AP.
+
+| NPCs | Stage 0 play | HYBRID play | Stage 0 rest | HYBRID rest | Stage 0 sleep | HYBRID sleep |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 0.271 | 0.002 | 2.183 | 0.100 | 8.582 | 0.187 |
+| 3,000 | 0.802 | 0.003 | 6.370 | 0.125 | 23.837 | 0.296 |
+| 4,000 | 1.152 | 0.004 | 9.353 | 0.130 | 32.821 | 0.349 |
+
+Rendered 4,000-NPC runs used fresh headless controls of 0.004, 0.132 and 0.413 wall seconds. Each pair matched on steps, AP, actions, planner calls, route counters, AP visits, RNG, censuses and scheduled counts. Both recovery pairs used managed queries. The rendered recovery worker was enabled.
+
+| Case | Stage 0 wall s | HYBRID wall s | Stage 0 CPU s | HYBRID CPU s | HYBRID p99 ms | HYBRID worst ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Play | 12.004 | 12.003 | 3.63 | 2.34 | 16.79 | 34.58 |
+| Rest | 37.652 | 37.622 | 20.38 | 8.70 | 16.72 | 99.30 |
+| Sleep | 46.957 | 46.881 | 39.06 | 6.72 | 16.70 | 17.11 |
+
+The 8× rest and 32× sleep caps still govern the player's wait. The first rest interval remained the slowest at 99.30 ms, close to Stage 0's 99.12 ms. The earlier long wake frame did not recur in this one sleep run. No UI or pacing changes were made.
+
+### Reproduction and verification
+
+Use the same `$engine` as in [Reproduction](#reproduction). The commands below produce the raw batches in file order.
+
+```powershell
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 4815,23 -Cases day -SimulationMode LEGACY
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 4815,23 -Cases day -SimulationMode HYBRID
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 4815 -Cases play,rest,sleep -SimulationMode HYBRID
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 4815 -Populations 4000 -Cases play,rest,sleep,ui-play,ui-rest,ui-sleep -SimulationMode HYBRID
+# Repeat controls
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 4815,23 -Cases day -SimulationMode HYBRID
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 4815 -Populations 4000 -Cases play,rest,sleep -SimulationMode HYBRID
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 4815 -Populations 1000 -Cases day -SimulationMode LEGACY
+```
+
+The first batches preceded a fix for activation during a Scent Trail move. The ten repeats after the fix matched the corresponding work counters, RNG and censuses. All seven repeated day saves matched their first-run SHA-256 hashes. The repeated HYBRID days at 4,000 NPCs took 0.219 and 0.297 CPU seconds, with wall times of 0.206 and 0.253 seconds. Repeated uncapped sleep took 0.351 seconds. Rendered captures were taken once.
+
+The 34 [Stage 0 regression scripts](#verification), level and registry suites and [active NPC suite](../tests/active_npcs_test.gd) all passed. Full-map HYBRID matched LEGACY across midnight on two seeds. Restricted HYBRID matched its own uninterrupted continuation on ordered decisions, actions, RNG and all parsed save values. The test populated lazy block descriptions on both paths and compared JSON values because loading can format whole numbers in world configuration as decimals. Threaded and foreground HYBRID sleep agreed on 102 ordered actions. The 96-survivor fixture checked that the shared reaction deadline led to at most eight first decisions per step.

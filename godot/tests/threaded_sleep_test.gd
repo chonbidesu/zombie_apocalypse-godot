@@ -37,7 +37,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var baseline := RecordingSim.new()
-	baseline.configure_simulation_levels(Levels.Mode.LEGACY)
+	baseline.configure_simulation_levels(Levels.Mode.HYBRID)
 	baseline.planning_batch.thread_limit = 0
 	baseline.managed_queries.enabled = false
 	var threaded := RecordingSim.new()

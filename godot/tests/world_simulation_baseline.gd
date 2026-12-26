@@ -160,7 +160,7 @@ func _snapshot(s: Sim) -> Dictionary:
 	var counts := {"npcs":s.actors.size()-1, "humans":0, "zombies":0, "dormant":0,
 		"down_undead":0, "revivifying":0, "seeking":0, "deaths":s.metrics.deaths,
 		"revivals":s.metrics.revivals, "buildings":0, "ransacked":0, "ruined":0,
-		"barricaded":0, "closed":0, "generators":0, "powered":0, "index_ok":errors.is_empty()}
+		"barricaded":0, "closed":0, "generators":0, "powered":0, "scheduled":0, "index_ok":errors.is_empty()}
 	var seen := {}
 	for site in s.spatial:
 		for id in s.spatial[site]:
@@ -170,6 +170,11 @@ func _snapshot(s: Sim) -> Dictionary:
 		var a: Dictionary = s.actors[id]
 		if id != a.id or not seen.has(id): counts.index_ok = false
 		if id == 0: continue
+		var ticket: int = s.npc_schedule.due_step(id)
+		if not a.dormant and s.npc_in_detail(a):
+			if ticket != s._npc_due(a) or ticket <= s.clock_step: counts.index_ok = false
+			counts.scheduled += 1
+		elif ticket != -1: counts.index_ok = false
 		if a.dormant: counts.dormant += 1
 		elif a.down and a.human: counts.revivifying += 1
 		elif a.down: counts.down_undead += 1

@@ -18,13 +18,19 @@ const PerformanceCounters = preload("res://scripts/performance_counters.gd")
 const SimulationLevels = preload("res://scripts/simulation_levels.gd")
 const PopulationRegistry = preload("res://scripts/population_registry.gd")
 const Significance = preload("res://scripts/npc_significance.gd")
-const SAVE_VERSION := 4
+const SAVE_VERSION := 5
 const SAVE_PATH = "user://prototype-save.json"
 const DEFAULT_SEED = 4815
 const COMBAT_DETAIL_STEPS = 10 * C.CLOCK_STEPS_PER_MINUTE
+const RECENT_VISIT_STEPS = 10 * C.CLOCK_STEPS_PER_MINUTE
+const ACTIVATIONS_PER_STEP := 8
 var navigation: AStar2D
 var performance_counters: PerformanceCounters
-var simulation_levels: SimulationLevels
+var simulation_levels: SimulationLevels:
+ set(value):
+  if simulation_levels != null: simulation_levels.active_changed.disconnect(_on_active_changed)
+  simulation_levels = value
+  if value != null: value.active_changed.connect(_on_active_changed)
 var _simulation_mode := SimulationLevels.Mode.HYBRID if ProjectSettings.get_setting("simulation/levels/mode", "LEGACY") == "HYBRID" else SimulationLevels.Mode.LEGACY
 var _simulation_radii := Vector3i(
  int(ProjectSettings.get_setting("simulation/levels/active_radius", SimulationLevels.DEFAULT_ACTIVE_RADIUS)),
@@ -148,8 +154,8 @@ func start(seed_value: int = DEFAULT_SEED, occupation: String = "Volunteer", con
  radio_defense.clear()
  if not geography.is_empty():
   _start_geography(geography,occupation,config)
-  _reset_npc_runtime()
   _reset_simulation_levels()
+  _reset_npc_runtime()
   return ""
  var names = _read_names()
  var pool: Array = ["hospital", "hospital", "necrotech_lab", "necrotech_lab", "police_department", "fire_station", "warehouse", "factory", "tower", "church", "mall", "park", "cemetery"]
@@ -207,8 +213,8 @@ func start(seed_value: int = DEFAULT_SEED, occupation: String = "Volunteer", con
  for a in actors: a.home = a.y*width+a.x
  rebuild_geography_index()
  _index_new_roster()
- _reset_npc_runtime()
  _reset_simulation_levels()
+ _reset_npc_runtime()
  discover()
  log_event("You awaken at %s." % start_site.name)
  log_event("50 AP. Time flows independently. Actions spend energy; brief recovery prevents repeated clicks. Rest speeds time up.")
@@ -476,6 +482,7 @@ func reindex() -> void:
  reindex_spatial()
  if simulation_levels != null and not actors.is_empty():
   simulation_levels.move_player(Vector2i(player().x, player().y))
+  _reconcile_npc_schedule()
 
 ## Partial rest snapshots only need targeting and trail lookups.
 func reindex_spatial() -> void:
@@ -496,19 +503,59 @@ func configure_simulation_levels(mode: SimulationLevels.Mode, radii: Vector3i = 
  _simulation_mode = mode
  if radii != Vector3i(-1, -1, -1): _simulation_radii = radii
  _reset_simulation_levels()
+ _reconcile_npc_schedule()
 
-func _reset_simulation_levels() -> void:
+func _reset_simulation_levels(history: Dictionary = {}) -> void:
  simulation_levels = null
  if _simulation_mode == SimulationLevels.Mode.HYBRID and not actors.is_empty():
   var p = player()
-  simulation_levels = SimulationLevels.new(blocks, Vector2i(width, height), _simulation_radii, Vector2i(p.x, p.y))
+  var levels := SimulationLevels.new(blocks, Vector2i(width, height), _simulation_radii, Vector2i(p.x, p.y))
+  levels.restore_history(history)
+  simulation_levels = levels
 
-## A detail request is local to this world session. Use the live simulation's owning thread.
+## Use the live simulation's owning thread. Deadlines are absolute simulation steps.
 func retain_simulation_detail(site: int, duration_steps: int) -> void:
  if simulation_levels != null and duration_steps > 0:
   simulation_levels.activate_until(site, clock_step + duration_steps)
 
-func _reset_npc_runtime(saved_memory: Variant = []) -> void:
+func npc_in_detail(a: Dictionary) -> bool:
+ return simulation_levels == null or simulation_levels.level_at(a.y*width+a.x) == SimulationLevels.Level.ACTIVE
+
+func _on_active_changed(site: int, active: bool) -> void:
+ if active:
+  materialize_encounter(site)
+ else:
+  for id in population_registry.block_ids(site): npc_schedule.cancel(id)
+
+## Resolve an active block's conserved population to live actor IDs. All actors
+## already have records today. No allocation of identities, items or replacement NPCs.
+func materialize_encounter(site: int) -> Array[int]:
+ if site < 0 or site >= blocks.size(): return []
+ if simulation_levels != null and simulation_levels.level_at(site) != SimulationLevels.Level.ACTIVE: return []
+ var ids := population_registry.block_ids(site)
+ for id in ids: _resume_npc(actors[id])
+ return ids
+
+## Only a full reindex or live mode change requires a roster pass.
+func _reconcile_npc_schedule() -> void:
+ for id in range(1, actors.size()):
+  var a: Dictionary = actors[id]
+  if a.dormant or not npc_in_detail(a): npc_schedule.cancel(id)
+  else: _resume_npc(a)
+
+func _resume_npc(a: Dictionary) -> void:
+ if a.dormant or npc_schedule.due_step(a.id) != -1: return
+ # Keep valid goals and paths. A forced relocation can strand a cached first hop.
+ if not a.route.is_empty():
+  var hop := int(a.route.front())
+  if hop < 0 or hop >= blocks.size() or not navigation.are_points_connected(current_block(a).id,hop,false):
+   a.route.clear()
+ var earliest := maxi(clock_step+1, _npc_due(a))
+ earliest = maxi(earliest, ceili(float(a.busy_until)*C.CLOCK_STEPS_PER_MINUTE-0.00001))
+ if a.down: earliest = maxi(earliest, a.ready_at*C.CLOCK_STEPS_PER_MINUTE)
+ _schedule_npc(a, npc_schedule.next_slot(a.id, earliest, ACTIVATIONS_PER_STEP))
+
+func _reset_npc_runtime(saved_memory: Variant = [], from_hybrid: bool = false) -> void:
  _npc_landmark_views.clear()
  planning_batch.reset()
  managed_queries.reset()
@@ -520,10 +567,14 @@ func _reset_npc_runtime(saved_memory: Variant = []) -> void:
  npc_schedule.clear()
  for a in actors:
   if a.id > 0 and not a.dormant:
-   if npc_is_offline(a):
+   if not from_hybrid and npc_is_offline(a):
     _begin_npc_recovery(a)
-   else:
-    _schedule_npc(a,_npc_due(a))
+   elif npc_in_detail(a):
+    # Preserve saved future tickets exactly. Only parked actors can be overdue.
+    if (from_hybrid or simulation_levels != null) and _npc_due(a) <= clock_step:
+     _resume_npc(a)
+    else:
+     _schedule_npc(a,_npc_due(a))
   else:
    a.next_think = 0.0
 
@@ -534,14 +585,20 @@ func _schedule_npc(a: Dictionary, step: int) -> void:
  if a.id == 0 or a.dormant: return
  var due = maxi(step,clock_step+1)
  a.next_think = float(due)/C.CLOCK_STEPS_PER_MINUTE
- npc_schedule.add(a.id,due)
+ if npc_in_detail(a): npc_schedule.add(a.id,due)
 
 func wake_npc(a: Dictionary) -> void:
- if a.id == 0 or a.dormant or npc_is_offline(a): return
+ if a.id == 0 or a.dormant or not npc_in_detail(a) or npc_is_offline(a): return
  var step = maxi(clock_step+1,ceili(float(a.busy_until)*C.CLOCK_STEPS_PER_MINUTE-0.00001))
  if a.get("recovery_mode", "") == "sleep": return
  a.recovery_mode = ""
- if _npc_due(a) > step: _schedule_npc(a,step)
+ if _npc_due(a) > step:
+  _schedule_reaction(a,step)
+
+func _schedule_reaction(a: Dictionary, step: int) -> void:
+ # Contact can wake a whole crowd or give every survivor the same reaction delay.
+ if simulation_levels != null: step = npc_schedule.next_slot(a.id,step,ACTIVATIONS_PER_STEP)
+ _schedule_npc(a,step)
 
 func _register_survivor_encounter(a: Dictionary) -> void:
  if a.id == 0 or not a.human or a.down or a.dormant or npc_is_offline(a) or clock_step < a.next_survivor_reaction_step: return
@@ -584,12 +641,12 @@ func _ready_npcs(due: Array) -> Array:
  var ready: Array = []
  for id: int in due:
   var a: Dictionary = actors[id]
-  if a.dormant or _npc_due(a) != clock_step: continue
+  if a.dormant or _npc_due(a) != clock_step or not npc_in_detail(a): continue
   if npc_is_offline(a):
    npc_recovery_skips += 1
    _begin_npc_recovery(a)
    continue
-  a.recovery_mode = ""
+  if npc_full_recovery: a.recovery_mode = ""
   ready.append(id)
  return ready
 
@@ -674,6 +731,18 @@ func _radio_key(frequency: float) -> String:
 
 func record_defense_call(b: Dictionary) -> void:
  radio_defense[_radio_key(b.frequency)] = {"site":b.id,"until":minute+90}
+ if simulation_levels == null: return
+ var radius := NpcPlanner.RADIO_RESPONSE_RADIUS
+ for y in range(maxi(0,b.y-radius),mini(height,b.y+radius+1)):
+  for x in range(maxi(0,b.x-radius),mini(width,b.x+radius+1)):
+   for id in spatial.get(y*width+x,[]):
+    if id > 0 and radio_receives(actors[id],b.frequency):
+     retain_call_listener(actors[id],minute+90)
+     break
+
+func retain_call_listener(a: Dictionary, until_minute: int) -> void:
+ if simulation_levels != null and a.id > 0:
+  simulation_levels.activate_until(current_block(a).id,until_minute*C.CLOCK_STEPS_PER_MINUTE)
 
 func heard_defense_call(a: Dictionary) -> Dictionary:
  if radio_defense.is_empty() or not a.human or a.down: return {}
@@ -755,8 +824,14 @@ func _relocate(a: Dictionary, from: int, to: int) -> void:
  if not spatial.has(to): spatial[to] = []
  var destination: Array = spatial[to]
  destination.insert(destination.bsearch(a.id),a.id)
- if simulation_levels != null and a.id == 0:
+ if simulation_levels == null: return
+ if a.id == 0:
+  retain_simulation_detail(from, RECENT_VISIT_STEPS)
   simulation_levels.move_player(Vector2i(a.x, a.y))
+ elif not npc_in_detail(a):
+  npc_schedule.cancel(a.id)
+ elif simulation_levels.level_at(from) != SimulationLevels.Level.ACTIVE:
+  _resume_npc(a)
 
 func occupants(b: Dictionary, inside = null) -> Array:
  var result: Array = []
@@ -1403,6 +1478,8 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
   for id in spatial.get(current_block(a).id,[]):
    var other: Dictionary = actors[id]
    if id > 0 and id != a.id and other.human != a.human and not other.down:
+    if simulation_levels != null and command == "move" and not npc_in_detail(a) and a.inside == other.inside:
+     retain_simulation_detail(current_block(a).id, COMBAT_DETAIL_STEPS)
     if other.get("recovery_mode", "") != "rest" or other.inside == a.inside: wake_npc(other)
  var event_action = command
  if command == "break" and not a.human and not a.inside and p.inside and a.x == p.x and a.y == p.y:
@@ -1676,7 +1753,7 @@ func _clock_step() -> void:
    performance_counters.ap_updates += actors.size()
    performance_counters.ap_grants += grants
  var due = npc_schedule.take(clock_step)
- if npc_full_recovery: due = _ready_npcs(due)
+ if npc_full_recovery or simulation_levels != null: due = _ready_npcs(due)
  if not due.is_empty():
   managed_queries.begin(self, due)
   planning_batch.begin(self, due)
@@ -1686,11 +1763,11 @@ func _clock_step() -> void:
  for offset in range(due.size()):
   var id: int = due[(first+offset)%due.size()]
   var a: Dictionary = actors[id]
-  if a.dormant or _npc_due(a) != clock_step: continue
+  if a.dormant or _npc_due(a) != clock_step or not npc_in_detail(a): continue
   has_due_npc = true
   var recovery_step = ceili(float(a.busy_until)*C.CLOCK_STEPS_PER_MINUTE-0.00001)
   if recovery_step > clock_step:
-   _schedule_npc(a,recovery_step)
+   _schedule_reaction(a,recovery_step)
    continue
   if a.down:
    _dirty_planner_inputs(a, false)
@@ -1732,7 +1809,7 @@ func _clock_step() -> void:
    _schedule_npc(a,afford+id%19)
   else:
    _schedule_npc(a,clock_step+70+(id+clock_step)%61)
- # A wake-up can leave an obsolete bucket entry that is absent after loading.
+ # Another actor can change a deadline after the bucket has been taken.
  if has_due_npc: npc_cursor = 1+(npc_cursor%maxi(1,actors.size()-1))
  planning_batch.finish(decisions)
  managed_queries.finish_tick(decisions)
@@ -1770,6 +1847,7 @@ func start_scent_trail(tracker: Dictionary, survivor: Dictionary) -> void:
  tracker.trail_from = survivor.id
  tracker.trail_lost = false
  scent_trackers[tracker.id] = true
+ if simulation_levels != null: _check_scent_trail(tracker)
 
 func clear_scent_trail(tracker: Dictionary, lost: bool = false) -> void:
  if tracker.trail_from >= 0: tracker.memory = -1
@@ -1785,8 +1863,13 @@ func scent_trail_target(tracker: Dictionary) -> Dictionary:
  return target
 
 func _check_scent_trail(tracker: Dictionary) -> void:
- if tracker.trail_from < 0 or not scent_trail_target(tracker).is_empty(): return
- clear_scent_trail(tracker,not tracker.human and not tracker.down)
+ if tracker.trail_from < 0: return
+ var target := scent_trail_target(tracker)
+ if target.is_empty():
+  clear_scent_trail(tracker,not tracker.human and not tracker.down)
+ elif simulation_levels != null:
+  retain_simulation_detail(current_block(tracker).id, COMBAT_DETAIL_STEPS)
+  retain_simulation_detail(current_block(target).id, COMBAT_DETAIL_STEPS)
 
 func scent_distance(a: Dictionary, b: Dictionary) -> int:
  return maxi(absi(b.x-a.x),absi(b.y-a.y))
@@ -2025,6 +2108,7 @@ func save_to(path: String) -> Error:
   "next_item_id":next_item_id, "scan_report":scan_report, "scan_minute":scan_minute, "scan_cells":scan_cells,
   "npc_cursor":npc_cursor, "next_dialogue":next_dialogue, "sense_report":sense_report, "metrics":metrics,
   "npc_locations":npc_planner.memory.save_records(), "radio_defense":radio_defense,
+  "simulation_detail":simulation_levels.save_history() if simulation_levels != null else {},
   "visited_neighbourhoods":visited_neighbourhoods, "malton_revive_points_seeded":malton_revive_points_seeded
  }
  # Preserve fractional clock and actor deadlines across a JSON round trip.
@@ -2040,9 +2124,9 @@ func load_from(path: String) -> String:
  var loaded_height = int(parsed.get("height",10))
  if loaded_width < 10 or loaded_width > 100 or loaded_height < 10 or loaded_height > 100: return "Invalid map dimensions."
  var version = parsed.get("version",0)
- if typeof(version) not in [TYPE_INT,TYPE_FLOAT] or version != int(version) or int(version) not in [1,2,3,SAVE_VERSION]: return "The save is incompatible."
+ if typeof(version) not in [TYPE_INT,TYPE_FLOAT] or version != int(version) or int(version) not in [1,2,3,4,SAVE_VERSION]: return "The save is incompatible."
  if not parsed.get("blocks") is Array or parsed.blocks.size() != loaded_width*loaded_height or not parsed.get("actors") is Array or parsed.actors.is_empty(): return "The save is incompatible."
- if parsed.version == SAVE_VERSION and parsed.get("roster_size") != parsed.actors.size(): return "Incomplete population."
+ if version >= 4 and parsed.get("roster_size") != parsed.actors.size(): return "Incomplete population."
  var legacy = parsed.version == 1
  # Validate before replacing the live game. Saves are data, never executable objects.
  for id in parsed.actors.size():
@@ -2052,8 +2136,8 @@ func load_from(path: String) -> String:
    if not a.has(key): return "Incomplete character record."
   if not PopulationRegistry.valid_location(a,Vector2i(loaded_width,loaded_height)) or a.ap > 50: return "Invalid character bounds."
   if a.id != id: return "Invalid character identity."
-  if id > 0 and parsed.version == SAVE_VERSION and not Significance.valid(a.get("significance")): return "Invalid NPC significance."
-  if id > 0 and parsed.version < SAVE_VERSION: a.significance = 0
+  if id > 0 and version >= 4 and not Significance.valid(a.get("significance")): return "Invalid NPC significance."
+  if id > 0 and version < 4: a.significance = 0
   for item in a.inventory:
    if not item is Dictionary or not C.ITEMS.has(item.get("kind", "")) or not item.has("uid") or not item.has("ammo") or not item.has("durability"): return "Invalid inventory."
  for i in range(parsed.blocks.size()):
@@ -2073,6 +2157,9 @@ func load_from(path: String) -> String:
    if not event is Dictionary: return "Invalid event history."
    for key in ["id","step","minute","category","actor","action","text","urgent"]:
     if not event.has(key): return "Incomplete event."
+ var history = parsed.get("simulation_detail") if version >= 5 else {}
+ if not SimulationLevels.valid_history(history, parsed.blocks.size(), int(parsed.get("clock_step",0))):
+  return "Invalid simulation history."
  simulation_levels = null
  width = loaded_width
  height = loaded_height
@@ -2161,7 +2248,7 @@ func load_from(path: String) -> String:
  next_dialogue = float(parsed.get("next_dialogue",float(parsed.minute)+20.0))
  sense_report = str(parsed.get("sense_report","No recent field report."))
  scent_heatmap.clear()
- if parsed.version < SAVE_VERSION: Significance.migrate(actors,messages)
+ if version < 4: Significance.migrate(actors,messages)
  for actor in actors: _check_scent_trail(actor)
  metrics = parsed.metrics
  for key in metrics: metrics[key] = int(metrics[key])
@@ -2177,8 +2264,8 @@ func load_from(path: String) -> String:
  _seed_malton_revive_points()
  rebuild_geography_index()
  _index_new_roster()
- _reset_npc_runtime(parsed.get("npc_locations",[]))
- _reset_simulation_levels()
+ _reset_simulation_levels(history)
+ _reset_npc_runtime(parsed.get("npc_locations",[]), not history.is_empty())
  return ""
 
 # Strength is stored as a visible band and damage below that band's maximum.
