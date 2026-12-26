@@ -2,7 +2,7 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed at Stage 1 · 26 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed at Stage 2 · 26 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
@@ -20,11 +20,31 @@ Every named complex, fort and zoo uses its exact block footprint. Radial members
 
 The manager indexes footprints at world setup or load. Player movement uses the shared relocation path and reevaluates clipped boundary strips for the entry, retention and neighbourhood areas, plus affected footprints. Stationary ticks compare the next expiration deadline. An expiration visits outstanding requests and refreshes the affected blocks. The live simulation owner updates the manager during ordinary play and threaded recovery. Read `simulation_levels.level_at(site)` or `simulation_levels.diagnostics()` on that owner or after the worker joins. Diagnostics include counts by level, movement updates, block evaluations, membership changes, active footprints and pending timed requests. Block evaluations and membership changes include initial classification.
 
-Mode and radii are runtime configuration. v1–v3 saves retain their existing format and need no migration. Loading a world or reconfiguring the manager reconstructs membership from the current player position and geography. Active retention history and timed requests are session state, so they start fresh after load. This can change observed levels just after loading. It has no effect on gameplay or replay outcomes in Stage 1.
+Mode and radii are runtime configuration. Stage 1 required no migration. Loading a world or reconfiguring the manager reconstructs membership from the current player position and geography. Active retention history and timed requests are session state, so they start fresh after load. This can change observed levels just after loading. It has no effect on gameplay or replay outcomes through Stage 2.
+
+## Stage 2 · Population registry
+
+Both modes maintain [PopulationRegistry](../scripts/population_registry.gd). LEGACY remains the default and retains the original citywide scheduler and utility AI. HYBRID also observes block levels. Every NPC, including an offline actor or dormant body at a strategic site, still has one `INDIVIDUAL` owner. The reserved `group_id` is always `NO_GROUP` (−1). Travelling groups and transfers of ownership are deferred.
+
+### Authority and indexes
+
+* The complete `Simulation.actors` roster is authoritative. An ID still indexes the same record through every life state. NPCs begin at 1. The player at 0 remains in the ordered spatial index used by targeting, perception, managed queries and UI. Neither index holds a second inventory or actor dictionary.
+* `population_registry.membership(id)` returns a snapshot of the NPC's ID, site, compartment, state, seeking status, owner and group. The reverse table is dense. The forward index allocates only occupied NPC sites and nonempty state buckets. `ids_at(site, state)` returns a copy in ascending ID order. `counts(site)` derives block counts from membership. Omit the argument for the NPC census. `Simulation.population()` folds these counts into the established player-inclusive human, zombie and down totals alongside the original building counts.
+* The seven exclusive buckets are standing survivors inside and outside, standing zombies inside and outside, other down undead, dormant bodies and revivifying humans. A down actor keeps its compartment. A standing zombie wanting revival also contributes to the overlapping `seeking` count. An injection changes the target to revivifying immediately. Midnight stirring moves a dormant body to down undead. Only standing returns either to a standing bucket.
+* The simulation writer refreshes affected IDs on relocation, entry, exit, drag, disposal, window jumps, death, injection, standing and reanimation. Fort disposal refreshes both carrier and body. These operations leave the original spatial and planner invalidation paths in place. New worlds and loads establish the fixed roster length and call `reindex()`. Fixtures editing dictionaries directly must reindex afterwards. A rebuild cannot reset the conservation boundary.
+* Run `Simulation.population_errors()` on the live owner or after joining the worker. It compares dense identities, coordinates, compartments, owner and group, lifecycle, bucket order, uniqueness, both directions of membership, spatial occupancy and total coverage. This full audit stays outside normal ticks. Partial rest views rebuild only spatial and trail lookups with `reindex_spatial()`. Their distant records can be stale and must never supply a census.
+
+### Significance and save migration
+
+[NPC significance](../scripts/npc_significance.gd) is a persistent bit mask on each NPC. Zero remains a fully retained NPC. The bits record player contact (1), trust (2), equipment transfer (4), combat (8) and other relationships (16). Direct actions mark participating NPCs, including NPC-to-NPC interactions. Successful supply requests and gifts record the transfer. Combat includes misses and hostile witnesses. Encounters, audible NPC speech, grasp, scent links and the special blocked Brain Rot injection also leave evidence. Cleared links, expired hostility, lost equipment, death and revival never erase the bits. Significance has no effect on scheduling, observation, RNG or action resolution.
+
+Version 4 saves the mask with each NPC and a `roster_size` length check including actor zero. The length protects against loss of the last records and is never used to populate a block. Save rejects a changed roster length before opening the file. Load checks that length, the masks, integral coordinates and each ID against its array position before replacing live state. Direct position checks also remove the old quadratic dictionary search. The slot preview still reads actor zero. Spatial, population and simulation level indexes are disposable.
+
+The v1–v3 loader retains its existing upgrades, then infers significance from surviving trust and request keys, hostile and encounter deadlines, grasp and scent IDs, last actions and structured events including DNA targets. It preserves known endpoints, ignores out-of-range references and leaves uncertain history unmarked. Previous saves contain no full interaction log or roster length guard. Cleared links, unidentified targets and lost events cannot reliably be recovered. The [Stage 2 measurements](world-simulation-baseline.md#stage-2-measurements) quantify this limitation on a retained city.
 
 ## Intended architecture
 
-The three levels have observational membership in Stage 1. Their simulation responsibilities below are proposals for later stages.
+The three levels remain observational through Stage 2. Their simulation responsibilities below are proposals for later stages.
 
 | Level | Intended responsibility | Constraint |
 | --- | --- | --- |

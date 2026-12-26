@@ -108,6 +108,8 @@ static func perform(s,a: Dictionary, command: String, target: int, data: Diction
   "drag":
    a.inside = false
    s.actors[target].inside = false
+   s.population_registry.refresh(a)
+   s.population_registry.refresh(s.actors[target])
    s.secure_zombie_exit(a,b)
    s.clear_grasp(a)
    s.clear_grasp(s.actors[target])

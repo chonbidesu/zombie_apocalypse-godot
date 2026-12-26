@@ -396,7 +396,7 @@ func _create_recovery_view() -> void:
  _recovery_view.actors = sim.actors.duplicate(true)
  _recovery_view.messages = []
  _recovery_view.resting = true
- _recovery_view.reindex()
+ _recovery_view.reindex_spatial()
  if is_instance_valid(local_map): local_map.sim = _recovery_view
 
 func _apply_recovery_view(view: Dictionary) -> void:
@@ -405,7 +405,7 @@ func _apply_recovery_view(view: Dictionary) -> void:
  for property: String in ["minute", "clock_step", "clock_fraction", "resting", "rest_target"]:
   _recovery_view.set(property, view[property])
  _recovery_view.last_rest_notice = view.notice
- _recovery_view.reindex()
+ _recovery_view.reindex_spatial()
  var p: Dictionary = _recovery_view.player()
  if _dashboard_layout(p, _recovery_view.current_block(p)) != dashboard_layout:
   # A changed player form/location needs a structural rebuild under ownership.

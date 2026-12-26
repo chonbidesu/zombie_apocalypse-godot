@@ -2,7 +2,7 @@
 
 [Design and constraints](world-simulation-design.md) · [Benchmark baseline](world-simulation-baseline.md) · [Raw Stage 0 measurements](../reports/world-simulation-baseline.jsonl)
 
-**Current status · Stage 1 complete.** LEGACY is the default. HYBRID observes block membership while the original simulation continues to advance every eligible NPC.
+**Current status · Stage 2 complete.** LEGACY is the default. Both modes index every NPC and keep the original individual AI. HYBRID also observes block levels. Saves now use v4 and load v1–v3.
 
 ## Stage 0 · Architectural audit and benchmarking
 
@@ -44,6 +44,17 @@ Completed 26 December 2026.
 * All 34 Stage 0 regression scripts passed. Threaded HYBRID sleep matched 26,947 ordered NPC actions and the final authoritative state from foreground LEGACY sleep. The minimap movement teardown was clean in this run.
 * Three [matched Original Malton day runs](world-simulation-baseline.md#stage-1-measurements) produced byte-identical LEGACY, HYBRID and Stage 0 saves. Observed CPU differences between Stage 1 modes ranged from −1.9% to +1.5% with one sample per mode and workload. The benchmark held the player stationary. The movement test bounded one cardinal step to 60 block evaluations on a 1,040-block fixture.
 * Revisit timed combat retention under sustained late-game sieges and activation history across save/load before membership controls NPC scheduling. Neighbourhood and strategic simulation intervals, representation and transitions remain future work.
+
+## Stage 2 · Population registry and persistent significance
+
+Completed 26 December 2026.
+
+* [PopulationRegistry](../scripts/population_registry.gd) indexes the existing NPCs by ID, site, compartment and lifecycle. Block and city totals derive from ordered membership. Actors retain dense IDs, original records, items, relationships and individual simulation ownership. No group transfers, abstraction or AI scheduling changes were introduced.
+* Movement, entry, exit, drag, disposal, jumps, death, injection, standing and midnight reanimation update affected IDs. Generation and load rebuild the indexes. The rest display copy only rebuilds its spatial and trail lookups. The live simulation owns the registry throughout worker recovery.
+* [NPC significance](../scripts/npc_significance.gd) records player contact, trust, transfers, combat and relationships. [Save v4](world-simulation-design.md#significance-and-save-migration) retains these flags and checks roster length. Older versions infer flags from available evidence. The retained 4,000-NPC v3 save identified 606 significant actors versus 1,786 tracked live. Both cities matched after a further hour apart from those flags. Earlier history without identifiable records cannot be recovered.
+* The [population suite](../tests/population_registry_test.gd) passed 4,106 checks, including lifecycle changes, two-actor moves, custom and empty worlds, 24 hourly audits, save round trips, v1–v3 migration, corrupted saves and deliberate index faults. All 35 previous regression scripts passed their checks. [Threaded recovery](../tests/threaded_sleep_test.gd) matched 26,947 ordered NPC actions and passed population audits after handoff. Minimap movement logged the Stage 0 resource cleanup error once after 85 successful checks. Two verbose repeats exited cleanly. The intermittent cause remains open.
+* Six [Original Malton days](world-simulation-baseline.md#stage-2-measurements) matched Stage 1 work, RNG and save bytes after excluding v4 metadata. At 4,000 NPCs LEGACY and HYBRID used 30.13 and 29.95 CPU seconds respectively. End-of-advance static memory increased about 7.0 MiB and saves grew 68,911 bytes at that size. Warm loads took 900–905 ms after replacing the per-actor identity search with a direct position check. [Raw results](../reports/world-simulation-stage-2.jsonl)
+* Keep checking conservation and significance coverage in longer campaigns. Future work must define group ownership, transfers and simulation intervals before replacing any individual turns. Revisit memory use, activation history and late-game workload then. No rendered performance run was repeated in Stage 2.
 
 ## After every stage
 

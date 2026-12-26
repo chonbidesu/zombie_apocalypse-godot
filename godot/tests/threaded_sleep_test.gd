@@ -75,6 +75,9 @@ func _run() -> void:
 		"The worker executes all 3,600 ticks and stops on the same AP boundary.")
 	_check(not threaded.actions.is_empty() and threaded.actions == baseline.actions,
 		"Every ordered NPC action matches, including its tick, actor, command, target and arguments.")
+	_check(threaded.population_errors().is_empty() and baseline.population_errors().is_empty()
+		and threaded.population_registry.counts() == baseline.population_registry.counts(),
+		"Both owners return consistent population indexes after recovery.")
 	_check(threaded.actors == baseline.actors and threaded.blocks == baseline.blocks and threaded.messages == baseline.messages
 		and threaded.metrics == baseline.metrics and threaded.rng.state == baseline.rng.state,
 		"Final actors, blocks, events, metrics and RNG state match.")
@@ -177,8 +180,10 @@ func _check_threaded_rest() -> void:
 	sim.start(991)
 	for actor: Dictionary in sim.actors:
 		if actor.id > 0:
+			actor.human = false
 			actor.down = true
 			actor.dormant = true
+	sim.reindex()
 	sim._reset_npc_runtime()
 	var game: Game = GameScene.instantiate() as Game
 	game.get_node("GameMusic").free()
@@ -198,6 +203,7 @@ func _check_threaded_rest() -> void:
 	game._cancel_recovery()
 	_check(not sim.resting and not game._sleep_sim.is_started() and game.simulation_backlog == 0.0,
 		"Cancel rest joins background work and discards accelerated time.")
+	_check(sim.population_errors().is_empty(), "The live population survives rest view publication and cancellation.")
 	sim.clock_step = 5099
 	sim.minute = 509
 	sim.clock_fraction = 0.0

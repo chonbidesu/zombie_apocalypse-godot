@@ -16,6 +16,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | --- | --- | --- | --- |
 | 0 · Audit | 26 December 2026 | [24 cases](../reports/world-simulation-baseline.jsonl) and [regression results](#verification) | Reference for the original fixed-step simulation. No gameplay change or performance improvement claimed. |
 | 1 · Observational membership | 26 December 2026 | [Matched day results](#stage-1-measurements) and [six raw runs](../reports/world-simulation-stage-1.jsonl) | All matched saves are byte-identical. Single-run CPU differences in either direction were under 2%. |
+| 2 · Population registry | 26 December 2026 | [Matched days and migration](#stage-2-measurements) and [six raw runs](../reports/world-simulation-stage-2.jsonl) | v4 saves matched between modes. Removing only the new metadata reproduced all Stage 1 save hashes. |
 
 ## Stage 1 measurements
 
@@ -275,3 +276,22 @@ All 34 existing test scripts below exited 0 and reported no failed checks under 
 | Persistence and presentation | save_data, save_slots, dashboard_refresh, classic_interface, interface_parity, minimap_movement |
 
 The neighbourhood comparison reported zero differences over 16,398 visibility and 16,400 light checks. Threaded recovery verified 26,947 ordered NPC actions. Managed query and planner tests ran 404 and 972 checks. The 24 benchmark cases passed their invariants. A separate repeat of the 1,000-NPC seed 4815 day produced a byte-identical save and the same 72,719 planner calls and 21,948 NPC actions. A repeated play pair passed the runner's automatic outcome comparison. Repeat timings are excluded from the tables.
+
+## Stage 2 measurements
+
+26 December 2026. The [six uncapped days](../reports/world-simulation-stage-2.jsonl) used the [Stage 1 commands](#stage-1-measurements) and the same Windows NT 10.0.26300, Intel Core i5-13400F (16 logical CPUs), Godot 4.7.2 stable .NET official ed1daf0bf and project 0.2.4 Debug assembly. Each Original Malton run advanced 14,400 steps from 08:00 with a stationary player and natural dormancy. The [probe](../tests/world_simulation_baseline.gd) also audited both population indexes before and after advance and after load, outside the timed phases. The subsequent roster length guard and partial rest view change do not affect the measured day advance.
+
+| Seed | NPCs | Mode | Stage 1 CPU s | Stage 2 CPU s | Wall s | Load ms | Added save bytes | NPC actions |
+| ---: | ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 23 | 1,000 | LEGACY | 7.38 | 7.48 | 7.551 | 584 | 17,089 | 20,710 |
+| 23 | 1,000 | HYBRID | 7.23 | 7.47 | 7.482 | 592 | 17,089 | 20,710 |
+| 4815 | 1,000 | LEGACY | 7.45 | 7.47 | 7.714 | 578 | 17,096 | 21,948 |
+| 4815 | 1,000 | HYBRID | 7.56 | 7.48 | 7.645 | 597 | 17,096 | 21,948 |
+| 4815 | 4,000 | LEGACY | 30.03 | 30.13 | 30.817 | 905 | 68,911 | 93,295 |
+| 4815 | 4,000 | HYBRID | 30.02 | 29.95 | 30.592 | 900 | 68,911 | 93,295 |
+
+The 4,000-NPC day used 29.66 CPU seconds in Stage 0. All six Stage 2 observations fell within 3.3% of their matched Stage 1 CPU times. Godot static memory at the end of advance increased by about 2.0 MiB for 1,000 NPCs and 7.0 MiB for 4,000. At 4,000 NPCs warm load fell from 1,129–1,142 ms to 900–905 ms with direct ID validation replacing a search per actor. With one observation per case these are descriptive differences. No rendered or late-game timing was measured in Stage 2.
+
+Both modes agreed on save bytes. Steps, player AP, RNG state, planner calls, actions, routes, A* searches, AP visits and initial and final censuses matched Stage 1. To compare formats, remove the numeric `significance` fields on NPCs and the top-level `roster_size` with their trailing commas from the compact v4 JSON, then restore `"version":3` without reformatting any numbers. SHA-256 of those UTF-8 bytes matched the corresponding [Stage 1 hashes](../reports/world-simulation-stage-1.jsonl) in all six cases.
+
+An additional migration check loaded the retained seed 4815, 4,000-NPC v3 day save and its v4 counterpart. The v3 evidence identified 606 significant NPCs compared with 1,786 tracked live. Both retained every actor. After 60 further game minutes, both audits were clean. Actor records excluding significance, blocks, events, metrics and RNG agreed, including 100,420 cumulative actions and RNG state `-4548569524931089231`. This is a continuation check separate from the timing table.

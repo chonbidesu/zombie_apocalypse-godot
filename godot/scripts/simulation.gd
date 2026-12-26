@@ -16,6 +16,9 @@ const ManagedQueries = preload("res://scripts/npc_utility/managed_queries.gd")
 const RouteCache = preload("res://scripts/npc_utility/route_cache.gd")
 const PerformanceCounters = preload("res://scripts/performance_counters.gd")
 const SimulationLevels = preload("res://scripts/simulation_levels.gd")
+const PopulationRegistry = preload("res://scripts/population_registry.gd")
+const Significance = preload("res://scripts/npc_significance.gd")
+const SAVE_VERSION := 4
 const SAVE_PATH = "user://prototype-save.json"
 const DEFAULT_SEED = 4815
 const COMBAT_DETAIL_STEPS = 10 * C.CLOCK_STEPS_PER_MINUTE
@@ -44,6 +47,8 @@ var description_pools: Dictionary = JSON.parse_string(FileAccess.get_file_as_str
 var blocks: Array = []
 var visited_neighbourhoods: Dictionary = {}
 var actors: Array = []
+var population_registry := PopulationRegistry.new()
+var _roster_size: int
 var npc_sex_counts: Dictionary = {}
 var messages: Array = []
 var minute: int = 480
@@ -201,7 +206,7 @@ func start(seed_value: int = DEFAULT_SEED, occupation: String = "Volunteer", con
  ensure_unique_npc_names()
  for a in actors: a.home = a.y*width+a.x
  rebuild_geography_index()
- reindex()
+ _index_new_roster()
  _reset_npc_runtime()
  _reset_simulation_levels()
  discover()
@@ -284,7 +289,7 @@ func _start_geography(geography: Dictionary, occupation: String, config: Diction
  ensure_unique_npc_names()
  for a in actors: a.home = a.y*width+a.x
  _seed_malton_revive_points()
- reindex()
+ _index_new_roster()
  discover()
  log_event("You awaken at %s in %s." % [start_site.name,start_site.get("suburb",world_title)])
  log_event("%s: %d × %d blocks. Most of the dead are still motionless." % [world_title,width,height])
@@ -461,7 +466,19 @@ func has_skill(a: Dictionary, skill: String) -> bool:
  if skill in ["body_building","necro_employment","ankle_grab","death_lurch","scent_death"]: return skill in a.human_skills or skill in a.zombie_skills
  return skill in (a.human_skills if a.human else a.zombie_skills)
 
+func _index_new_roster() -> void:
+ # Only generation and load may establish a new conservation boundary.
+ _roster_size = actors.size()
+ reindex()
+
 func reindex() -> void:
+ population_registry.rebuild(actors,width)
+ reindex_spatial()
+ if simulation_levels != null and not actors.is_empty():
+  simulation_levels.move_player(Vector2i(player().x, player().y))
+
+## Partial rest snapshots only need targeting and trail lookups.
+func reindex_spatial() -> void:
  managed_queries.reset()
  spatial.clear()
  scent_trackers.clear()
@@ -470,8 +487,10 @@ func reindex() -> void:
   var key = a.y*width+a.x
   if not spatial.has(key): spatial[key] = []
   spatial[key].append(a.id)
- if simulation_levels != null and not actors.is_empty():
-  simulation_levels.move_player(Vector2i(player().x, player().y))
+
+func population_errors() -> PackedStringArray:
+ if actors.size() != _roster_size: return PackedStringArray(["Roster size changed"])
+ return population_registry.integrity_errors(actors,Vector2i(width,height),spatial)
 
 func configure_simulation_levels(mode: SimulationLevels.Mode, radii: Vector3i = Vector3i(-1, -1, -1)) -> void:
  _simulation_mode = mode
@@ -527,6 +546,7 @@ func wake_npc(a: Dictionary) -> void:
 func _register_survivor_encounter(a: Dictionary) -> void:
  if a.id == 0 or not a.human or a.down or a.dormant or npc_is_offline(a) or clock_step < a.next_survivor_reaction_step: return
  # Give the player time to act on contact without delaying every later retreat.
+ a.significance |= Significance.PLAYER
  a.next_survivor_reaction_step = clock_step+NPC_SURVIVOR_REACTION_INTERVAL
  a.busy_until = maxf(a.busy_until,float(clock_step+NPC_SURVIVOR_REACTION_STEPS)/C.CLOCK_STEPS_PER_MINUTE)
  wake_npc(a)
@@ -721,6 +741,7 @@ func player_action_target(command: String, target: int, data: Dictionary) -> int
  return next_body
 
 func _relocate(a: Dictionary, from: int, to: int) -> void:
+ population_registry.refresh(a)
  if from == to: return
  for id in scent_trackers.keys():
   var tracker = actors[id]
@@ -971,7 +992,9 @@ func act(command: String, target_id: int = -1, data: Dictionary = {}) -> Diction
  target_id = player_action_target(command,target_id,data)
  var rejection = reason(p, command, target_id, data)
  if not rejection.is_empty():
-  if rejection == BRAIN_ROT_REVIVAL_BLOCKED: start_scent_trail(actors[target_id],p)
+  if rejection == BRAIN_ROT_REVIVAL_BLOCKED:
+   actors[target_id].significance |= Significance.PLAYER
+   start_scent_trail(actors[target_id],p)
   return {"ok":false, "message":rejection}
  if command == "view_map": return {"ok":true, "message":""}
  execute(p, command, target_id, data)
@@ -1003,7 +1026,14 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
  if narrate: narrated_actions += 1
  else: unnarrated_actions += 1
  _dirty_planner_inputs(a)
- if target_id >= 0: _dirty_planner_inputs(actors[target_id])
+ if target_id >= 0:
+  _dirty_planner_inputs(actors[target_id])
+  if command in ["attack","bite"]:
+   Significance.record(a,actors[target_id],Significance.COMBAT)
+  elif command == "give":
+   Significance.record(a,actors[target_id],Significance.TRANSFER)
+  elif command in ["heal","revive","extract","gesture","feed","drag","dump","phone"]:
+   Significance.record(a,actors[target_id],Significance.RELATIONSHIP)
 
  var ap_spent = cost(a,command,target_id,data)
  if int(a.scout_day) != minute/1440:
@@ -1052,11 +1082,13 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
    clear_grasp(a)
    var opened = not a.human and doors_closed(b)
    a.inside = true
+   population_registry.refresh(a)
    if not a.human and has_doors(b): b.doors = false
    if narrate: text = "%s %s." % [action_phrase(a,"open the doors and enter","opens the doors and enters") if opened else action_phrase(a,"enter","enters"),b.name]
   "leave":
    clear_grasp(a)
    a.inside = false
+   population_registry.refresh(a)
    secure_zombie_exit(a,b)
    if narrate: text = "%s outside." % action_phrase(a,"step","steps")
   "equip":
@@ -1154,6 +1186,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
    t.speech_until = 0.0
    t.dormant = false
    t.down = true
+   population_registry.refresh(t)
    t.hp = 0
    t.ready_at = minute + 5
    t.equipped = -1
@@ -1176,6 +1209,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
     a.tagged_until = 0
     a.tagged_skills.clear()
    a.down = false
+   population_registry.refresh(a)
    a.headshot = 0
    set_pose(a,"idle")
    a.hp = max_hp(a)/2 if a.human else max_hp(a)
@@ -1256,6 +1290,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
     body.route.clear()
     if narrate: text = "%s a body through %s and %s it outside. %s inside the gatehouse." % [action_phrase(a,"carry","carries"),gate.name,"dump" if a.id == 0 else "dumps",action_phrase(a,"remain","remains")]
    else:
+    population_registry.refresh(body)
     if narrate: text = "%s." % action_phrase(a,"drag a body to the doorway and dump it outside","drags a body to the doorway and dumps it outside")
   "repair_generator":
    b.generator_hp = mini(C.GENERATOR_HP,b.generator_hp+2)
@@ -1330,6 +1365,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
   "jump":
    clear_grasp(a)
    a.inside = false
+   population_registry.refresh(a)
    secure_zombie_exit(a,b)
    if narrate: text = "%s from a window." % action_phrase(a,"jump","jumps")
    if a.human:
@@ -1436,6 +1472,7 @@ func die(a: Dictionary, penalty: int = 0) -> void:
  a.dormant = false
  a.down = true
  a.human = false
+ population_registry.refresh(a)
  a.equipped = -1
  a.memory = -1
  a.ready_at = minute+30
@@ -1729,6 +1766,7 @@ func _npc_turn(a: Dictionary) -> int:
 
 func start_scent_trail(tracker: Dictionary, survivor: Dictionary) -> void:
  if tracker.human or tracker.down or not has_skill(tracker,"scent_trail") or not survivor.human or survivor.down: return
+ Significance.record(tracker,survivor,Significance.RELATIONSHIP)
  tracker.trail_from = survivor.id
  tracker.trail_lost = false
  scent_trackers[tracker.id] = true
@@ -1952,10 +1990,13 @@ func stop_rest(message: String = "Rest cancelled.") -> void:
  rest_finished.emit()
 
 func population() -> Dictionary:
- var counts = {"humans":0, "zombies":0, "down":0, "powered":0, "ruined":0}
- for a in actors:
-  if a.down: counts.down += 1
-  elif a.human: counts.humans += 1
+ var npc := population_registry.counts()
+ var counts = {"humans":npc.survivors_inside+npc.survivors_outside,
+  "zombies":npc.zombies_inside+npc.zombies_outside,
+  "down":npc.downed+npc.dormant+npc.revivifying, "powered":0, "ruined":0}
+ if not actors.is_empty():
+  if player().down: counts.down += 1
+  elif player().human: counts.humans += 1
   else: counts.zombies += 1
  for b in blocks:
   if powered(b): counts.powered += 1
@@ -1973,10 +2014,11 @@ func log_event(text: String, category: String = "WORLD", actor_id: int = -1, act
  while messages.size() > 1000: messages.pop_front()
 
 func save_to(path: String) -> Error:
+ if actors.size() != _roster_size: return ERR_INVALID_DATA
  var file = FileAccess.open(path, FileAccess.WRITE)
  if file == null: return FileAccess.get_open_error()
  var state = {
-  "version":3, "width":width, "height":height, "world_mode":world_mode, "world_title":world_title,
+  "version":SAVE_VERSION, "roster_size":_roster_size, "width":width, "height":height, "world_mode":world_mode, "world_title":world_title,
   "world_config":world_config, "geography_source":geography_source, "seed":str(world_seed),
   "rng":str(rng.state), "minute":minute, "clock_step":clock_step, "clock_fraction":clock_fraction,
   "event_sequence":event_sequence, "blocks":blocks, "actors":actors, "messages":messages,
@@ -1997,15 +2039,21 @@ func load_from(path: String) -> String:
  var loaded_width = int(parsed.get("width",10))
  var loaded_height = int(parsed.get("height",10))
  if loaded_width < 10 or loaded_width > 100 or loaded_height < 10 or loaded_height > 100: return "Invalid map dimensions."
- if int(parsed.get("version",0)) not in [1,2,3] or not parsed.get("blocks") is Array or parsed.blocks.size() != loaded_width*loaded_height or not parsed.get("actors") is Array or parsed.actors.is_empty(): return "The save is incompatible."
+ var version = parsed.get("version",0)
+ if typeof(version) not in [TYPE_INT,TYPE_FLOAT] or version != int(version) or int(version) not in [1,2,3,SAVE_VERSION]: return "The save is incompatible."
+ if not parsed.get("blocks") is Array or parsed.blocks.size() != loaded_width*loaded_height or not parsed.get("actors") is Array or parsed.actors.is_empty(): return "The save is incompatible."
+ if parsed.version == SAVE_VERSION and parsed.get("roster_size") != parsed.actors.size(): return "Incomplete population."
  var legacy = parsed.version == 1
  # Validate before replacing the live game. Saves are data, never executable objects.
- for a in parsed.actors:
+ for id in parsed.actors.size():
+  var a = parsed.actors[id]
   if not a is Dictionary: return "Invalid character record."
   for key in ["id", "x", "y", "hp", "ap", "xp", "human", "inside", "down", "inventory", "human_skills", "zombie_skills", "first", "last", "adjective", "job", "equipped", "memory", "memory_until", "ready_at", "busy_until"]:
    if not a.has(key): return "Incomplete character record."
-  if a.x < 0 or a.x >= loaded_width or a.y < 0 or a.y >= loaded_height or a.ap > 50: return "Invalid character bounds."
-  if a.id != parsed.actors.find(a): return "Invalid character identity."
+  if not PopulationRegistry.valid_location(a,Vector2i(loaded_width,loaded_height)) or a.ap > 50: return "Invalid character bounds."
+  if a.id != id: return "Invalid character identity."
+  if id > 0 and parsed.version == SAVE_VERSION and not Significance.valid(a.get("significance")): return "Invalid NPC significance."
+  if id > 0 and parsed.version < SAVE_VERSION: a.significance = 0
   for item in a.inventory:
    if not item is Dictionary or not C.ITEMS.has(item.get("kind", "")) or not item.has("uid") or not item.has("ammo") or not item.has("durability"): return "Invalid inventory."
  for i in range(parsed.blocks.size()):
@@ -2113,6 +2161,7 @@ func load_from(path: String) -> String:
  next_dialogue = float(parsed.get("next_dialogue",float(parsed.minute)+20.0))
  sense_report = str(parsed.get("sense_report","No recent field report."))
  scent_heatmap.clear()
+ if parsed.version < SAVE_VERSION: Significance.migrate(actors,messages)
  for actor in actors: _check_scent_trail(actor)
  metrics = parsed.metrics
  for key in metrics: metrics[key] = int(metrics[key])
@@ -2127,7 +2176,7 @@ func load_from(path: String) -> String:
    if site >= 0 and site < blocks.size() and until > minute: radio_defense[str(frequency)] = {"site":site,"until":until}
  _seed_malton_revive_points()
  rebuild_geography_index()
- reindex()
+ _index_new_roster()
  _reset_npc_runtime(parsed.get("npc_locations",[]))
  _reset_simulation_levels()
  return ""
@@ -2318,6 +2367,7 @@ func reanimate_bodies() -> void:
   a.tagged_skills.clear()
   if a.id > 0 and a.get("dormant",false) and rng.randf() < C.DAILY_REANIMATION_CHANCE:
    a.dormant = false
+   population_registry.refresh(a)
    a.ready_at = minute
    _schedule_npc(a,clock_step+rng.randi_range(10,600))
 
@@ -2417,6 +2467,7 @@ func speak(a: Dictionary, line: String) -> bool:
  # An action that spends the final AP can finish before recovery mode starts.
  if not str(a.get("recovery_mode","")).is_empty() and npc_is_offline(a): return false
  a.speech = line
+ a.significance |= Significance.PLAYER
  a.speech_until = now()+6.0
  var text = "%s: %s" % [display_name(a),line]
  log_event(text,"ALLY" if a.human == player().human and not hostile_survivor(a) else "ENEMY",a.id,"speech")
@@ -2437,6 +2488,7 @@ func _witness_survivor_attack(attacker: Dictionary, site: Dictionary) -> int:
   if witness.id == attacker.id or not witness.human or witness.down: continue
   if not hostile_survivor(witness): new_hostiles += 1
   witness.trust.erase(str(attacker.id))
+  Significance.record(witness,attacker,Significance.COMBAT)
   witness.hostile_to_player_until = minute+SURVIVOR_HOSTILITY_MINUTES
   wake_npc(witness)
  return new_hostiles
@@ -2444,6 +2496,7 @@ func _witness_survivor_attack(attacker: Dictionary, site: Dictionary) -> int:
 func add_trust(npc: Dictionary, helper: Dictionary, amount: int) -> void:
  if npc.id == helper.id or not npc.human or not helper.human: return
  if helper.id == 0 and hostile_survivor(npc): return
+ Significance.record(npc,helper,Significance.TRUST)
  npc.trust[str(helper.id)] = clampi(trust_level(npc,helper)+amount,0,100)
 
 func gain_local_trust(helper: Dictionary, b: Dictionary, amount: int) -> void:
@@ -2477,6 +2530,7 @@ func _spare_item(npc: Dictionary, requester: Dictionary) -> Dictionary:
  return {}
 
 func request_supplies(requester: Dictionary, npc: Dictionary, narrate: bool = true) -> String:
+ Significance.record(requester,npc,Significance.RELATIONSHIP)
  var key = str(requester.id)
  var prefix = display_name(npc)
  if int(npc.request_after.get(key,0)) > minute:
@@ -2491,6 +2545,7 @@ func request_supplies(requester: Dictionary, npc: Dictionary, narrate: bool = tr
   return supply_reply(npc,"You have helped us, but I need to keep these for now.","%s hesitates: You have helped us, but I need to hold onto my supplies for now." % prefix) if narrate else ""
  npc.inventory.erase(item)
  requester.inventory.append(item)
+ Significance.record(requester,npc,Significance.TRANSFER | Significance.TRUST)
  npc.trust[key] = maxi(0,trust-10)
  return supply_reply(npc,"You have earned a hand. Please make it count.","%s shares %s: You have earned a hand. Please make it count." % [prefix,C.ITEMS[item.kind].name]) if narrate else ""
 
@@ -2507,6 +2562,7 @@ func level(a: Dictionary) -> int:
  return maxi(1,a.human_skills.size()+a.zombie_skills.size())
 
 func initialize_actor(a: Dictionary) -> void:
+ if a.id > 0: a.significance = int(a.get("significance",0))
  a.next_survivor_reaction_step = int(a.get("next_survivor_reaction_step",0))
  a.hostile_to_player_until = int(a.get("hostile_to_player_until",0))
  a.tagged_step = int(a.get("tagged_step",0))
@@ -2564,6 +2620,7 @@ func clear_grasp(a: Dictionary) -> void:
  a.grasped_by = -1
 
 func claim_grasp(a: Dictionary, target: Dictionary) -> void:
+ Significance.record(a,target,Significance.COMBAT | Significance.RELATIONSHIP)
  if a.grasp_target >= 0 and a.grasp_target != target.id: managed_queries.dirty_actor(actors[a.grasp_target])
  if target.grasped_by >= 0 and target.grasped_by != a.id: actors[target.grasped_by].grasp_target = -1
  if a.grasp_target >= 0 and a.grasp_target != target.id: actors[a.grasp_target].grasped_by = -1

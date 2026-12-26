@@ -155,10 +155,12 @@ func _rendered(first: int, steps: int, started: int) -> void:
 
 
 func _snapshot(s: Sim) -> Dictionary:
+	var errors := s.population_errors()
+	if not errors.is_empty(): push_error(errors[0])
 	var counts := {"npcs":s.actors.size()-1, "humans":0, "zombies":0, "dormant":0,
 		"down_undead":0, "revivifying":0, "seeking":0, "deaths":s.metrics.deaths,
 		"revivals":s.metrics.revivals, "buildings":0, "ransacked":0, "ruined":0,
-		"barricaded":0, "closed":0, "generators":0, "powered":0, "index_ok":true}
+		"barricaded":0, "closed":0, "generators":0, "powered":0, "index_ok":errors.is_empty()}
 	var seen := {}
 	for site in s.spatial:
 		for id in s.spatial[site]:
