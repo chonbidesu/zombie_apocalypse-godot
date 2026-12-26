@@ -19,6 +19,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | 2 · Population registry | 26 December 2026 | [Matched days and migration](#stage-2-measurements) and [six raw runs](../reports/world-simulation-stage-2.jsonl) | v4 saves matched between modes. Removing only the new metadata reproduced all Stage 1 save hashes. |
 | 3 · Active NPCs | 26 December 2026 | [Days, play and recovery](#stage-3-measurements) and [37 raw runs](../reports/world-simulation-stage-3.jsonl) | LEGACY matched Stage 0 outcomes. HYBRID temporarily freezes distant turns. CPU dropped sharply while rendered recovery remained paced. |
 | 4 · Deferred block time | 26 December 2026 | [Days and sleep](#stage-4-measurements) and [12 raw runs](../reports/world-simulation-stage-4.jsonl) | LEGACY reproduced both matched Stage 3 saves after removing v6 metadata. Inactive midnight draws now use independent streams. |
+| 5 · Neighbourhood actions | 26 December 2026 | [Results and tuning](#stage-5-measurements), [14 city runs](../reports/world-simulation-stage-5.jsonl) and [240 scenario runs](../reports/world-simulation-stage-5-final.jsonl) | HYBRID adds collective work within the ring. Strategic decisions remain suspended. Both LEGACY save hashes match Stage 4 after removing v7 metadata. |
 
 ## Stage 1 measurements
 
@@ -394,3 +395,58 @@ Reproduce in file order using the [original runner and engine path](#reproductio
 The final 38-script run passed without engine errors. The [deferred block suite](../tests/deferred_blocks_test.gd) passed 82 checks. The existing intermittent minimap teardown error appeared on the first regression pass after all 85 checks succeeded. Threaded sleep agreed with 102 ordered foreground actions.
 
 A separate migration check used the retained v5 HYBRID day save matching the Stage 3 hash for seed 4815 at 4,000 NPCs. All 10,000 clocks initialized at the saved step. AP, tag deadlines, dormancy and ready times matched each saved actor, and RNG state matched the save. Advancing directly after migration and advancing after an immediate v6 save and reload produced identical file hashes after another 14,400 steps. Both population audits passed.
+
+## Stage 5 measurements
+
+26 December 2026. [Raw city runs](../reports/world-simulation-stage-5.jsonl) use Godot 4.7.2 stable .NET official ed1daf0bf, project 0.2.4 Debug, Windows NT 10.0.26300 and a Core i5-13400F with 16 logical CPUs. The [probe](../tests/world_simulation_baseline.gd) retains the Stage 0 headless workload, natural dormancy, idle Private, equal starting numbers, 08:00 start and day-end warm load. HYBRID used radii 3, 5 and 10 with a 15-minute neighbourhood assessment. CPU is process time during advance. Wall and warm load use separate elapsed clocks.
+
+### Original Malton
+
+First HYBRID day per seed and size, 14,400 steps. Rounds count occupied block visits with available participants, including follow-ups and visits that commit nothing. Collective actions count commands and purchases during those visits. Total actions include detailed turns. Planner calls count detailed decisions only.
+
+| Seed | NPCs | Stage 4 CPU s | Stage 5 CPU s | Wall ms | Planner calls | Rounds | Collective actions | Total actions | Save bytes | Load ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4815 | 1,000 | 0.078 | 0.453 | 426 | 126 | 2,614 | 362 | 459 | 6,425,535 | 1,310 |
+| 4815 | 3,000 | 0.125 | 1.000 | 1,001 | 830 | 5,134 | 1,080 | 1,443 | 8,969,342 | 1,654 |
+| 4815 | 4,000 | 0.172 | 1.188 | 1,308 | 821 | 6,196 | 1,690 | 2,031 | 10,242,535 | 1,779 |
+| 23 | 1,000 | 0.109 | 0.406 | 384 | 415 | 2,199 | 213 | 336 | 6,424,034 | 1,290 |
+| 23 | 3,000 | 0.188 | 1.063 | 1,048 | 1,434 | 5,257 | 1,136 | 1,506 | 8,973,033 | 1,580 |
+| 23 | 4,000 | 0.203 | 1.250 | 1,269 | 1,312 | 6,492 | 1,369 | 1,788 | 10,246,164 | 1,802 |
+
+At 4,000 NPCs, repeated HYBRID days used 1.156 and 1.188 CPU seconds in seed order. Both repeats reproduced their first save byte for byte. Uncapped sleep from 0 to 50 AP took 1.781 and 1.703 CPU seconds over 15,000 steps. Stage 4 used 0.313 and 0.359 seconds with neighbourhood decisions suspended. The Stage 5 days recorded three deaths and zero deaths respectively. Both ended with no barricades, powered buildings, revivals or ruins. The 1,000-NPC seed 4815 day ended with one barricaded building. Starting supplies and unlocks limit maintenance. The sparse opening and suspended strategic decisions limit conclusions about city balance.
+
+**Timing caveat.** The first two LEGACY controls ran before a session interruption. They used 7.688 and 30.875 CPU seconds at 1,000 and 4,000 NPCs, close to Stage 4's 7.547 and 30.625. The subsequent HYBRID runs and repeated LEGACY controls ran in the resumed session. The controls then used 15.078 and 59.594 CPU seconds. The 4,000-NPC LEGACY warm load increased from 909 to 2,052 ms. No cause was established. Compare modes within a session. Changes in host speed and changes in work both affect comparisons across stages.
+
+Both pairs of seed 4815 LEGACY controls produced the same saves, with 21,948 and 93,295 actions. Each grew 24 bytes from Stage 4. Removing the empty `neighbourhood_work` field and changing version 7 to 6 reproduced both archived hashes. All 14 runs passed step, AP, route, population, spatial and ticket checks, including load checks on day runs. No rendered pacing, long campaigns or citywide strategic simulation were measured.
+
+A separate continuation check loaded the retained [Stage 4](../reports/world-simulation-stage-4.jsonl) 4,000-NPC HYBRID day save for seed 4815, verified by its SHA-256. Migration started at step 19,200 with zero queued block rounds. At step 19,357 a v7 reload restored all 56 pending blocks. Another 14,400 steps, uninterrupted versus split into 7, 9,993, 40 and 4,360 steps after reload, passed both population audits. The resulting saves were byte-identical with SHA-256 `4909234c088080c0de6bdb3c76dcad41fb59662fc46a84270ba5e7aadd0198ab`.
+
+### Paired neighbourhood scenarios
+
+The [comparison script](../tests/neighbourhood_comparison.gd) uses [controlled fixtures](../tests/neighbourhood_fixture.gd) on a 16×16 street grid. Every pair uses the same world seed, loadouts, skills, injuries, positions and initial RNG. The test block is at (8, 5) and the player stays at (0, 0). Only the player's block is ACTIVE in HYBRID. The other sites are NEIGHBOURHOOD. Each scenario runs for 90 minutes on 24 fixed seeds. LEGACY runs the full utility planner. All 120 final HYBRID cases made zero detailed turns. The fixture rechecks legality, AP and cooldowns at every command and audits population after advancement. Instrumented scenario timings include this overhead.
+
+The [initial pilot](../reports/world-simulation-stage-5-initial.jsonl) allowed one action per ready resident per 15-minute assessment. The [tuned results](../reports/world-simulation-stage-5-final.jsonl) include sparse follow-up rounds, medical priority, shared target selection and staggered pounding. All 120 detailed outcomes repeated across the two batches after excluding time. The same cohort informed tuning and evaluation, so the results describe these fixtures only.
+
+| Scenario | Mean attacks, detailed / pilot / tuned | Mean deaths, detailed / pilot / tuned | Mean AP spent, detailed / tuned | Main outcome at minute 90 |
+| --- | ---: | ---: | ---: | --- |
+| Defended hospital | 172.92 / 0 / 207.96 | 1.83 / 0 / 2.33 | 263.42 / 277.75 | Three defenders, power and a strength-7 wall face four zombies. Mean remaining defenders fell from 1.17 detailed to 0.71 tuned. Power survived in 16/24 and 18/24 runs respectively. |
+| Breached safehouse | 132.75 / 27 / 127.96 | 2.46 / 0 / 2.50 | 246.71 / 195.29 | Two defenders face one indoor and two outdoor zombies. Both modes ended with the warehouse ruined in 24/24 runs. The pilot never ruined it. |
+| Revive point | 0 / 0 / 0 | 0 / 0 / 0 | 68.21 / 25.00 | One technician, two seekers and one syringe produced two samples and one revival in each run. Both modes ended at 75 total human HP. |
+| Ruined building | 0 / 0 / 0 | 0 / 0 / 0 | 15.33 / 15.54 | One equipped builder powered and repaired a dark two-day bank ruin. Mean wall strength rose from 3 in the pilot to 10, matching detailed play. |
+| Mixed occupants | 117.83 / 27.54 / 120.21 | 3.83 / 0.38 / 3.88 | 244.25 / 187.63 | Three survivors and two zombies with Infectious Bite shared an office. Mean human HP was 12.67 detailed and 4.92 tuned. Ruins occurred in 13/24 and 15/24 runs. |
+
+The pilot was especially slow at sustained work. One-minute mutual-combat responses and three-minute work rounds brought mean attack counts within 4% of detailed play for the breached safehouse and mixed office. The hospital still saw 20.3% more attacks and 0.50 additional deaths on average. Its building was ruined in only 1/24 tuned runs against 4/24 detailed. The collective model does less travel after work ends. At the revive point the detailed technician and patients made 55.2 moves on average against 12 collective moves. Movement and recovery timing explain much of the AP gap there. No damage, odds, costs or loot tables were adjusted. The automated cohort checks flag attack deviations above 30% or mean death differences above one in combat cases and check the revival and repair endpoints.
+
+### Reproduction
+
+Use the [Stage 0 engine and runner setup](#reproduction). The LEGACY command ran twice, once before and once after the HYBRID batches. The comparison script prints one JSON row per case and a mean per cohort. The pilot captures the earlier implementation. The current script reproduces the tuned policy.
+
+```powershell
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 4815 -Populations 1000,4000 -Cases day -SimulationMode LEGACY
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 4815,23 -Cases day -SimulationMode HYBRID
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 4815,23 -Populations 4000 -Cases day,sleep -SimulationMode HYBRID
+$console = $engine.Replace('.exe','_console.exe')
+& $console --headless --path godot --audio-driver Dummy --script res://tests/neighbourhood_test.gd
+& $console --headless --path godot --audio-driver Dummy --script res://tests/neighbourhood_comparison.gd |
+    Where-Object { $_.StartsWith('{') } | Set-Content -Encoding utf8 godot/.runtime/neighbourhood-results.jsonl
+```

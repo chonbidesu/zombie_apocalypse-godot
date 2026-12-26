@@ -16,9 +16,10 @@ const ManagedQueries = preload("res://scripts/npc_utility/managed_queries.gd")
 const RouteCache = preload("res://scripts/npc_utility/route_cache.gd")
 const PerformanceCounters = preload("res://scripts/performance_counters.gd")
 const SimulationLevels = preload("res://scripts/simulation_levels.gd")
+const Neighbourhood = preload("res://scripts/neighbourhood.gd")
 const PopulationRegistry = preload("res://scripts/population_registry.gd")
 const Significance = preload("res://scripts/npc_significance.gd")
-const SAVE_VERSION := 6
+const SAVE_VERSION := 7
 const DAY_STEPS := 1440 * C.CLOCK_STEPS_PER_MINUTE
 const SAVE_PATH = "user://prototype-save.json"
 const DEFAULT_SEED = 4815
@@ -27,11 +28,17 @@ const RECENT_VISIT_STEPS = 10 * C.CLOCK_STEPS_PER_MINUTE
 const ACTIVATIONS_PER_STEP := 8
 var navigation: AStar2D
 var performance_counters: PerformanceCounters
+var neighbourhood := Neighbourhood.new()
 var simulation_levels: SimulationLevels:
  set(value):
-  if simulation_levels != null: simulation_levels.active_changed.disconnect(_on_active_changed)
+  if simulation_levels != null:
+   simulation_levels.active_changed.disconnect(_on_active_changed)
+   simulation_levels.left_neighbourhood.disconnect(neighbourhood.cancel)
   simulation_levels = value
-  if value != null: value.active_changed.connect(_on_active_changed)
+  neighbourhood.reset(value)
+  if value != null:
+   value.active_changed.connect(_on_active_changed)
+   value.left_neighbourhood.connect(neighbourhood.cancel)
 var _simulation_mode := SimulationLevels.Mode.HYBRID if ProjectSettings.get_setting("simulation/levels/mode", "LEGACY") == "HYBRID" else SimulationLevels.Mode.LEGACY
 var _simulation_radii := Vector3i(
  int(ProjectSettings.get_setting("simulation/levels/active_radius", SimulationLevels.DEFAULT_ACTIVE_RADIUS)),
@@ -1201,7 +1208,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
    if a.grasp_target >= 0 and a.grasp_target != target_id: clear_grasp(a)
    var weapon = weapon_for_action(a,data) if command == "attack" and not data.get("unarmed",false) else {}
    if not a.human and not weapon.is_empty() and weapon.kind not in C.ZOMBIE_MELEE_ITEMS: weapon = {}
-   if simulation_levels != null and weapon.get("kind","") != "newspaper":
+   if simulation_levels != null and not neighbourhood.resolving and weapon.get("kind","") != "newspaper":
     retain_simulation_detail(b.id, COMBAT_DETAIL_STEPS)
    var survivor_attack: bool = a.human and t.human and weapon.get("kind","") != "newspaper"
    var new_hostiles: int = _witness_survivor_attack(a,b) if a.id == 0 and survivor_attack else 0
@@ -1348,7 +1355,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
    if a.human: gain_local_trust(a,b,-5)
    if not a.human and not a.inside:
     b.last_pounding = minute
-    if simulation_levels != null: retain_simulation_detail(b.id, COMBAT_DETAIL_STEPS)
+    if simulation_levels != null and not neighbourhood.resolving: retain_simulation_detail(b.id, COMBAT_DETAIL_STEPS)
    var stats = barricade_attack_stats(a,data)
    var weapon = stats.weapon
    var tool_name = C.ITEMS[weapon.kind].name.to_lower() if not weapon.is_empty() else "fists"
@@ -1501,7 +1508,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
   for id in spatial.get(current_block(a).id,[]):
    var other: Dictionary = actors[id]
    if id > 0 and id != a.id and other.human != a.human and not other.down:
-    if simulation_levels != null and command == "move" and not npc_in_detail(a) and a.inside == other.inside:
+    if simulation_levels != null and not neighbourhood.resolving and command == "move" and not npc_in_detail(a) and a.inside == other.inside:
      retain_simulation_detail(current_block(a).id, COMBAT_DETAIL_STEPS)
     if other.get("recovery_mode", "") != "rest" or other.inside == a.inside: wake_npc(other)
  var event_action = command
@@ -1780,6 +1787,8 @@ func _clock_step() -> void:
    performance_counters.ap_usec += Time.get_ticks_usec()-started
    performance_counters.ap_updates += actors.size()
    performance_counters.ap_grants += grants
+ # Finish collective work before preparing any active plans or managed views.
+ if simulation_levels != null: neighbourhood.tick(self)
  var due = npc_schedule.take(clock_step)
  if npc_full_recovery or simulation_levels != null: due = _ready_npcs(due)
  if not due.is_empty():
@@ -2142,6 +2151,7 @@ func save_to(path: String) -> Error:
   "npc_cursor":npc_cursor, "next_dialogue":next_dialogue, "sense_report":sense_report, "metrics":metrics,
   "npc_locations":npc_planner.memory.save_records(), "radio_defense":radio_defense,
   "simulation_detail":simulation_levels.save_history() if simulation_levels != null else {},
+  "neighbourhood_work":neighbourhood.save_work(),
   "visited_neighbourhoods":visited_neighbourhoods, "malton_revive_points_seeded":malton_revive_points_seeded
  }
  # Preserve fractional clock and actor deadlines across a JSON round trip.
@@ -2160,7 +2170,7 @@ func load_from(path: String) -> String:
  var loaded_height = int(parsed.get("height",10))
  if loaded_width < 10 or loaded_width > 100 or loaded_height < 10 or loaded_height > 100: return "Invalid map dimensions."
  var version = parsed.get("version",0)
- if typeof(version) not in [TYPE_INT,TYPE_FLOAT] or version != int(version) or int(version) not in [1,2,3,4,5,SAVE_VERSION]: return "The save is incompatible."
+ if typeof(version) not in [TYPE_INT,TYPE_FLOAT] or version != int(version) or int(version) not in [1,2,3,4,5,6,SAVE_VERSION]: return "The save is incompatible."
  if version >= 6:
   var step = parsed.get("clock_step")
   if typeof(step) not in [TYPE_INT,TYPE_FLOAT] or step != int(step) or step < 0: return "Invalid simulation clock."
@@ -2200,6 +2210,8 @@ func load_from(path: String) -> String:
  var history = parsed.get("simulation_detail") if version >= 5 else {}
  if not SimulationLevels.valid_history(history, parsed.blocks.size(), int(parsed.get("clock_step",0))):
   return "Invalid simulation history."
+ if version >= 7 and not Neighbourhood.valid_work(parsed.get("neighbourhood_work"),parsed.blocks.size(),int(parsed.clock_step)):
+  return "Invalid neighbourhood work."
  simulation_levels = null
  width = loaded_width
  height = loaded_height
@@ -2307,6 +2319,7 @@ func load_from(path: String) -> String:
  rebuild_geography_index()
  _index_new_roster()
  _reset_simulation_levels(history)
+ if version >= 7: neighbourhood.reset(simulation_levels,parsed.neighbourhood_work)
  # A different radius or LEGACY may promote parked residents on load.
  if version >= 6 and not history.is_empty():
   for site in spatial:

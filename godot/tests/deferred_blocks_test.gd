@@ -81,6 +81,9 @@ func _chronology() -> void:
 	var end := DAY * 4 + 300
 	_check(immediate.simulation_levels.level_at(FAR) == Levels.Level.STRATEGIC
 		and immediate.simulation_levels.level_at(NEAR) == Levels.Level.NEIGHBOURHOOD, "Both inactive levels covered")
+	# Compare time alone. The immediate clock now also dispatches collective
+	# actions in the neighbourhood. The explicit catch-ups still cover both levels.
+	immediate.configure_simulation_levels(Levels.Mode.HYBRID, Vector3i.ZERO)
 	immediate.advance_steps(end - immediate.clock_step)
 	_set_clock(deferred, end)
 	_set_clock(split, end)

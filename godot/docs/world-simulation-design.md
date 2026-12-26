@@ -2,11 +2,11 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed at Stage 4 · 26 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed at Stage 5 · 26 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
-One fixed-step simulation owns the entire city. LEGACY remains the default and runs utility AI citywide. [Stage 3 HYBRID](#stage-3--active-individual-simulation) limits those turns to active blocks. [Stage 4](#stage-4--deferred-block-time) advances time-dependent effects on both inactive levels. **Distant NPC decisions are temporarily frozen in HYBRID.** All actors remain in the roster and spatial index. Threaded recovery transfers exclusive ownership of the live simulation to the worker while the interface consumes published views.
+One fixed-step simulation owns the entire city. LEGACY remains the default and runs utility AI citywide. HYBRID runs [individual utility turns](#stage-3--active-individual-simulation) on ACTIVE blocks and [collective work](#stage-5--neighbourhood-actions) on NEIGHBOURHOOD blocks. [Deferred time](#stage-4--deferred-block-time) applies to both inactive levels. STRATEGIC blocks still have no decisions. All actors remain in the roster and spatial index. Threaded recovery transfers exclusive ownership of the live simulation to the worker while the interface consumes published views.
 
 The [lifecycle audit](world-simulation-baseline.md#what-the-current-engine-owns) describes the current rules. The [dependency inventory](world-simulation-baseline.md#dependency-inventory) lists the readers, writers and caches that rely on them.
 
@@ -98,11 +98,37 @@ Detailed blocks implicitly follow the city clock. Demotion stamps the last compl
 
 Saves stamp detailed blocks at the city clock and retain inactive cursors, including partially processed intervals. Loading checks every v6 block clock for an integral value from zero through the saved step before replacing the city. Versions 1–5 start all blocks at the saved step, since those versions paid AP and resolved midnight citywide. V1 still derives its step from minutes. HYBRID restores Stage 3 membership history. A wider radius or LEGACY settles previously inactive residents before rebuilding the scheduler. The main RNG retains its saved state. Abstract streams have no mutable state to save.
 
-The [deferred block suite](../tests/deferred_blocks_test.gd) exercises the clock contract, transitions and migration. See the [Stage 4 measurements](world-simulation-baseline.md#stage-4-measurements). No distant travel, combat, building work or changes to the utility planner are implemented. Any later activity that spends AP, changes recovery mode, tags a target or moves residents must first settle the interval to the event time and preserve ordering with due actions.
+The [deferred block suite](../tests/deferred_blocks_test.gd) exercises the clock contract, transitions and migration. See the [Stage 4 measurements](world-simulation-baseline.md#stage-4-measurements). Stage 4 introduced no distant actions. Any activity that spends AP, changes recovery mode, tags a target or moves residents must first settle the interval to the event time and preserve ordering with due actions.
+
+## Stage 5 · Neighbourhood actions
+
+In HYBRID, [Neighbourhood](../scripts/neighbourhood.gd) assesses occupied blocks every **15 game minutes** by default. Set `simulation/levels/neighbourhood_interval_minutes` in [project.godot](../project.godot) or `sim.neighbourhood.interval_minutes` on the owner. Values clamp to 10–30 whole minutes. Assessments use multiples of that interval on the absolute game clock. Changing the interval live drops pending work and uses the next boundary. The setting, like the radii, is runtime configuration.
+
+### Timing and ordering
+
+1. [Simulation._clock_step](../scripts/simulation.gd) expires detail requests, increments the clock, handles midnight and grants AP. Collective work then runs before preparing the active batch and checking player recovery. The same steps run on the foreground and sleep paths. Explicit `advance_inactive_block` calls still only settle time. They cannot run decisions or spend AP.
+2. [SimulationLevels](../scripts/simulation_levels.gd) snapshots the occupied neighbourhood in map order within the clipped rectangle. At other times only blocks with pending work can run. The owner checks live membership again, closes the block's deferred interval and reads sorted spatial IDs. No decision uses future AP. Busy time prevents a mover acting again in a later block at the same step.
+3. A productive block can continue at three-minute spacing within the assessment interval. Mutual close attacks permit one-minute responses. With a builder and at least three available exterior attackers on an otherwise survivor-free street, the block also responds each minute and rotates thirds of the pack against an intact wall. The [comparison runs](world-simulation-baseline.md#stage-5-measurements) showed that one action per interval greatly understated combat and repair work. Repeated, simultaneous swings by a whole pack also kept a builder working too long. Each follow-up reevaluates the actual residents. A move alone schedules no further work. The next assessment replaces all follow-ups.
+4. There is no retroactive resolution. The owner commits each action on its actual step. Within a step the interior goes first, followed by the street. In each compartment, standing and treatment precede rotating initiative from a seeded starting index. A successful action imposes the shared cooldown even when its AP cost is zero. A missed attack or failed construction attempt still consumes the normal AP. An exterior attack can remove the last barricade before a different zombie enters on the same step. A zombie that entered must wait before attacking.
+
+### Work and identity
+
+* Pools are temporary views of the same actor dictionaries. Sleeping, busy and down residents can still be targets. Only non-dormant actors past their individual deadlines and recovery guards can work. Builders, toolbox owners, technicians, first aid providers and attackers contribute from their own skills, equipment, supplies and AP. A worker with several capabilities can commit once per round. No group wallets, transfers of ownership, extra inventory or generated NPCs exist.
+* The group ranks local threats using current DNA evidence and focuses on reachable standing opponents. Seekers stay separate. Medics with First Aid have priority, with infection and injuries guiding kit use. Technicians sample eligible zombies and require recorded human training before selecting a revival. Brain Rot, power, lab access, syringe consumption and delayed standing remain resolver checks. Death, Headshot, midnight stirring, trust, XP, skill purchases and both skill trees remain individual.
+* [Shared AI helpers](../scripts/npc_ai.gd) choose legal shelter approaches, one-hop routes, weapons and bites. The [planner](../scripts/npc_utility/planner.gd) supplies medical eligibility, breach pressure, shelter ingress policy, local revival leads and training without a utility turn. Defenders repair rooms, restore generators and fuel, maintain entrances and dispose of bodies. Hunters follow local sightings, trails, memory or light. Hidden survivors supply no targeting cue. Destruction, five ransacks, ruin and age-dependent structural repair use the same checks as detailed play.
+* All proposed commands pass through `_try`, `cost`, `reason` and `execute`. Skill purchases use the planner's existing purchase and `learn` path. Exact HP changes, ammo, reloads, breakage, infection, barricade odds, door costs, Free Running, fort restrictions, movement, dirty mirrors and population updates stay with those transactions. Collective work uses carried supplies. It does not run detailed supply expeditions or generate loot.
+
+### Handoff and save v7
+
+Each block round scopes the resolver's RNG to `abstract_rng(site, clock_step, "neighbourhood")`, restoring the original detailed stream before moving on. Midnight retains its separate actor streams. Ordinary collective attacks, pounding and movement cannot promote their own fights. External interactions and live Scent Trail activation still use the existing detail path. Leaving the neighbourhood cancels pending work. A promoted block stops collective processing immediately, and returning actors use the existing deadline and ticket checks.
+
+Version 7 adds `neighbourhood_work`, a sparse sorted array of [site ID, next absolute step] pairs. The loader checks array shape, unique increasing in-bounds IDs, integral values and whole-minute deadlines in the next 30 steps before replacing the world. It restores only current neighbourhood sites. Pools, roll state, action and round counters are disposable. Versions 1–6 start with no follow-ups and retain their existing migrations. LEGACY ignores collective work and resumes eligible individual tickets. A changed mode or radius cannot replay missed history.
+
+The [neighbourhood suite](../tests/neighbourhood_test.gd) checks legality, conservation, recovery, timing and continuation. The [paired scenarios](../tests/neighbourhood_comparison.gd) measure outcomes against detailed AI. Shelter attacks, movement, AP expenditure and the survival of defenders still differ. Long campaigns, crowded blocks and overlapping calls need additional evidence.
 
 ## Intended architecture
 
-Stage 3 implements the active level. Stage 4 supplies time advancement to both inactive levels. Their remaining responsibilities are proposals.
+Stages 3 and 5 implement active and neighbourhood decisions. Stage 4 supplies time advancement to both inactive levels. Strategic decisions remain a proposal.
 
 | Level | Intended responsibility | Constraint |
 | --- | --- | --- |

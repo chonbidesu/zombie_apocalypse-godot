@@ -2,7 +2,7 @@
 
 [Design and constraints](world-simulation-design.md) · [Benchmark baseline](world-simulation-baseline.md) · [Raw Stage 0 measurements](../reports/world-simulation-baseline.jsonl)
 
-**Current status · Stage 4 complete.** LEGACY remains the default and simulates the whole city. HYBRID schedules utility AI only on active blocks. Inactive blocks now support deferred time advancement. **Distant decisions remain suspended.** All actors remain indexed. Saves use v6 and load v1–v5.
+**Current status · Stage 5 complete.** LEGACY remains the default and simulates the whole city. HYBRID uses utility AI on active blocks and collective actions in the neighbourhood. Strategic blocks still advance time without decisions. All actors remain indexed. Saves use v7 and load v1–v6.
 
 ## Stage 0 · Architectural audit and benchmarking
 
@@ -77,6 +77,18 @@ Completed 26 December 2026.
 * A retained 4,000-NPC HYBRID v5 day save migrated without changing AP, tag deadlines, dormancy, ready times or RNG state. After a further day, the direct migration and a v6 reload produced byte-identical saves and passed both population audits.
 * All [12 headless measurements](world-simulation-baseline.md#stage-4-measurements) passed. The 4,000-NPC HYBRID days used 0.156–0.219 CPU seconds and repeated saves matched byte for byte per seed. Both LEGACY day saves matched Stage 3 after removing v6 metadata. Each LEGACY save grew by 280,000 bytes. [Raw results](../reports/world-simulation-stage-4.jsonl)
 * HYBRID seeded outcomes can change after midnight because distant rolls no longer draw from the detailed stream. Periodic roster checks remain. Timing on a quiet opening cannot predict late-game contention or a city with distant actions. No abstract combat, migration or building work was added. Future activity must settle intervals before changing occupancy or recovery state. Rendered pacing and long campaigns were not remeasured.
+
+## Stage 5 · Collective neighbourhood simulation
+
+Completed 26 December 2026.
+
+* [Neighbourhood](../scripts/neighbourhood.gd) assesses occupied HYBRID neighbourhood sites every 15 game minutes, configurable from 10 to 30. Each compartment derives its workforce, targets and supplies from existing actors. [Simulation](../scripts/simulation.gd) settles time before collective work and prepares active turns afterwards. Busy blocks can continue on the clock at one- or three-minute spacing. Ordinary collective combat stays in the neighbourhood. Promotion, including a live Scent Trail, ends pending work.
+* Shelter movement, doors, barricade attacks and maintenance, legal entry, combat, treatment, standing, repair, generator work, ransacking and ruin use the existing resolver. Training follows the shared NPC skill policy. Equipment, AP, injuries, infection, deaths, trust, XP and revival stay with the participating NPCs. No extra actors or supplies are generated.
+* [Save v7](world-simulation-design.md#handoff-and-save-v7) stores sparse pending block deadlines. Older saves start without follow-ups. A retained v6 Original Malton day save with 4,000 NPCs migrated successfully. A mid-interval reload restored all 56 pending blocks and reproduced the uninterrupted save byte for byte one day later.
+* The [new suite](../tests/neighbourhood_test.gd) passed 113 checks including locks, AP debt and cooldowns, legal breach order, generator and ruin prerequisites, syringe and ammunition use, Brain Rot, midnight deadlines, transitions, continuation and malformed saves. The [deferred time comparison](../tests/deferred_blocks_test.gd) keeps its immediate control strategic so it measures time alone. All 38 earlier scripts passed. Threaded sleep matched 1,133 ordered foreground actions.
+* [Five scenarios](../tests/neighbourhood_comparison.gd) compared 24 seeds each against detailed AI. The [initial pilot](../reports/world-simulation-stage-5-initial.jsonl) averaged 27 attacks in a breached safehouse against 132.75 detailed. After tuning follow-ups, pack timing, treatment and targeting, the [final cohort](../reports/world-simulation-stage-5-final.jsonl) averaged 127.96. All 120 collective cases used zero utility turns. Both modes produced one revival per revive-point run and powered, repaired banks with strength 10. The hospital still averaged 20.3% more attacks and 0.50 more deaths in HYBRID.
+* All [14 headless city runs](../reports/world-simulation-stage-5.jsonl) passed. At 4,000 NPCs HYBRID used 1.156–1.250 CPU seconds per day across two seeds and repeats. Each repeat reproduced its save. LEGACY saves matched Stage 4 after removing v7 metadata. LEGACY timing varied by nearly a factor of two across sessions. See the [measurements and comparison limits](world-simulation-baseline.md#stage-5-measurements).
+* **Remaining risks.** Travel and AP spending after combat or treatment lag detailed AI. The hospital and mixed office still lose more defenders. Neither 4,000-NPC HYBRID opening day ended with barricades or power. Carried supplies, limited local travel and suspended strategic decisions constrain these results. Test independent seeds, dense sieges, resupply, overlapping signals and longer campaigns before drawing citywide balance conclusions. Rendered pacing and strategic decisions remain unmeasured.
 
 ## After every stage
 

@@ -122,6 +122,10 @@ func prepare(s, a: Dictionary) -> Dictionary:
 	return {}
 
 
+static func breach_pressure(outside: int, wall: int, builders: int) -> float:
+	return Desire.unit((outside * 1.8 - wall * 0.75 - 1.5 * builders) / 8.0)
+
+
 func _human_context(s, a: Dictionary, here: Dictionary, present: Array) -> Dictionary:
 	if s.managed_queries.planning_active: return s.managed_queries.human_context(s, a)
 	var enemies: int = 0
@@ -140,7 +144,7 @@ func _human_context(s, a: Dictionary, here: Dictionary, present: Array) -> Dicti
 	var wall: int = s.barricade_strength(here)
 	var breach: float = 0.0
 	if a.inside and outside > 0:
-		breach = Desire.unit((outside * 1.8 - wall * 0.75 - 1.5 * builders) / 8.0)
+		breach = breach_pressure(outside, wall, builders)
 	var danger: float = Desire.danger(0.0, enemies, allies, 1.0, breach)
 	if not a.inside and enemies == 0:
 		for y in range(maxi(0, a.y - 1), mini(s.height, a.y + 2)):
@@ -216,6 +220,12 @@ func _primary_choices(s, a: Dictionary, here: Dictionary, present: Array, contex
 	_medical_choices(s, a, here, present, context)
 
 
+static func needs_first_aid(s, a: Dictionary, other: Dictionary, diagnosis: bool) -> bool:
+	if not other.human or other.down or (other.hp > s.max_hp(other) - 8 and not other.infected): return false
+	if other.id == 0 and s.hostile_survivor(a): return false
+	return other.id == a.id or diagnosis or other.hp <= 40 or other.infected
+
+
 func _medical_choices(s, a: Dictionary, here: Dictionary, present: Array, context: Dictionary) -> void:
 	# Shared by both scoring backends: medical knowledge comes from DNA samples.
 	var enemies: int = context.enemies
@@ -231,9 +241,7 @@ func _medical_choices(s, a: Dictionary, here: Dictionary, present: Array, contex
 	if not s.item_kind(a, "first_aid_kit").is_empty():
 		var diagnosis: bool = s.has_skill(a, "diagnosis")
 		for other in present:
-			if not other.human or other.down or (other.hp > s.max_hp(other) - 8 and not other.infected): continue
-			if other.id == 0 and s.hostile_survivor(a): continue
-			if other.id != a.id and not diagnosis and other.hp > 40 and not other.infected: continue
+			if not needs_first_aid(s, a, other, diagnosis): continue
 			var role_bonus: float = 0.25 if a.job in ["Doctor", "Medic"] and other.id != a.id else 0.0
 			var heal: float = Desire.heal(float(other.hp) / s.max_hp(other), 0.95 if other.infected else 0.0)
 			var score: float = 0.20 + 0.57 * heal + role_bonus
@@ -272,6 +280,11 @@ func train_before_standing(s, a: Dictionary) -> bool:
 	if a.human or not a.wants_revive or a.xp < 100:
 		return false
 	return _purchase(s, a, Progression.target_skill(a, s.level(a), "", false))
+
+
+## Collective work uses the same progression policy and purchase transaction.
+func train(s, a: Dictionary) -> bool:
+	return _purchase(s, a, _target_skill(s, a))
 
 
 static func _clinician(s, a: Dictionary) -> bool:

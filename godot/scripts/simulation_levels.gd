@@ -2,6 +2,7 @@ extends RefCounted
 ## Derived block membership. Mutate on the live simulation's owning thread.
 
 signal active_changed(site: int, active: bool)
+signal left_neighbourhood(site: int)
 
 enum Mode { LEGACY, HYBRID }
 enum Level { ACTIVE, NEIGHBOURHOOD, STRATEGIC }
@@ -57,6 +58,19 @@ func _init(blocks: Array, size: Vector2i, radii: Vector3i, player_cell: Vector2i
 
 func level_at(site: int) -> Level:
 	return _levels[site] as Level
+
+
+## Snapshot before any collective moves. Visit only the clipped neighbourhood,
+## in row-major order independent of spatial insertion order and save history.
+func occupied_neighbourhood(spatial: Dictionary) -> Array[int]:
+	var sites: Array[int] = []
+	if _counts[Level.NEIGHBOURHOOD] == 0: return sites
+	for y in range(_neighbourhood_area.position.y, _neighbourhood_area.end.y):
+		var row := y * _width
+		for site in range(row + _neighbourhood_area.position.x, row + _neighbourhood_area.end.x):
+			if _levels[site] == Level.NEIGHBOURHOOD and spatial.has(site):
+				sites.append(site)
+	return sites
 
 
 ## Only hysteresis and explicit deadlines cannot be derived from the current map.
@@ -220,5 +234,6 @@ func _refresh(dirty: Dictionary[int, bool]) -> void:
 		_counts[previous] -= 1
 		_counts[level] += 1
 		_membership_changes += 1
+		if previous == Level.NEIGHBOURHOOD: left_neighbourhood.emit(site)
 		if previous == Level.ACTIVE or level == Level.ACTIVE:
 			active_changed.emit(site, level == Level.ACTIVE)

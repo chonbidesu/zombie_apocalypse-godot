@@ -88,7 +88,11 @@ func _run() -> void:
 		sim.advance_steps(steps)
 	report.wall_us = Time.get_ticks_usec() - started
 	_write("done", "")
-	if sim.simulation_levels != null: report.levels_final = sim.simulation_levels.diagnostics()
+	if sim.simulation_levels != null:
+		report.levels_final = sim.simulation_levels.diagnostics()
+		report.neighbourhood_interval_minutes = sim.neighbourhood.interval_minutes
+		report.neighbourhood_rounds = sim.neighbourhood.rounds
+		report.neighbourhood_actions = sim.neighbourhood.actions
 	report.static_bytes = OS.get_static_memory_usage()
 	report.steps = sim.clock_step - first
 	report.player_end_ap = sim.player().ap
