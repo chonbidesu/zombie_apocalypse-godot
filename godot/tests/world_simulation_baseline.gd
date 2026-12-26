@@ -1,6 +1,7 @@
 extends SceneTree
 ## Original Malton benchmark. Run via tools/world_simulation_baseline.ps1.
 const Sim = preload("res://scripts/simulation.gd")
+const Levels = preload("res://scripts/simulation_levels.gd")
 const C = preload("res://scripts/catalog.gd")
 const Counters = preload("res://scripts/performance_counters.gd")
 const Game = preload("res://scripts/interface.gd")
@@ -25,12 +26,16 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 4 or not args[0].is_valid_identifier():
-		return _fail("Expected run ID, mode, population and seed.")
+	if args.size() not in [4, 5] or not args[0].is_valid_identifier():
+		return _fail("Expected run ID, case, population, seed and optional simulation mode.")
 	folder = "res://.runtime/" + args[0] + "/"
 	mode = args[1]
 	npcs = int(args[2])
 	var world_seed := int(args[3])
+	var simulation_mode := args[4] if args.size() == 5 else "LEGACY"
+	if simulation_mode not in ["LEGACY", "HYBRID"]: return _fail("Invalid simulation mode.")
+	var level_mode := Levels.Mode.HYBRID if simulation_mode == "HYBRID" else Levels.Mode.LEGACY
+	sim.configure_simulation_levels(level_mode)
 	var rendered := DisplayServer.get_name() != "headless"
 	if mode not in ["day", "sleep", "rest", "play"] or (rendered and mode == "day"):
 		return _fail("Invalid mode.")
@@ -44,10 +49,11 @@ func _run() -> void:
 		sim.player().ap = 0 if mode == "sleep" else C.AP_CAP - REST_AP
 	var steps := minutes * C.CLOCK_STEPS_PER_MINUTE
 	var first := sim.clock_step
-	report = {"mode":mode, "npcs":npcs, "seed":world_seed, "rendered":rendered,
+	report = {"mode":mode, "simulation_mode":simulation_mode, "npcs":npcs, "seed":world_seed, "rendered":rendered,
 		"engine":Engine.get_version_info().string, "cpu":OS.get_processor_name(),
 		"threads":OS.get_processor_count(), "site":sim.current_block(sim.player()).id,
 		"initial":_snapshot(sim), "player_start_ap":sim.player().ap}
+	if sim.simulation_levels != null: report.levels_initial = sim.simulation_levels.diagnostics()
 	if rendered:
 		game = Scene.instantiate() as Game
 		game.sim = sim
@@ -82,6 +88,7 @@ func _run() -> void:
 		sim.advance_steps(steps)
 	report.wall_us = Time.get_ticks_usec() - started
 	_write("done", "")
+	if sim.simulation_levels != null: report.levels_final = sim.simulation_levels.diagnostics()
 	report.static_bytes = OS.get_static_memory_usage()
 	report.steps = sim.clock_step - first
 	report.player_end_ap = sim.player().ap
@@ -109,7 +116,9 @@ func _run() -> void:
 	if mode == "day":
 		if sim.save_to(SAVE) != OK: return _fail("Save failed.")
 		report.save_bytes = FileAccess.open(SAVE, FileAccess.READ).get_length()
+		report.save_sha256 = FileAccess.get_sha256(SAVE)
 		var loaded := Sim.new()
+		loaded.configure_simulation_levels(level_mode)
 		var load_start := Time.get_ticks_usec()
 		error = loaded.load_from(SAVE)
 		report.load_us = Time.get_ticks_usec() - load_start

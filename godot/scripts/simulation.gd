@@ -15,10 +15,19 @@ const PlanningBatch = preload("res://scripts/npc_utility/planning_batch.gd")
 const ManagedQueries = preload("res://scripts/npc_utility/managed_queries.gd")
 const RouteCache = preload("res://scripts/npc_utility/route_cache.gd")
 const PerformanceCounters = preload("res://scripts/performance_counters.gd")
+const SimulationLevels = preload("res://scripts/simulation_levels.gd")
 const SAVE_PATH = "user://prototype-save.json"
 const DEFAULT_SEED = 4815
+const COMBAT_DETAIL_STEPS = 10 * C.CLOCK_STEPS_PER_MINUTE
 var navigation: AStar2D
 var performance_counters: PerformanceCounters
+var simulation_levels: SimulationLevels
+var _simulation_mode := SimulationLevels.Mode.HYBRID if ProjectSettings.get_setting("simulation/levels/mode", "LEGACY") == "HYBRID" else SimulationLevels.Mode.LEGACY
+var _simulation_radii := Vector3i(
+ int(ProjectSettings.get_setting("simulation/levels/active_radius", SimulationLevels.DEFAULT_ACTIVE_RADIUS)),
+ int(ProjectSettings.get_setting("simulation/levels/active_retention_radius", SimulationLevels.DEFAULT_ACTIVE_RETENTION_RADIUS)),
+ int(ProjectSettings.get_setting("simulation/levels/neighbourhood_radius", SimulationLevels.DEFAULT_NEIGHBOURHOOD_RADIUS))
+)
 var width: int = 10
 var height: int = 10
 var world_mode: String = "sandbox"
@@ -100,6 +109,7 @@ func start(seed_value: int = DEFAULT_SEED, occupation: String = "Volunteer", con
  if config.get("mode","sandbox") != "sandbox":
   geography = World.build(config,seed_value,_read_names())
   if geography.has("error"): return geography.error
+ simulation_levels = null
  width = 10
  height = 10
  world_mode = "sandbox"
@@ -134,6 +144,7 @@ func start(seed_value: int = DEFAULT_SEED, occupation: String = "Volunteer", con
  if not geography.is_empty():
   _start_geography(geography,occupation,config)
   _reset_npc_runtime()
+  _reset_simulation_levels()
   return ""
  var names = _read_names()
  var pool: Array = ["hospital", "hospital", "necrotech_lab", "necrotech_lab", "police_department", "fire_station", "warehouse", "factory", "tower", "church", "mall", "park", "cemetery"]
@@ -192,6 +203,7 @@ func start(seed_value: int = DEFAULT_SEED, occupation: String = "Volunteer", con
  rebuild_geography_index()
  reindex()
  _reset_npc_runtime()
+ _reset_simulation_levels()
  discover()
  log_event("You awaken at %s." % start_site.name)
  log_event("50 AP. Time flows independently. Actions spend energy; brief recovery prevents repeated clicks. Rest speeds time up.")
@@ -458,6 +470,24 @@ func reindex() -> void:
   var key = a.y*width+a.x
   if not spatial.has(key): spatial[key] = []
   spatial[key].append(a.id)
+ if simulation_levels != null and not actors.is_empty():
+  simulation_levels.move_player(Vector2i(player().x, player().y))
+
+func configure_simulation_levels(mode: SimulationLevels.Mode, radii: Vector3i = Vector3i(-1, -1, -1)) -> void:
+ _simulation_mode = mode
+ if radii != Vector3i(-1, -1, -1): _simulation_radii = radii
+ _reset_simulation_levels()
+
+func _reset_simulation_levels() -> void:
+ simulation_levels = null
+ if _simulation_mode == SimulationLevels.Mode.HYBRID and not actors.is_empty():
+  var p = player()
+  simulation_levels = SimulationLevels.new(blocks, Vector2i(width, height), _simulation_radii, Vector2i(p.x, p.y))
+
+## A detail request is local to this world session. Use the live simulation's owning thread.
+func retain_simulation_detail(site: int, duration_steps: int) -> void:
+ if simulation_levels != null and duration_steps > 0:
+  simulation_levels.activate_until(site, clock_step + duration_steps)
 
 func _reset_npc_runtime(saved_memory: Variant = []) -> void:
  _npc_landmark_views.clear()
@@ -704,6 +734,8 @@ func _relocate(a: Dictionary, from: int, to: int) -> void:
  if not spatial.has(to): spatial[to] = []
  var destination: Array = spatial[to]
  destination.insert(destination.bsearch(a.id),a.id)
+ if simulation_levels != null and a.id == 0:
+  simulation_levels.move_player(Vector2i(a.x, a.y))
 
 func occupants(b: Dictionary, inside = null) -> Array:
  var result: Array = []
@@ -1039,6 +1071,8 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
    if a.grasp_target >= 0 and a.grasp_target != target_id: clear_grasp(a)
    var weapon = weapon_for_action(a,data) if command == "attack" and not data.get("unarmed",false) else {}
    if not a.human and not weapon.is_empty() and weapon.kind not in C.ZOMBIE_MELEE_ITEMS: weapon = {}
+   if simulation_levels != null and weapon.get("kind","") != "newspaper":
+    retain_simulation_detail(b.id, COMBAT_DETAIL_STEPS)
    var survivor_attack: bool = a.human and t.human and weapon.get("kind","") != "newspaper"
    var new_hostiles: int = _witness_survivor_attack(a,b) if a.id == 0 and survivor_attack else 0
    var stats = attack_stats(a,t,command,weapon)
@@ -1180,7 +1214,9 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
     if narrate: text = "%s around for something to barricade the building with." % action_phrase(a,"look","looks")
   "break":
    if a.human: gain_local_trust(a,b,-5)
-   if not a.human and not a.inside: b.last_pounding = minute
+   if not a.human and not a.inside:
+    b.last_pounding = minute
+    if simulation_levels != null: retain_simulation_detail(b.id, COMBAT_DETAIL_STEPS)
    var stats = barricade_attack_stats(a,data)
    var weapon = stats.weapon
    var tool_name = C.ITEMS[weapon.kind].name.to_lower() if not weapon.is_empty() else "fists"
@@ -1587,6 +1623,8 @@ func _record_advance(started: int, start_step: int) -> void:
 func _clock_step() -> void:
  clock_step += 1
  minute = clock_step/C.CLOCK_STEPS_PER_MINUTE
+ if simulation_levels != null and simulation_levels.next_expiry_step != -1 and clock_step >= simulation_levels.next_expiry_step:
+  simulation_levels.expire_activations(clock_step)
  if clock_step % (1440*C.CLOCK_STEPS_PER_MINUTE) == 0: reanimate_bodies()
  if clock_step % (C.RECOVERY_MINUTES*C.CLOCK_STEPS_PER_MINUTE) == 0:
   var started: int = Time.get_ticks_usec() if performance_counters != null else 0
@@ -1987,6 +2025,7 @@ func load_from(path: String) -> String:
    if not event is Dictionary: return "Invalid event history."
    for key in ["id","step","minute","category","actor","action","text","urgent"]:
     if not event.has(key): return "Incomplete event."
+ simulation_levels = null
  width = loaded_width
  height = loaded_height
  world_mode = str(parsed.get("world_mode","sandbox"))
@@ -2090,6 +2129,7 @@ func load_from(path: String) -> String:
  rebuild_geography_index()
  reindex()
  _reset_npc_runtime(parsed.get("npc_locations",[]))
+ _reset_simulation_levels()
  return ""
 
 # Strength is stored as a visible band and damage below that band's maximum.

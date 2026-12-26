@@ -56,6 +56,8 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Character gender tests failed.' }
         & $GodotPath --headless --path $projectDirectory --script res://tests/simulation_test.gd --log-file tests.log
         if ($LASTEXITCODE -ne 0) { throw 'Simulation tests failed.' }
+        & $GodotPath --headless --path $projectDirectory --script res://tests/simulation_levels_test.gd --log-file simulation-levels-tests.log
+        if ($LASTEXITCODE -ne 0) { throw 'Simulation level tests failed.' }
         & $GodotPath --headless --path $projectDirectory --script res://tests/balance_cohort_metrics_test.gd --log-file balance-cohort-metrics.log
         if ($LASTEXITCODE -ne 0) { throw 'Balance measurement tests failed.' }
         & $GodotPath --headless --path $projectDirectory --script res://tests/dna_medical_test.gd --log-file dna-medical-tests.log

@@ -42,3 +42,10 @@ project/assembly_name="Malton • Neighbourhood Prototype"
 
 renderer/rendering_method="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.055, 0.075, 0.065, 1)
+
+[simulation]
+
+levels/mode="LEGACY"
+levels/active_radius=3
+levels/active_retention_radius=5
+levels/neighbourhood_radius=10

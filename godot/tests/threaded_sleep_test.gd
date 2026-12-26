@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Sim = preload("res://scripts/simulation.gd")
+const Levels = preload("res://scripts/simulation_levels.gd")
 const Game = preload("res://scripts/interface.gd")
 const GameScene = preload("res://main.tscn")
 const Fixture = preload("res://tests/performance_fixture.gd")
@@ -36,9 +37,11 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var baseline := RecordingSim.new()
+	baseline.configure_simulation_levels(Levels.Mode.LEGACY)
 	baseline.planning_batch.thread_limit = 0
 	baseline.managed_queries.enabled = false
 	var threaded := RecordingSim.new()
+	threaded.configure_simulation_levels(Levels.Mode.HYBRID)
 	threaded.planning_batch.thread_limit = 4
 	for sim in [baseline, threaded]:
 		if not Fixture.start_city(sim, 4815, 1000).is_empty():

@@ -15,6 +15,34 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | Stage | Date | Evidence | Interpretation |
 | --- | --- | --- | --- |
 | 0 · Audit | 26 December 2026 | [24 cases](../reports/world-simulation-baseline.jsonl) and [regression results](#verification) | Reference for the original fixed-step simulation. No gameplay change or performance improvement claimed. |
+| 1 · Observational membership | 26 December 2026 | [Matched day results](#stage-1-measurements) and [six raw runs](../reports/world-simulation-stage-1.jsonl) | All matched saves are byte-identical. Single-run CPU differences in either direction were under 2%. |
+
+## Stage 1 measurements
+
+Six uncapped Original Malton day runs used the Stage 0 fixture without modification. Each run advanced 14,400 steps from 08:00 with natural dormancy and a stationary player. Runs used Windows NT 10.0.26300, Intel Core i5-13400F (16 logical CPUs), Godot 4.7.2 stable .NET official ed1daf0bf and the project 0.2.4 Debug assembly. There was one observation per mode, seed and population. [Raw JSONL](../reports/world-simulation-stage-1.jsonl)
+
+| Seed | NPCs | Stage 0 CPU s | LEGACY CPU s | HYBRID CPU s | LEGACY wall s | HYBRID wall s | HYBRID block evaluations during advance |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 23 | 1,000 | 7.33 | 7.38 | 7.23 | 7.515 | 7.439 | 224 |
+| 4815 | 1,000 | 7.56 | 7.45 | 7.56 | 7.648 | 7.648 | 266 |
+| 4815 | 4,000 | 29.66 | 30.03 | 30.02 | 30.497 | 30.372 | 2,270 |
+
+Both modes matched the retained Stage 0 save bytes for each fixture. Steps, end AP, RNG, planner calls, NPC actions, routes, A* searches, AP visits and censuses also matched. The block evaluation column subtracts the initial 420–441 neighbourhood and active site evaluations. The player stayed stationary, so activity during advance came from timed activation and expiry. The [movement regression](../tests/simulation_levels_test.gd) bounded one cardinal movement update to 60 site evaluations on a 40 × 26 grid and verified zero membership work during 300 quiet ticks.
+
+Simulation still performed the full workload in both modes. These samples give the observed cost range and cannot establish a systematic speed difference. Stage 1 measured headless days. The [threaded recovery regression](../tests/threaded_sleep_test.gd) separately checked ordered actions and authoritative state with HYBRID on the worker.
+
+To reproduce, set `$engine` as in the [Stage 0 instructions](#reproduction) and run the following.
+
+```powershell
+foreach ($mode in @('LEGACY', 'HYBRID')) {
+    ./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 4815 -Populations 1000,4000 -Cases day -SimulationMode $mode
+}
+foreach ($mode in @('LEGACY', 'HYBRID')) {
+    ./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 23 -Populations 1000 -Cases day -SimulationMode $mode
+}
+```
+
+Compare corresponding `save_sha256` and simulation work counters in the printed JSONL paths.
 
 ## Measurements
 

@@ -2,7 +2,7 @@
 
 [Design and constraints](world-simulation-design.md) · [Benchmark baseline](world-simulation-baseline.md) · [Raw Stage 0 measurements](../reports/world-simulation-baseline.jsonl)
 
-**Current status · Stage 0 complete.** The original simulation remains the only runtime path. No later stage has begun.
+**Current status · Stage 1 complete.** LEGACY is the default. HYBRID observes block membership while the original simulation continues to advance every eligible NPC.
 
 ## Stage 0 · Architectural audit and benchmarking
 
@@ -33,6 +33,17 @@ The rendered waits closely followed the 32× sleep and 8× rest caps. CPU use in
 * All [34 existing regression scripts](world-simulation-baseline.md#verification) exited successfully with no failed checks. The minimap movement test intermittently logged a resource cleanup error at shutdown after 85 passing checks. Later runs exited cleanly. The cause remains unresolved.
 * The slowest rest frame occurred on entry and the slowest sleep frame on wake at every population. The largest interval was 106.63 ms. These transitions warrant separate profiling.
 * Neither seed produced a revival or structural ruin on day one. These runs establish an opening baseline. Longer cohorts and targeted tests remain important for rare events and late-game balance.
+
+## Stage 1 · Observational simulation levels
+
+Completed 26 December 2026.
+
+* [SimulationLevels](../scripts/simulation_levels.gd) tracks active, neighbourhood and strategic blocks using clipped Chebyshev radii of 3, 5 for active retention and 10 for the neighbourhood. Player movement reevaluates boundary strips. Exact complex footprints and timed combat or interaction requests can keep remote blocks active.
+* [Runtime configuration](world-simulation-design.md#stage-1--observational-membership) selects LEGACY or HYBRID and the radii. New games and loaded saves rebuild observational membership from the geography and player position. The v1–v3 save format continues to apply.
+* The [membership suite](../tests/simulation_levels_test.gd) passed 77 checks covering radius and hysteresis boundaries, custom radii, rectangular maps, map edges and corners, Original Malton, ordinary movement, fort corpse disposal, complex retention, combat expiry, idling and world replacement. Two seeded replays matched ordered actions through midnight and produced byte-identical saves. HYBRID loaded the saves produced by LEGACY.
+* All 34 Stage 0 regression scripts passed. Threaded HYBRID sleep matched 26,947 ordered NPC actions and the final authoritative state from foreground LEGACY sleep. The minimap movement teardown was clean in this run.
+* Three [matched Original Malton day runs](world-simulation-baseline.md#stage-1-measurements) produced byte-identical LEGACY, HYBRID and Stage 0 saves. Observed CPU differences between Stage 1 modes ranged from −1.9% to +1.5% with one sample per mode and workload. The benchmark held the player stationary. The movement test bounded one cardinal step to 60 block evaluations on a 1,040-block fixture.
+* Revisit timed combat retention under sustained late-game sieges and activation history across save/load before membership controls NPC scheduling. Neighbourhood and strategic simulation intervals, representation and transitions remain future work.
 
 ## After every stage
 
