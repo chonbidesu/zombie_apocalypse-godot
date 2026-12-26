@@ -1,0 +1,249 @@
+# World simulation baseline · Stage 0
+
+[Simulation design](world-simulation-design.md) · [Stage progress](world-simulation-progress.md) · [Stage comparisons](#stage-comparisons)
+
+**The main CPU cost is inside NPC turns.** Across six Original Malton days, 91.7–92.3% of measured advance time fell inside the decision scope, including actions it calls. At 4,000 NPCs, the idle city used 29.17–29.66 process CPU seconds per simulated day. Full sleep took 32.82 seconds uncapped and 46.96 seconds in the gameplay scene. The existing clock rate explains most of the rendered wait. Rest entry and sleep exit also had isolated long frames.
+
+This is an audit of revision `8c10c582c84868d6178c5af02541d4bd6a3817f7`. Only benchmark and documentation files were added. Gameplay, simulation configuration, storage and interface remain unchanged.
+
+[Measurements](#measurements) · [Reproduction](#reproduction) · [Lifecycle](#what-the-current-engine-owns) · [Dependencies](#dependency-inventory) · [Integration risks](#recommended-integration-points-and-risks) · [Verification](#verification)
+
+## Stage comparisons
+
+Keep the Stage 0 measurements and source audit below as the original reference. Append a row after each stage and link its detailed results. Compare like workloads by seed, population, opening state, clock rate and presentation. Identify changes in hardware, build or fixture that limit direct comparison. Record the reason when no new performance run applies.
+
+| Stage | Date | Evidence | Interpretation |
+| --- | --- | --- | --- |
+| 0 · Audit | 26 December 2026 | [24 cases](../reports/world-simulation-baseline.jsonl) and [regression results](#verification) | Reference for the original fixed-step simulation. No gameplay change or performance improvement claimed. |
+
+## Measurements
+
+Captured 26 December 2026 on Windows, Intel Core i5-13400F (16 logical CPUs), NVIDIA GeForce RTX 4060, driver 610.88, OpenGL Compatibility, Godot 4.7.2 stable .NET official ed1daf0bf, project 0.2.4, Debug assembly. Rendered at 1536×864 with VSync disabled and a 60 FPS limit. One observation per seed, size and case. Keep the same software, build, driver and power settings for comparisons.
+
+### Uncapped 24 hours
+
+| Seed | NPCs | CPU s | Wall s | Planner calls | Actions | Routes | A* | Private MiB | Save bytes | Load ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4815 | 1,000 | 7.56 | 7.752 | 72,719 | 21,948 | 15,543 | 1,693 | 140.1 | 6,373,836 | 601.74 |
+| 4815 | 3,000 | 21.72 | 22.036 | 219,659 | 59,800 | 41,096 | 4,744 | 163.2 | 9,201,781 | 880.51 |
+| 4815 | 4,000 | 29.66 | 30.249 | 291,119 | 93,295 | 61,581 | 7,695 | 175.3 | 10,665,797 | 1111.37 |
+| 23 | 1,000 | 7.33 | 7.408 | 72,393 | 20,710 | 15,877 | 1,794 | 139.5 | 6,365,525 | 572.76 |
+| 23 | 3,000 | 21.64 | 21.955 | 219,985 | 60,132 | 38,340 | 4,594 | 162.9 | 9,192,822 | 880.84 |
+| 23 | 4,000 | 29.17 | 29.463 | 292,487 | 87,013 | 59,804 | 7,163 | 175.9 | 10,647,064 | 1083.59 |
+
+The measured decision scope, including nested actions, used 91.7–92.3% of advance wall time. AP sweeps consumed 0.45–0.51%. At 4,000 NPCs the seed 4815 day visited 192,048 AP records. Eliminating just that loop would save about 148 ms out of 30.25 s at most. Time each planner branch and its nested transactions before attributing that cost to scoring or A* alone.
+
+### Matched gameplay and recovery, seed 4815
+
+Each row compares the same scenario uncapped and rendered. All nine pairs matched on steps, end AP, planner calls, actions, AP visits, route requests, A* searches, initial/final counts and final RNG state. Managed spatial queries initialized in both recovery modes and stayed off for play and the idle day. Recovery threading was enabled in all rendered recovery cases.
+
+| NPCs | Case | Uncapped wall s | CPU s | UI wall s | UI CPU s | UI sim s | Private MiB, headless / UI |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | play | 0.271 | 0.28 | 12.016 | 2.81 | 0.353 | 139.4 / 497.9 |
+| 1,000 | rest | 2.183 | 2.22 | 37.581 | 9.05 | 3.532 | 154.6 / 556.2 |
+| 1,000 | sleep | 8.582 | 8.50 | 46.988 | 14.20 | 11.009 | 157.1 / 549.2 |
+| 3,000 | play | 0.802 | 0.81 | 12.005 | 3.27 | 0.903 | 161.0 / 515.9 |
+| 3,000 | rest | 6.370 | 6.36 | 37.635 | 18.13 | 8.202 | 178.1 / 605.1 |
+| 3,000 | sleep | 23.837 | 23.66 | 46.971 | 31.34 | 26.566 | 184.5 / 532.7 |
+| 4,000 | play | 1.152 | 1.19 | 12.004 | 3.63 | 1.236 | 172.9 / 524.5 |
+| 4,000 | rest | 9.353 | 9.25 | 37.652 | 20.38 | 11.053 | 191.5 / 615.2 |
+| 4,000 | sleep | 32.821 | 32.19 | 46.957 | 39.06 | 34.097 | 199.2 / 539.4 |
+
+| NPCs | Case | Planner calls | Actions | Routes | A* | Frames | p50 ms | p95 ms | p99 ms | Worst ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1,000 | play | 1,648 | 1,271 | 83 | 65 | 717 | 16.67 | 16.69 | 21.54 | 60.20 |
+| 1,000 | rest | 18,878 | 6,781 | 2,905 | 475 | 2,252 | 16.67 | 16.68 | 16.70 | 64.44 |
+| 1,000 | sleep | 76,521 | 24,085 | 16,616 | 1,805 | 2,814 | 16.67 | 16.68 | 16.70 | 106.63 |
+| 3,000 | play | 5,351 | 4,270 | 530 | 429 | 718 | 16.67 | 17.27 | 21.05 | 58.05 |
+| 3,000 | rest | 57,106 | 24,431 | 10,679 | 2,179 | 2,253 | 16.67 | 16.90 | 17.07 | 89.76 |
+| 3,000 | sleep | 231,630 | 65,739 | 43,868 | 5,141 | 2,815 | 16.67 | 16.68 | 16.69 | 73.42 |
+| 4,000 | play | 7,692 | 6,303 | 872 | 681 | 718 | 16.67 | 20.91 | 24.50 | 46.49 |
+| 4,000 | rest | 78,992 | 39,345 | 15,887 | 3,270 | 2,253 | 16.67 | 16.68 | 16.71 | 99.12 |
+| 4,000 | sleep | 305,978 | 100,420 | 65,900 | 8,265 | 2,816 | 16.67 | 16.68 | 16.71 | 41.96 |
+
+* Recovery tracks the 8× and 32× schedules on this machine. Uncapped sleep at 4,000 NPCs achieved about 45.7 game minutes per second. A faster simulation can free CPU while leaving the 46.875 s nominal wait unchanged. This opening says little about later, more awake populations or slower CPUs.
+* Rest's worst interval was the **first** in all three runs. Sleep's worst was the **last**. Three rest frames and one sleep frame per run reached 20 ms. The prior gameplay fixture's p99 <18 ms target would pass for recovery and its worst <20 ms target would fail. These captures include transitions and use a different fixture. Profile copy/reindex and dashboard rebuild before assigning causes.
+* Normal play had 9, 14 and 48 frames ≥20 ms respectively. Worst intervals occurred at frames 316, 318 and 317 (one-based). The short search sequence exercises real action refreshes and the opening turn wave. It cannot characterize a late-game siege or an entire session.
+
+### Population and buildings
+
+NPC counts exclude the player. The five exclusive categories below sum to the requested size. Seekers are a subset of standing zombies. Deaths and revivals are cumulative world events, including any player involvement, so they are not net changes. “Down” in this table means other down undead only. `Sim.population()` would include the player and combine all down states.
+
+| Seed | NPCs | Standing humans | Standing zombies | Dormant | Down | Revivifying | Seekers | Deaths | Revivals |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Initial, both | 1,000 | 500 | 80 | 420 | 0 | 0 | 0 | 0 | 0 |
+| Initial, both | 3,000 | 1,500 | 240 | 1,260 | 0 | 0 | 0 | 0 | 0 |
+| Initial, both | 4,000 | 2,000 | 320 | 1,680 | 0 | 0 | 0 | 0 | 0 |
+| 4815 | 1,000 | 500 | 173 | 325 | 2 | 0 | 0 | 4 | 0 |
+| 4815 | 3,000 | 1,499 | 470 | 1,024 | 7 | 0 | 1 | 25 | 0 |
+| 4815 | 4,000 | 1,994 | 659 | 1,316 | 31 | 0 | 5 | 56 | 0 |
+| 23 | 1,000 | 500 | 163 | 335 | 2 | 0 | 0 | 3 | 0 |
+| 23 | 3,000 | 1,498 | 462 | 1,015 | 25 | 0 | 1 | 42 | 0 |
+| 23 | 4,000 | 1,995 | 623 | 1,355 | 27 | 0 | 2 | 45 | 0 |
+
+Each city starts with 5,469 building blocks. All begin intact with zero closed doors, barricades, installed generators, powered sites, ransacks or ruins. The following counts at +24 hours can overlap. Closed means `doors_closed`, barricaded means positive structural strength, ransacked means positive hits below ruin, and powered uses the live generator predicate.
+
+| Seed | NPCs | Closed | Barricaded | Generators | Powered | Ransacked | Ruined |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4815 | 1,000 | 392 | 49 | 45 | 32 | 0 | 0 |
+| 4815 | 3,000 | 1,251 | 84 | 81 | 62 | 0 | 0 |
+| 4815 | 4,000 | 1,746 | 91 | 98 | 74 | 0 | 0 |
+| 23 | 1,000 | 383 | 41 | 31 | 27 | 0 | 0 |
+| 23 | 3,000 | 1,264 | 73 | 59 | 39 | 0 | 0 |
+| 23 | 4,000 | 1,675 | 97 | 99 | 85 | 0 | 0 |
+
+Neither seed produced a revival or structural ruin in the first day. These are weak controls for rare or late events. Retain targeted rule tests and longer paired cohorts, especially for revival, Brain Rot, reanimation and ruin debt.
+
+## Reproduction
+
+Use the imported Godot project with the .NET Debug solution built. On Windows PowerShell 7 from repository root, use the **engine** executable so the sampled PID belongs to Godot. The console wrapper starts a second process.
+
+```powershell
+$engine = 'C:\Program Files (x86)\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64.exe'
+# For a fresh checkout with .NET 11 on PATH
+dotnet build 'godot/Malton • Neighbourhood Prototype.csproj' -c Debug
+& ($engine.Replace('.exe','_console.exe')) --headless --path godot --editor --import --quit
+
+# Full matched matrix, then a second independent seed for each 24-hour run
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 4815
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Seeds 23 -Cases day
+# Short headless check
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Populations 1000 -Cases play
+```
+
+[Runner](../tools/world_simulation_baseline.ps1) launches one fresh process per case with isolated APPDATA and LOCALAPPDATA under ignored `godot/.runtime/baseline_<batch>_<seed>_<count>_<case>`. The summary path is printed at startup. Each JSONL row includes raw times, counts, RNG state as a string, pre/post census, platform and memory. Case folders retain engine logs, result JSON, day saves and rendered frame intervals in `frames.csv`. The [recorded results](../reports/world-simulation-baseline.jsonl) combine the 24 measurements sorted by seed, population, mode and presentation. Run sequentially on an idle desktop, allow several minutes and avoid interacting with the scene. Repeat whole batches to assess variance. Use `-Cases day,play,rest,sleep` on a displayless Windows host.
+
+[Benchmark scene script](../tests/world_simulation_baseline.gd) uses a Private at the generated start, natural dormancy, equal survivor/zombie counts and no NPC edits. At 3,000 these are Medium counts. Other sizes are custom. The player stays present and targetable. Seed 4815 starts on site 4879. Only starting player AP varies. Every case starts from a fresh world at 08:00 on an AP boundary.
+
+| Case | Workload | Pace target |
+| --- | --- | --- |
+| day | Idle player, 14,400 steps to next 08:00, then save and load into a fresh simulation | Uncapped, no recovery flag |
+| play / ui-play | 12 game minutes, six searches at minutes 0, 2, 4, 6, 8, 10 through `act` or UI `dispatch`, 50→44 AP | 12 s at 1× |
+| rest / ui-rest | Standard R command, 40→50 AP, 3,000 steps | 37.5 s at 8× |
+| sleep / ui-sleep | 0→50 AP, 15,000 steps including midnight | 46.875 s at 32× |
+
+The headless controls call the same rest/sleep entry points and advance exact steps without wall pacing. The UI cases instantiate `main.tscn`, pause scene processing for a 30-frame warmup, then measure through the final presentation interval. They use the real display driver, default graphical interface and threaded recovery. The runner requests a hidden launch and dummy audio. Frames are engine process-frame intervals including pacing, dispatch, handoff and draw work. Each UI capture must draw frames. Percentiles are nearest rank. A stalled frame or different seed can interrupt or overshoot the intended workload. Such a capture fails validation.
+
+* **CPU** is Windows process user + kernel time over the measured phase across threads. Ready/go/done markers bracket it after setup and before census and save/load. Polling every ~25 ms and OS CPU accounting introduce boundary noise, particularly for short cases. **Wall** is Godot monotonic elapsed time. **Sim** is accumulated elapsed time inside instrumented advance calls, including callees. UI simulation time includes discovery and worker slices but excludes much presentation work. These clocks overlap. Never add them.
+* **Memory** is sampled peak process private bytes inside the interval, converted to MiB. It includes engine and managed allocations and can miss short peaks. End-of-interval Godot static bytes are separate in JSONL. Neither is a VRAM reading or a peak during load. Save bytes are file length. Load is a single immediate warm-filesystem `load_from` call including validation and index rebuild, excluding object construction, slot previews and UI.
+* [Counters](../scripts/performance_counters.gd) count `_npc_turn` calls, including no-action decisions. `metrics.npc_actions` includes successful command commits and purchases, including any training before standing outside `_npc_turn`. Route requests include hits and obstacle bypasses. A* searches are actual cache misses or bypasses. AP updates count actors visited, including capped actors. The probe validates steps, AP, route totals, roster size, dense IDs, exactly one correct spatial membership per actor and day load census/clock/RNG. Matched cases compare RNG, census and work totals. This is weaker than comparing every command and dictionary.
+* The existing [F9 monitor](../scripts/PerformanceMonitor.gd) samples per-frame counters and histograms. The new probe accumulates counters across the run, including worker publications. [PerformanceFixture](../tests/performance_fixture.gd) starts a generated city. [Stress](../tests/performance_stress.gd) includes paced and forced bursts, [tick profile](../tests/performance_tick_profile.gd) times nested calls, [gameplay](../tests/performance_gameplay.gd) stages shelter residents and 12 AP recovery, and [soak](../tests/performance_soak.gd) checks longer-run memory. Keep those for their own comparisons. [Balance runs](../tests/balance_runs.gd) and [cohort runs](../tests/balance_cohort_runs.gd) track longer-term outcomes. The latter removes the player from targeting. Their starting conditions differ from this benchmark.
+
+## What the current engine owns
+
+This audit follows [simulation.gd](../scripts/simulation.gd) in the Godot project. Line numbers refer to the baseline revision. The field and function names below are search anchors. The [utility design](npc-utility-ai.md), [prior benchmarks](performance-benchmark.md), [optimization notes](performance-optimization.md), [balance history](ai-balance-results.md), [cohort study](balance-2026-11-14.md) and [medical follow-up](dna-medical-2026-11-15.md) describe several different builds. Three differences matter for comparisons.
+
+* The live scheduler parks unsafe exhausted NPCs until 20 AP. The older description of all recovery going to 50 would change action density. The recovery regression explicitly checks both thresholds.
+* Current technicians with starting NecroTech Employment reserve Lab Experience first. A zombie standing after death clears DNA samples even within a day. Historical balance results predate one or both changes. `die` sets a dead survivor NPC's revival preference from `original_human`. The modulo-three preference applies to original undead.
+* Normal turns use local GDScript utility planning. Default recovery adds managed spatial queries when available. Historical high-warp or speculative worker captures have different workloads.
+
+### Identity and creation
+
+1. [World.build](../scripts/world_builder.gd) loads the offline 10,000-block Malton map with provenance, or validates a seeded 10–100 per axis generated city with configured building counts and complex footprints. `Sim.start` (98–198) also has a separate 10×10 sandbox with 14 human NPCs and 18 zombies, 15 dormant. Site ID is always `y * width + x`. Geography indexes hold block references by type, mast sites, complex bounds and the directed navigation graph. Real and generated cities share `_start_geography` (227–278).
+2. Easy, Medium and Hard use 720/900, 1,500/1,500 and 540/2,400 survivors/zombies at full area, rounded proportionally for smaller maps. Explicit counts override them, clamped separately to 0–2,000 and 0–4,000. A player is additional. The player starts at an occupation-appropriate location with a Dulston preference where available. NPCs draw random sites in survivor then Corpse order. Indoor draws require a building (65% and 50% respectively). The first `max(1, int(0.16 * zombies))` zombies, limited to those present, stand. The rest start down, dormant, at zero HP.
+3. `_actor` (286) appends a dictionary whose ID is the old array size. Player ID 0 is special throughout. Starting AP is 50, time 08:00, initial think time 1–8 minutes later. `_setup_player` and `_setup_starting_skills` (2631) supply occupation gear and skills, including Vigour Mortis for corpses. Identity includes job, original form, sex balanced per job, unique names and undead adjective, and `prefers_undead` for original undead NPC IDs not divisible by three. Names use a separate seed (+71391). Initial home is the spawn block. Malton seeds public revive markers once, aiming for two per 10×10 district, and gives original survivors local marker knowledge.
+4. `reindex`, `discover` and `_reset_npc_runtime` establish occupancy, player discovery, observation storage, revive indexes and due tickets. A dormant NPC keeps its dictionary and occupancy with no ticket. Ordinary play neither creates encounter actors nor deletes dead ones. Population is conserved across all transitions below.
+
+### Time and dispatch
+
+* [Catalog](../scripts/catalog.gd) sets ten steps per game minute. `now()` uses the integer step. `_elapse` (1536) integrates fractional real time, re-evaluating speed after each step. Play is 1 minute/s, rest 8, sleep 32 and qualifying downed-player recovery 32. Foreground advance takes up to 0.25 seconds of backlog per frame. Foreground recovery has soft 4/8 ms rest/sleep budgets. Budgeted wake discards deferred accelerated time. Test helpers `advance_steps` and `advance_budgeted` still call every tick.
+* `_clock_step` (1587–1667) increments step and derives minute. Midnight clears DNA tags and sampled skills in actor order, resets managed state and rolls dormant bodies. At multiples of 300 steps every actor, including dormant and downed, receives one AP up to 50, or two for NPC sleep. The optional actor mirror is dirtied. At midnight these operations happen **before** dispatch, in that order.
+* [Scheduler.take](../scripts/npc_utility/scheduler.gd) removes and sorts only the exact step's bucket. `_schedule_npc` clamps to at least the next tick and stores `next_think` in minutes. Earlier wakes leave stale tickets. `_ready_npcs` filters stale, dormant and recovering actors before managed or batch setup. Dispatch starts at the lower bound of `npc_cursor`, wraps and rechecks the due time because earlier actors can change later ones. The cursor advances once on a tick with a valid due NPC, even if a cooldown defers it. Then batch bookkeeping finishes and the player wake condition runs.
+* Busy actors reschedule to the rounded-up recovery step. Downed actors can buy a return skill before standing, then wait for both `ready_at` and stand affordability. `_npc_turn` calls [Planner.turn](../scripts/npc_utility/planner.gd). Committed NPC commands and purchases set a ten-step cooldown. Normal post-action scheduling adds a further 10 plus `(id + step) % 17` steps after that cooldown. Idle scheduling uses 70 plus `(id + step) % 61` steps. Wakes respect busy time, dormancy and offline guards. Player-zombie contact has extra survivor reaction, travel and repeat delays (32, 30 and 120 steps).
+* `_begin_npc_recovery` (515) parks safe indoor standing humans in sleep (2 AP per boundary to 50), other exhausted actors in `exhausted_rest` (1 to 20), and other voluntary resters in rest (1 to 50). Deadlines use global refill boundaries and busy time. Recovery can span injury or death. Offline actors remain observable and attackable. Player sleep always recovers one per boundary, including AP debt. Ordinary injuries do not wake a sleeper. Rest checks immediate threats and can end on damage, revival, audible critical activity or threats. Both have a deadline, explicit cancellation and a completion signal.
+
+### Planning and action resolution
+
+[Planner](../scripts/npc_utility/planner.gd) checks downed/hostile cases, landmarks, local speech, skill goals and same-compartment occupants. [Desire](../scripts/npc_utility/desire.gd) provides curves. The policy also has ordered branches for emergencies, low AP retreat, treatment, weapons, shelter work, support calls, grouping, supplies, revival and hunting. [Progression](../scripts/npc_utility/progression.gd) reserves an eligible skill before checking affordability. Purchases go through `learn`, debit XP, update the appropriate tree and count as NPC actions. Both trees survive form changes. Skill applicability, prerequisites and cross-form exceptions live in `has_skill`, `skill_reason`, `skill_cost` and the catalog.
+
+`_offer` checks score, AP and legality. The winning command still goes through `_try`, [ActionGate](../scripts/npc_utility/action_gate.gd), `cost` and `reason`. Player `act` resolves stack/DNA targets first and permits positive-AP spending into debt where NPC gates require affordability. Both paths use `execute` (968–1374) and [Extended.command_reason / perform](../scripts/extended_rules.gd). AP and busy time precede effects. Rejections cost nothing, though a blocked Brain Rot injection can establish a trail. Misses and unsuccessful searches spend AP. Player cooldowns vary by command. Maintaining this distinction also preserves discounted Scout actions, zero-cost equipment changes and expensive repairs.
+
+* **Movement.** [AI.go](../scripts/npc_ai.gd) uses eight-neighbour directed unit-cost A* with a Chebyshev estimate, gatehouse entry and one-way fort exits. It stores a route and goal per actor, retries around street threats, checks adjacency and commits enter, leave or move. The resolver decides compartment, shared complex interiors, gatehouse/armoury exceptions, barricades, Memories of Life, ground exits, Free Running and ruined-roof falls. Movement clears grasp and `_relocate` updates trails and sorted buckets. Enter/leave/drag can change only the compartment. A fort dump moves both carrier and body to different compartments at the gatehouse and clears both routes. See [traversal rules](fort-and-free-running.md).
+* **Combat.** AI weighs expected damage, armour, ammunition, reload and equipped ties. Zombie choice considers prey, existing grasp, Scent Fear, bite healing and infection. The resolver uses shared attack stats and RNG, ammunition, breakage, actual damage, XP, hit poses, witness hostility, grasp and Headshot. Infection drains HP on positive AP spending by a standing infected human. Combat, infection and human jumps can call `die`. Damage, sound, logging, nearby wakeups, interrupted rest and cache updates are observable consequences even when the actor was previously distant.
+* **Buildings.** Persist exact strength (band plus damage, 0–21), doors, pounding, ingress assignments, generator presence/HP/fuel deadline, radio, graffiti on each side, decorations, mast, complex/fort/zoo, discovery and descriptions. Construction odds depend on strength, darkness and indoor standing zombies. Strength 10 is the normal accessible target, 21 requires a viable alternate approach in the planner. Ransack checks defenders, generator and building legality. Five hits permit Ruin. Ruin clears matching Scout state across all actors. Repair cost grows by one per full day since `ruined_at`. Power depends on eligibility, HP and `fuel_until > minute` (fuel lasts 1,440 minutes). Search profiles depend on compartment, building, power, damage, mall store and skills. Keep [search](search-rules.md), [ruin](environment-and-ruin-rules.md) and [inventory](encumbrance-and-layout.md) rules centralized.
+
+### Death, reanimation and revival
+
+| State or event | Authoritative representation and next transition |
+| --- | --- |
+| Standing human | `human && !down`. A revived original undead who prefers undeath may route to a tall building and jump. |
+| Death | `die` (1380) clears grasp and related scent links, resets combat/Scout/speech state, unequips, keeps inventory, skills, XP, relationships and identity. Sets zero HP, undead, down, non-dormant, ready in 30 minutes. Schedules the NPC. A dying human NPC sets `wants_revive = original_human` and clears supply work. Repeated deaths count as events. |
+| Dormant corpse | Down undead with `dormant`. A 20% independent midnight roll makes it eligible, clears dormancy and schedules it 10–600 steps later. It still has to stand. Dumping relocates the same body. |
+| Other down undead | `down && !human && !dormant`, including newly stirred bodies. Stand costs 10 AP or 1 with Ankle Grab, plus 5 for Headshot. Zombie stand restores max HP and clears tags and sampled skills. |
+| Standing zombie | `!human && !down`. Includes seekers. They retain identity and can pursue local clinics, markers or remembered leads. Other zombies pursue, breach, attack, vandalize or wander. A seeker is distinct from a treated actor. |
+| Injection | Local Lab Experience and a syringe required. `reason` permits nonhuman targets including down undead. Ordinary revival costs 1 AP. Brain Rot requires an indoor powered NecroTech lab and NecroNet, costs 10 AP and blocks DNA extraction. Medical scoring uses the player exception or current sampled human training. Successful revival consumes the syringe, grants XP/trust, may adopt the reviver's home and increments revivals. |
+| Revivifying | `human && down`, zero HP, non-dormant, no longer seeking. Recovery mode clears. Ready after five minutes, then must afford stand to return at half max HP. Standing human does not reset DNA. |
+
+### Save boundary
+
+`save_to` (1937) writes full-precision v3 JSON. It includes blocks, actors, configuration and provenance, seed and RNG state as strings, step/fraction/minute, cursor, actor deadlines, next item UID, metrics, dialogue timing, messages/event sequence, scan and sense data, observations, defense calls, visit history and marker seeding. Player rest/sleep sessions, worker state, transient views, scent heatmap, graph, reverse indexes, queue tickets, caches and managed mirrors are not serialized.
+
+`load_from` (1954–2094) accepts v1–3, validates records, dimensions, IDs, inventory and required clock/event fields before replacement. It normalizes JSON numbers, supplies legacy defaults and reconstructs missing identity fields. V1 derives clock, staggered turns and events. Other upgrades cover routes, trust, sex/names, obsolete scent markers, radio frequencies, spray charges, descriptions, doors, structural age and visits. It restores RNG, checks trails and defense calls, seeds missing Malton markers, rebuilds geography, spatial and runtime indexes, restores valid observations and schedules from actor deadlines. Player recovery stops on load. Offline NPC recovery is reconstructed. The identity check uses `parsed.actors.find(a)` inside the actor loop, a potential quadratic load cost worth profiling separately.
+
+[SaveData](../scripts/save_data.gd) handles one-time file migration of three slots and settings through temporary copies, preserves existing destinations and marks completion. [SaveSlots](../scripts/save_slots.gd) parses the full JSON per preview and reads actor zero. Slot preview time is separate from a single simulation load. Interface quicksave joins the worker. Slot save also stops player recovery. Load resets the presentation. No migration is needed in Stage 0.
+
+## Dependency inventory
+
+### Which assumptions are live?
+
+| Assumption | Consumers and failure if removed |
+| --- | --- |
+| Actor ID equals array index | `_actor`, `player`, `_clock_step`, `_ready_npcs`, `learn`, `occupants`, scent/grasp links, `reason`, `execute`, extended actions, AI searches, UI targets/profiles/sprites/contacts, sleep snapshots and load validation directly dereference IDs. Scheduler, optional ActionGate packed lanes, location rows, landmark views, batch jobs/results, managed actors, site occupants and plan offsets use dense IDs. Slot preview needs index 0. Test fixtures assign roles by index, balance ledgers index by ID, telemetry subtracts one. Compacting or reusing an ID silently redirects relationships and changes order, timing, preferences and tie breaks. |
+| Every actor participates citywide | Start, identity naming, marker knowledge, reindex, schedule reset, AP grants, midnight, Scout invalidation on ruin, population reporting, full rest copies, persistence and balance instrumentation visit the roster. Every eligible NPC can act anywhere. The scheduler already skips dormant bodies and parks recovery. There is **no** per-actor AI scan on every step. Dormant, recovering and offscreen are three different conditions. |
+| Complete spatial membership | `reindex` includes player, downed, revivifying, dormant and recovering. `spatial[site]` stores sorted IDs, **both** compartments. `occupants` filters on read. `_relocate` falls back to full reindex if the source is missing. Local targeting, danger, wakes, witnesses, speech, gifts, corpse actions, construction interference, defender checks, NPC AI, planner, supplies, scent, calls, scans, managed rows, UI and rest views rely on it. Missing IDs look like empty streets or undefended buildings. Fixture shelter selection also treats bodies as occupancy. |
+| Exact chronological steps | All elapsed, budgeted, worker and test advance paths funnel into `_clock_step`. The scheduler takes equality only. A jump can strand a ticket forever. Preserve midnight before refill, refill before turns, rotating order, early wakes, interruptions, wake after dispatch, budget/backlog and stop polling. Busy times, offline deadlines, cooldowns, attacks, AP debt, movement and signals can change what is due next. Fuel, hostility, memory, tagging, repair debt, speech, avoidance and request locks also depend on the clock, often by comparison at read time. |
+| Global access to actors and sites | Global storage enables direct targeting and ID lookup, simultaneous citywide consequences, nonlocal phone/trail checks, radio, global Scout invalidation, population, marker seeding, world/slot previews, full copies and test reports. Normal NPC perception is bounded. Older wide-awareness and optional scoring paths still compile and require broader data. An actor's knowledge, the engine's ability to look up a record and the player's right to see it are separate. |
+
+### References and invalidation
+
+* **Relationships and equipment.** `trust` and `request_after` use stringified helper/requester IDs. Aid, shelter work and gifts can build trust. Sharing checks equipment, stock, encumbrance, need, cooldown, trust and RNG. The same item dictionary moves between inventories. A witnessed player attack clears player trust, wakes witnesses and sets three days of hostility with decaying negative trust. `next_item_id` allocates unique UIDs. `equipped` and action payloads reference a UID in its owner's inventory. Preserve order, ammo, durability, wear, radio tuning and spray charges. Consumption clears equipment. Do not regenerate items when changing form or moving between areas.
+* **Targeting.** `grasp_target` and `grasped_by` are reciprocal actor IDs. Movement, compartment changes, death and revival can clear either end. `trail_from` references an actor. `memory`, `route_goal`, route entries, `home`, `supply_goal`, `avoid_site`, `scout_site`, `heard_call_site`, clinics and markers instead reference **blocks**. Preserve negative sentinels and actor zero. `player_action_target` handles classic stacks and tagged order. `dna_target` prefers a valid fresh selection then searches the compartment. Ordered iteration matters for ties.
+* **Perception and memory.** `npc_local_sites` is a clipped 3×3. `npc_seen_occupants` uses the actor's compartment here and exteriors elsewhere. `_visible_human` has an open-entrance exception. `nearby_light` uses radius one for local NPCs, otherwise three. [Supplies](../scripts/npc_utility/supplies.gd) observes on compartment/site change or after 60 minutes. [LocationMemory](../scripts/npc_utility/location_memory.gd) maps actor ID to 12 slots of site, minute and five quality bytes. It protects home/entry during replacement, discounts age and distance, and exports records separately. Exterior glimpses preserve known interiors. Stock cache keys cover perceived type, ruin, power, shopping skills and loot-table hash. Shelter safety is recomputed. `npc_observed` and time are persistent. Resetting records alone can suppress relearning.
+* **Landmarks and navigation.** Up to eight clinics and eight marker IDs per actor survive as leads. Landmark view keys use site, compartment, recognition and graffiti revision. Exterior `set_graffiti` updates the marker index and revision. `_shelter_target` writes shared `npc_entry` and `npc_ingress`. Supply selection uses remembered finalists, nearby observations, public geography and both route directions. [RouteCache](../scripts/npc_utility/route_cache.gd) holds 4,096 directed pairs per graph, returns copies and bypasses temporary disabled points. Graph replacement invalidates on next lookup. In-place topology edits would need explicit clearing, plus checks on retained actor routes. A temporary obstacle mutates the shared graph and must stay on the owner.
+* **Wider reads.** With local awareness off, AI keeper/regroup/group need, tall-building search, retreat, call checks and clinic search can consult the roster or wider indexes. Planner grouping, managed shelter entry, service queues, revival, staffing and light have wider branches. Even in local mode, inspect special paths such as `_respond_to_radio` (adjacent garrison), `_seek_revival` (staffing on a visible remembered site), public supplies, home access and live contact trails. Applying one generic visibility cutoff would change decisions.
+
+### Signals crossing neighbourhoods
+
+Distances below are in blocks. Most ranges use clipped squares. These queries can cross district boundaries even when both participants stay still.
+
+| Channel | Records and effects to preserve |
+| --- | --- |
+| Scent Trail | Contact via attack, bite, extraction, healing or blocked Brain Rot revival can register a tracker. Resolve the live survivor by ID at distance <10. Relocation checks either endpoint. Death clears inbound and outbound links. Reindex rebuilds `scent_trackers`. |
+| Scent Death and blood | Radius 5 counts bodies, revivifying subset and standing zombies separately across compartments. NPC scent goals last 45 minutes. Fear/Blood and Diagnosis gate wound/HP information. |
+| DNA and NecroNet | Successful extraction copies both skill trees, gives 4 XP and tags to midnight. Player scan stores 81 cells at radius 4. NPC scan excludes seekers and avoids the largest tagged hostile concentration for 120 minutes. Historical feed reports retain the sampled skills independently. |
+| Groan, Bellow, flare and gesture | Extended rules traverse spatial buckets at radii 6, 10 and 14. Calls set hearing data, eligible undead get 90-minute leads and wake requests. Gesture relays sight locally for 45 minutes. Preserve offline guards, same-compartment rules and player audibility. |
+| Radio and phone | Per-item receiver frequencies and powered intact stations determine reception. Defense calls persist by frequency for 90 minutes. NPC response considers distance up to three. Phone selection can enumerate the whole city and checks handsets, form, standing status and powered mast coverage in each current suburb. |
+| UI and narration | Both interface styles depend on local occupants, map state and selected IDs. Classic caches a 3×3 signature. Profiles, animations, departing actors, tooltips, stack options and contacts hold IDs. Binoculars count exterior standing figures in a directional 3×3 or outdoor 7×7, with skyline landmarks out to ten. Minimap art also uses connected footprints and known blocks. `_action_observable` considers origin, destination, remote, audible and targeted effects. Preserve RNG even when formatting is skipped. `log_event` keeps 1,000 events with IDs, actor, action and time. [EventFeed](../scripts/event_feed.gd) deduplicates and groups using these, and links DNA reports by event ID. |
+
+### Single writer, derived views and managed code
+
+[Interface](../scripts/interface.gd) owns ordinary play. [SleepSimulation](../scripts/sleep_simulation.gd) takes exclusive live ownership during threaded recovery on multicore machines. It integrates elapsed wall time with 8 ms slices and publishes progress, events, effects and counters under a mutex. The interface redirects damage and sound signals and reconnects after joining. Sleep reads progress. Rest first deep-copies **all** actors and blocks, then publishes radius-three blocks, current and previously visible actors and the player's trail target at roughly 250 ms intervals. Applying a view reindexes the copy. Structural changes, pause, cancellation, save, load and teardown must respect handoff. Check `game.resting` or published progress while the worker runs. Reading live dictionaries for telemetry would be a race.
+
+[ManagedQueries](../scripts/npc_utility/managed_queries.gd) activates only on eligible recovery ticks with C# available. [NpcQueryKernel](../scripts/NpcQueryKernel.cs) mirrors all cells with 13 integers each, including flags, walls, ruin, fort, fuel deadline, standing compartment counts, first human IDs and staffing. Labs and markers have sorted sets. Local light and retreat use dedicated methods. Wide queries remain available. Dirty cells flush before queries. Fuel expiry is checked against the supplied minute. `execute` marks actor and target before and after mutation. Home changes, skill learning, grasp changes and AP refills have additional invalidation paths. Reindex, recovery start, runtime reset and midnight reset the mirror.
+
+The optional [C# planner](../scripts/NpcPlannerScoring.cs) uses 14-integer actor rows and per-site ordered occupant IDs and wall strength. It indexes actor arrays by ID. Actor metadata depends on form, equipment, inventory and skills. Plans depend on a revision and nearby dirty cells. Site flushes consume pending actor changes on demand. The default on-turn policy avoids this mirror unless forced. Medical choices stay in GDScript. [PlanningBatch](../scripts/npc_utility/planning_batch.gd) supports speculative GDScript scoring, joining read-only jobs before ordered commits. Dirty proximity checks invalidate prepared results (2 blocks, group 5, retreat 8, global-home dependencies more broadly). Worker tuning is a performance decision. Never let timing decide RNG order or action order. Any future bulk mutation bypassing `execute` must account for old and new cells, both actors, indirect references, memory, derived views and pending plans.
+
+## Recommended integration points and risks
+
+These are prospective boundaries for later stages. Stage 0 implements none of them.
+
+1. **Keep a reference configuration.** When introducing a second path, select it at the simulation advance boundary and keep the current fixed-step implementation available. Run identical seeds, input steps and saves through both. Do not overload the existing recovery, narration, awareness, route or managed-planner experiment flags.
+2. **Establish conservation before optimizing.** Keep the dense roster and flat persistent blocks as the source of truth. Derive neighbourhood and strategic counts from explicit membership. Account for each actor and item exactly once through movement, death, treatment and changes of simulation level. Never generate an encounter replacement. Verify stable ID, name, form, location, skills, AP, inventory, links, pending timers and memory across a round trip between levels.
+3. **Put boundaries around reads first.** Start with `occupants`, `npc_seen_occupants`, `_visible_human`, `query_route`, direct spatial loops and actor lookup. Separate exact target lists from counts and remembered evidence. Define what must be current before local simulation, UI access, a cross-boundary signal or a remote phone query. Test adjacent districts, fort entrances, multi-block buildings and every signal radius. Player discovery alone is insufficient.
+4. **Preserve one transaction owner.** Keep detailed active turns in the utility planner. Leave legality, costs, RNG, inventory transfer and combat effects in the existing resolver. Include mutations outside `execute` such as planning goals, observation writes, training, deadlines and marker changes. Future neighbourhood and strategic work must reconcile with that same owner before publication. Never run two writers on an actor during handoff.
+5. **Prove time advancement separately.** Any future skipping must identify the next due ticket, AP boundary, midnight, player deadline and externally visible interruption. An exact-step bucket cannot simply be passed over. Rebuild obsolete tickets safely and preserve cursor rotation. `ActionGate.ap_at` only models +1, and byte AP lanes cannot express debt. Test sleep gains, dangerous exhaustion, equal-time events, save mid-recovery, individual RNG draw order and frame cancellation. Reducing empty ticks alone leaves the dominant work intact.
+6. **Version persistence deliberately.** Rebuild derived indexes after load and on ownership changes. If future work adds authoritative state that cannot be derived, introduce an explicit version and deterministic v1–3 migration, retaining slot previews and legacy file migration. Check old worlds, missing fields, overflow and invalid references with data-only validation. Compare continuation across midnight, including observation slots, individual item ownership, RNG, routes, messages and next action order.
+7. **Measure the transition cost independently.** Instrument rest copy/reindex, publication and wake refresh before changing their design. Compare the same fixtures at the same caps with uncapped, later-day and all-awake controls. Follow the CPU counters with per-branch profiling. The short early-game measurements here apply to this workload and hardware.
+
+## Verification
+
+All 34 existing test scripts below exited 0 and reported no failed checks under headless Godot .NET. The minimap movement run emitted an intermittent shutdown warning about three ObjectDB instances and an error about one resource still in use after all 85 checks passed. One verbose repeat also showed the warning without identifying the resource. Subsequent repeats, including two with the same FPS cap and logging, exited cleanly. This remains an unresolved teardown diagnostic. No existing test or production script was changed.
+
+| Coverage | Scripts in `tests/` (append `_test.gd`) |
+| --- | --- |
+| Clock, replay, rules and geography | simulation, survival, world, new_world_rules, barricade, fort_rules, free_running, environment_rules, ruin_debt, search, loot_and_trust, encumbrance |
+| Identity, AI and population | balance_cohort_metrics, npc_balance, npc_neighborhood, npc_recovery, npc_narration, npc_naming, npc_sex, npc_starting_skills, dna_medical |
+| Time, concurrency and acceleration | sleep, threaded_sleep, recovery_budget, parallel_planner, managed_queries, managed_planner, route_cache |
+| Persistence and presentation | save_data, save_slots, dashboard_refresh, classic_interface, interface_parity, minimap_movement |
+
+The neighbourhood comparison reported zero differences over 16,398 visibility and 16,400 light checks. Threaded recovery verified 26,947 ordered NPC actions. Managed query and planner tests ran 404 and 972 checks. The 24 benchmark cases passed their invariants. A separate repeat of the 1,000-NPC seed 4815 day produced a byte-identical save and the same 72,719 planner calls and 21,948 NPC actions. A repeated play pair passed the runner's automatic outcome comparison. Repeat timings are excluded from the tables.

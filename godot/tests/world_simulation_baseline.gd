@@ -1,0 +1,189 @@
+extends SceneTree
+## Original Malton benchmark. Run via tools/world_simulation_baseline.ps1.
+const Sim = preload("res://scripts/simulation.gd")
+const C = preload("res://scripts/catalog.gd")
+const Counters = preload("res://scripts/performance_counters.gd")
+const Game = preload("res://scripts/interface.gd")
+const Scene = preload("res://main.tscn")
+const REST_AP := 10
+const PLAY_MINUTES := 12
+const SAVE := "user://baseline.json"
+
+var sim := Sim.new()
+var counters := Counters.new()
+var game: Game
+var report := {}
+var folder: String
+var mode: String
+var npcs: int
+var frames := PackedInt64Array()
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.size() != 4 or not args[0].is_valid_identifier():
+		return _fail("Expected run ID, mode, population and seed.")
+	folder = "res://.runtime/" + args[0] + "/"
+	mode = args[1]
+	npcs = int(args[2])
+	var world_seed := int(args[3])
+	var rendered := DisplayServer.get_name() != "headless"
+	if mode not in ["day", "sleep", "rest", "play"] or (rendered and mode == "day"):
+		return _fail("Invalid mode.")
+	var humans := npcs >> 1
+	var error := sim.start(world_seed, "Private", {"mode":"malton", "survivors":humans, "zombies":npcs - humans})
+	if not error.is_empty() or sim.world_mode != "malton" or sim.blocks.size() != 10000 or sim.actors.size() != npcs + 1:
+		return _fail("Unexpected city or population. " + error)
+	var minutes: int = {"day":1440, "sleep":C.AP_CAP * C.RECOVERY_MINUTES,
+		"rest":REST_AP * C.RECOVERY_MINUTES, "play":PLAY_MINUTES}[mode]
+	if mode in ["rest", "sleep"]:
+		sim.player().ap = 0 if mode == "sleep" else C.AP_CAP - REST_AP
+	var steps := minutes * C.CLOCK_STEPS_PER_MINUTE
+	var first := sim.clock_step
+	report = {"mode":mode, "npcs":npcs, "seed":world_seed, "rendered":rendered,
+		"engine":Engine.get_version_info().string, "cpu":OS.get_processor_name(),
+		"threads":OS.get_processor_count(), "site":sim.current_block(sim.player()).id,
+		"initial":_snapshot(sim), "player_start_ap":sim.player().ap}
+	if rendered:
+		game = Scene.instantiate() as Game
+		game.sim = sim
+		root.add_child(game)
+		game.set_process(false)
+		for i in 30: await process_frame
+		report.gpu = RenderingServer.get_video_adapter_name()
+		report.viewport = str(root.size)
+		report.classic = game._uses_classic_interface()
+	sim.performance_counters = counters
+	# Exclude setup, censuses and serialization from the process CPU interval.
+	_write("ready", str(OS.get_process_id()))
+	var deadline := Time.get_ticks_msec() + 30000
+	while not FileAccess.file_exists(folder + "go"):
+		if Time.get_ticks_msec() > deadline: return _fail("Sampler timeout.")
+		await process_frame
+	var started := Time.get_ticks_usec()
+	if mode in ["rest", "sleep"]:
+		if rendered:
+			if mode == "rest": game.begin_rest(REST_AP)
+			else: game.begin_sleep()
+		else:
+			error = sim.begin_rest(REST_AP) if mode == "rest" else sim.begin_sleep()
+		if not sim.resting: return _fail("Recovery rejected. " + error)
+	if rendered:
+		await _rendered(first, steps, started)
+	elif mode == "play":
+		for i in range(0, PLAY_MINUTES, 2):
+			if not sim.act("search").ok: return _fail("Search rejected.")
+			sim.advance(2)
+	else:
+		sim.advance_steps(steps)
+	report.wall_us = Time.get_ticks_usec() - started
+	_write("done", "")
+	report.static_bytes = OS.get_static_memory_usage()
+	report.steps = sim.clock_step - first
+	report.player_end_ap = sim.player().ap
+	if report.steps != steps or counters.clock_steps != steps or counters.path_queries != sim.route_cache.requests:
+		return _fail("Step or route totals disagree. " + str(report))
+	if mode in ["rest", "sleep"] and (sim.resting or sim.player().ap != C.AP_CAP):
+		return _fail("Incomplete recovery. " + sim.last_rest_notice)
+	if mode == "play" and sim.player().ap != C.AP_CAP - 6:
+		return _fail("Expected six searches.")
+	if rendered:
+		if report.drawn < 1 or frames.is_empty(): return _fail("No rendered frames.")
+		_write("frames.csv", "wall_us\n" + "\n".join(Array(frames).map(func(t): return str(t))))
+		frames.sort()
+		report.frames = frames.size()
+		report.worst_us = frames[-1]
+		for p in [50, 95, 99]:
+			report["p%d_us" % p] = frames[ceili(frames.size() * p / 100.0) - 1]
+		game.queue_free()
+	report.merge({"simulation_us":counters.simulation_usec, "planner_calls":counters.decisions,
+		"decision_us":counters.decision_usec, "ap_us":counters.ap_usec, "ap_updates":counters.ap_updates,
+		"actions":sim.metrics.npc_actions, "routes":counters.path_queries, "astar":sim.route_cache.searches,
+		"managed_ready":sim.managed_queries.is_ready(), "rng":str(sim.rng.state), "final":_snapshot(sim)})
+	if report.final.npcs != npcs or not report.final.index_ok or not report.initial.index_ok:
+		return _fail("Population or index invariant failed.")
+	if mode == "day":
+		if sim.save_to(SAVE) != OK: return _fail("Save failed.")
+		report.save_bytes = FileAccess.open(SAVE, FileAccess.READ).get_length()
+		var loaded := Sim.new()
+		var load_start := Time.get_ticks_usec()
+		error = loaded.load_from(SAVE)
+		report.load_us = Time.get_ticks_usec() - load_start
+		if not error.is_empty() or loaded.clock_step != sim.clock_step or loaded.rng.state != sim.rng.state or _snapshot(loaded) != report.final:
+			return _fail("Round trip failed. " + error)
+	_write("result.json", JSON.stringify(report, "\t"))
+	quit()
+
+
+func _rendered(first: int, steps: int, started: int) -> void:
+	var drawn := Engine.get_frames_drawn()
+	var previous := started
+	var next_search := first
+	game.set_process(true)
+	while true:
+		if mode == "play" and sim.clock_step >= next_search:
+			game.dispatch("search")
+			next_search += 2 * C.CLOCK_STEPS_PER_MINUTE
+		await process_frame
+		var now := Time.get_ticks_usec()
+		frames.append(now - previous)
+		previous = now
+		# Never inspect the worker's mutable simulation while it owns recovery.
+		if mode == "play":
+			if sim.clock_step >= first + steps: break
+		elif not game.resting:
+			break
+		if now - started > 300000000:
+			game._join_sleep_thread()
+			break
+	game.set_process(false)
+	report.drawn = Engine.get_frames_drawn() - drawn
+	report.thread_enabled = game.threaded_sleep_enabled if mode == "sleep" else game.threaded_rest_enabled
+
+
+func _snapshot(s: Sim) -> Dictionary:
+	var counts := {"npcs":s.actors.size()-1, "humans":0, "zombies":0, "dormant":0,
+		"down_undead":0, "revivifying":0, "seeking":0, "deaths":s.metrics.deaths,
+		"revivals":s.metrics.revivals, "buildings":0, "ransacked":0, "ruined":0,
+		"barricaded":0, "closed":0, "generators":0, "powered":0, "index_ok":true}
+	var seen := {}
+	for site in s.spatial:
+		for id in s.spatial[site]:
+			if seen.has(id) or s.current_block(s.actors[id]).id != site: counts.index_ok = false
+			seen[id] = true
+	for id in s.actors.size():
+		var a: Dictionary = s.actors[id]
+		if id != a.id or not seen.has(id): counts.index_ok = false
+		if id == 0: continue
+		if a.dormant: counts.dormant += 1
+		elif a.down and a.human: counts.revivifying += 1
+		elif a.down: counts.down_undead += 1
+		elif a.human: counts.humans += 1
+		else:
+			counts.zombies += 1
+			if a.wants_revive: counts.seeking += 1
+	for b: Dictionary in s.blocks:
+		if not s.is_building(b): continue
+		counts.buildings += 1
+		if b.ruin >= 3: counts.ruined += 1
+		elif b.ransack_hits > 0: counts.ransacked += 1
+		if s.barricade_strength(b) > 0: counts.barricaded += 1
+		if s.doors_closed(b): counts.closed += 1
+		if b.generator: counts.generators += 1
+		if s.powered(b): counts.powered += 1
+	return counts
+
+
+func _write(name: String, value: String) -> void:
+	var file := FileAccess.open(folder + name, FileAccess.WRITE)
+	file.store_string(value)
+	file.close()
+
+
+func _fail(message: String) -> void:
+	push_error(message)
+	quit(1)
