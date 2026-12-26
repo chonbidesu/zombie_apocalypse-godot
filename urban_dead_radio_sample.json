@@ -1,0 +1,26 @@
+{
+  "coverage": "Three manually transcribed relay posts from Discord's #2592 channel. This is an incomplete sample.",
+  "messages": [
+    {
+      "frequency_mhz": "25.92",
+      "discord_message_id": "1256402463964266506",
+      "discord_posted_at_utc": "2024-06-29T00:14:50.238Z",
+      "relay_text": "*crash* *static* *silence* (2 minutes ago)",
+      "source_url": "https://discord.com/channels/464912540854386688/674700217622462469/1256402463964266506"
+    },
+    {
+      "frequency_mhz": "25.92",
+      "discord_message_id": "1267432416910508094",
+      "discord_posted_at_utc": "2024-07-29T10:43:55.947Z",
+      "relay_text": "\"... And we are back, just in time for National Lasagna Day.\" (7 minutes ago) \"Lasagna, the answer to the question What if spaghetti, but\" (6 minutes ago) \"As a layer cake.\" (5 minutes ago)",
+      "source_url": "https://discord.com/channels/464912540854386688/674700217622462469/1267432416910508094"
+    },
+    {
+      "frequency_mhz": "25.92",
+      "discord_message_id": "1267436207109832776",
+      "discord_posted_at_utc": "2024-07-29T10:58:59.601Z",
+      "relay_text": "*crash* *static* *silence* (13 minutes ago)",
+      "source_url": "https://discord.com/channels/464912540854386688/674700217622462469/1267436207109832776"
+    }
+  ]
+}

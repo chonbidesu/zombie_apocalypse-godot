@@ -1,5 +1,7 @@
 # Windows beta packaging
 
+Starting with 0.2.3, the Windows launcher wraps the complete Godot export in an updatable Velopack installer. See the [launcher build and local test instructions](../../launcher/README.md) for the current preset name and packaging commands.
+
 Verified on 16 November 2026 with Godot .NET 4.7.2 and the .NET 11.0.100 SDK. The Windows project now targets `net11.0`; the self-contained export bundles .NET 11.0.0. Matching export templates and Windows runtime packs are installed. Use the freshly verified `.runtime/releases/windows-beta-net11/` output or its ZIP, rather than the older `.runtime/releases/windows-beta/` export, which still contains .NET 8 and predates save migration. See [the verification report](release-verification-2026-11-16.md) for exact checks and limits.
 
 Microsoft currently supports both .NET 10 LTS and .NET 11 STS through 14 November 2028. .NET 11 is the installed version and passed this project's Windows build, planner and packaged-runtime tests; this is not a claim that it is faster than .NET 10. An SDK upgrade alone does not retarget a project. Keep the bundled runtime patched by rebuilding and redistributing exports. [Microsoft runtime support policy](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core).

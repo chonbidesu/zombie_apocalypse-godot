@@ -1,0 +1,62 @@
+Malton Reborn release history
+
+0.2.4
+• Added Release notes to the Windows launcher. It includes earlier beta versions and can fetch newer notes before you install an update.
+• The Windows installer lets you choose where to install Malton Reborn.
+• The launcher uses one button to check for and install updates, shows when it last checked successfully, and links to Discord.
+
+0.2.3
+• Added the standalone Windows launcher and one-time installer. The launcher checks for updates and can start the installed game offline.
+
+0.2.2
+Windows x64 release. See the Latest Build pinned post in Discord for download instructions.
+
+Revive points
+• Malton now has 200 outdoor revive points, two per neighbourhood, marked with “Revive point” graffiti. Existing Malton saves gain missing markers on load and keep their existing graffiti.
+• Survivors can create revive points by writing “revive point” outdoors with a spray can outside the forts. NPCs recognize the markers when they discover them.
+• Former survivors who become zombies can travel to a marked block and wait outside. NPCs with Lab Experience and a syringe can visit nearby revive points, use DNA evidence to identify former survivors, and revive them.
+• Fixed a delay that could leave a revived NPC down until they recovered full AP. They can stand after the normal revival delay once they can afford the action.
+
+NPC combat and recovery
+• Exhausted NPCs go offline after spending their last AP. They remain vulnerable to human and zombie attackers and take no actions until they return. Survivors sleeping in safe interiors return at 50 AP. Other exhausted NPCs return at 20 AP. Saving and loading preserves their recovery progress.
+• Active survivors take a moment to react when they encounter a zombie player and move more slowly nearby. They still flee when threatened and seek shelter when low on AP.
+
+Classic interface
+• Restored the green field report layout, with a wider square-tiled neighbourhood map, raised block nameplates, and Recent Activity beneath the location description.
+• Survivor names and zombie counts are easier to read on the Classic and Modern minimaps.
+
+0.2.1
+Windows x64 release. See the Latest Build pinned post in Discord for download instructions.
+
+Classic Urban Dead interface
+• Syringes, DNA extractors, and Dump a body outside select their targets automatically.
+• Speak and Broadcast have inline text fields. Scent Death and NecroNet show their 11×11 and 9×9 maps directly in the location view.
+• The 30-minute AP refill preserves selections, and the city map opens from its dedicated button.
+
+Survivor combat and trust
+• Human players can attack human NPCs. Select a survivor in Classic’s attack dropdown or click their sprite in Modern.
+• The target and any standing survivors who witness the attack in the same block and indoor or outdoor area turn hostile and can retaliate. A missed attack still counts as aggression.
+• Witness trust falls to −100 and gradually returns to neutral over three full in-game days. Another attack restarts the timer for the survivors who witness it. Hostility persists across saves.
+• Survivor-on-survivor combat awards half XP.
+
+Combat and recovery
+• Zombies rise at 50 HP, or 60 HP with Body Building, Flesh Rot, or both. Revivified survivors rise at half their maximum health.
+• Magazines and shells reload compatible firearms without requiring equipment selection first, including when you carry multiple pistols. Classic’s attack dropdown has its own weapon selection.
+• Classic supports treating standing zombies with first aid, reviving standing or downed zombies, firing outdoor signal flares, and using Bite after learning Neck Lurch.
+
+Shopping and skills
+• Shopping offers general and store-specific mall searches in both interfaces. Each interface remembers its own selection, and the activity log identifies the store searched.
+• Bargain Hunting gives intact malls a 40% total find chance without power and 52% with power.
+• Advanced Pistol Training and Advanced Shotgun Training require their respective preceding skills.
+
+0.2.0
+• Improved the Classic neighbourhood map, action controls, inventory, activity history, and character profiles.
+• Updated zombie recovery, reloading, mall searches, and combat skill requirements.
+
+0.1.0
+• The verified Windows beta rebuild bundled .NET 11, added a stable save directory, and migrated prototype saves and settings on first launch.
+
+Known issues (0.2.2, still open in 0.2.4)
+• In Classic, the Drop Item dropdown is cut off in windowed mode.
+• Clothing can be worn through the Classic interface only.
+• In new games, revive points can develop queues when too few NPCs have Lab Experience.
