@@ -2,7 +2,7 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed at Stage 6 · 26 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed at the Stage 7 balance handoff · 27 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
@@ -162,6 +162,57 @@ Save v8 adds `strategic_work`, separate from neighbourhood deadlines. Both use s
 
 The [strategic tests](../tests/strategic_test.gd) cover migration, information boundaries, real resource use, three-week conservation and save continuation. See [measurements](world-simulation-baseline.md#stage-6-measurements) for costs and differences from Stage 0. Detailed and strategic populations can evolve differently. In particular, exhausted groups can share a direction, and a walker can wait most of a period for another move. Longer Malton campaigns and dense late-game calls still need balance and performance evidence.
 
+## Stage 7 · Changing suburb conditions
+
+### Reading suburb conditions
+
+On the HYBRID simulation owner, `sim.suburb_statistics(site)` returns a fresh dictionary for the whole suburb. The [headless report](../tests/suburb_report.gd) prints every suburb and a city summary, verifies the seven population buckets and checks that arrivals balance departures. See [reproduction](world-simulation-baseline.md#stage-7-measurements). The same query covers all three detail levels. It runs only on request, consumes no RNG and never supplies information to actors, UI or rest snapshots. The bands have no quotas and trigger no events.
+
+[SuburbIndex](../scripts/suburb_index.gd) derives two independent measurements. A structurally intact suburb can already be dangerous. A ruined suburb can be quiet for days.
+
+* **Structural condition** is one minus the fraction of ruined building blocks, counting ransacked rooms at half weight. No buildings means no damage. `repair_ap` sums current individual repair prices, including complete days since each ruin. Time alone changes debt without changing the structural score.
+* **Immediate danger** uses standing non-seeking zombie NPCs, adding one per occupied survivor building with a hostile inside and one per such building with a hostile on its street. Divide that pressure by pressure plus standing survivor NPCs. A zero denominator gives zero danger. The extra weight identifies direct contact and sieges. Raw `zombie_pressure` still counts each hostile once. The NPC census excludes the player, dormant bodies, downed and revivifying people from the standing totals. Seekers remain in the zombie census.
+* **Shelter and services** require an undamaged interior free of hostiles and either a clear ground entrance through VSB or a usable adjacent `npc_entry` with a clear street and interior and a legal Free Running connection. An accessible safehouse also has a barricade or closed doors. A held safehouse has a standing survivor inside. The report counts accessible VSB entrances, connected refuges, heavy walls, functional public resources and labs, including the powered subset. A functional hospital or lab is reachable for ordinary use. Powered services, staff, inventory and legal treatment still have separate requirements. The original `viable_shelters` count remains a simple damage and entry-limit test.
+* **Workforce** counts standing survivors with Construction and the overlapping subsets carrying toolboxes and trained in Free Running. Ransackers are standing non-seekers with Ransack. These counts explain which jobs are possible. A qualified actor may be resting, far from the job or unable to afford it.
+* **Recent events** count distinct blocks per category over the last six game hours, excluding the lower boundary. Successful repairs and builds reaching strength 10 are gains. Zombie breaches of the last barricade and currently ruined buildings lost in that window are losses. Recent pounding includes unsuccessful attempts. These are limited observations of recent activity. Repeated hits on one building cannot count as many separate sieges.
+
+The following thresholds are initial balance choices. Apply the first matching row. A different mix of circumstances can give the same colour, so compare the underlying measurements as well.
+
+| Classification | Conditions |
+| --- | --- |
+| GREY | No standing survivors or hostile zombies, or condition at most 0.35 with no held refuge and at most one survivor or hostile per ten buildings combined. |
+| RED | Danger at least 0.60, or danger at least 0.50 with no held refuge. |
+| ORANGE | Danger at least 0.35, condition below 0.50 or more recent losses than gains. |
+| GREEN | Condition at least 0.80, danger at most 0.20, a held refuge, no invaded survivor building and at least as many recently secured sites as pounded sites. If the suburb has resource buildings, at least half must be functional and there must be a powered resource or an accessible VSB entrance. |
+| YELLOW | Remaining cases, including intact suburbs with little secured shelter or limited services. |
+
+### Local work and movement
+
+Both inactive schedulers now use [collective decisions](../scripts/collective_actions.gd) for local pursuit, calls, exploration, service trips and recovery. The strategic scheduler still supplies longer journeys towards remembered shelters, public landmarks and neighbouring suburbs. The neighbourhood can continue a trip through a change of level. Assessment timing, deferred AP, scoped RNG, promotion, individual ownership and ACTIVE utility planning are unchanged.
+
+* Builders use the existing [shelter target](../scripts/npc_utility/planner.gd) and shared block assignments. Collective builders check both directions of a proposed roof trip, avoid hostile streets, leave gatehouses at VSB and check for non-runners inside and at the door. Entrances stay capped at strength 10. A refuge can go toward 21 only with a confirmed strength-10 entry. A broken route halts further heavy work. Existing walls remain physical obstacles until an actual action changes them.
+* [Shelter work](../scripts/shelter_work.gd) lets a rested constructor cross to a weak designated entrance and use the normal supply return route. A local search can yield to this job. Actual barricade attempts still roll for success and interference. A quiet, healthy survivor can investigate visible damage within one block, favouring designated entrances, hospitals, recognisable labs and other resource sites. Choosing structural work requires Construction, a toolbox, a travel margin over the repair price and a plan for darkness. An unlit dark ruin calls for carried generator and fuel on an approach. A worker already inside can use installed equipment. The resolver checks standing zombies, power, skills and the full current cost at commit. A wall, hidden occupant, AP shortage or lack of supplies can defeat the attempt.
+* Technicians can leave shelter to service an observed revive marker. The usual search, DNA, syringe, Brain Rot and standing checks apply. The collective policy cannot identify a disguised lab by its census or direct a traveller to unseen repair work. Builders and trained technicians in the neighbourhood can use the existing supply policy. Strategic survivors retain general supply trips.
+* Hostile zombies follow contact trails, visible prey, live leads and light. A visible wall with other attackers attracts more attention than an unattended wall. Actual groans and bellows use the existing hearing rules. Inside, prey takes priority over generator destruction, five ransacks and ruin. A cleared site or locked door exhausts a lead for 90 neighbourhood minutes or two strategic intervals. New evidence can override avoidance. With no better target, hunters disperse by paid moves. Seekers use the separate treatment policy.
+
+### Save v9 and fallback
+
+Both modes record three optional minute stamps in the affected block dictionary, `last_secured`, `last_breach` and `last_repaired`. The loader validates present stamps as integers from zero to the saved minute before replacing the world. Versions 1–8 use existing pounding and ruin evidence and start with no reconstructed history for the three new events. The v8 queues, actor routes, return goals, AP, inventory, `npc_entry` and `npc_ingress` already carry everything needed to resume work. No colour, census, extra resident or future repair is serialized. LEGACY remains the default and runs the original citywide planner. As before, migration counters reset on geography rebuild.
+
+### Starting experience experiment
+
+The [balance investigation](starting-xp-balance.md) keeps all opening changes in a [headless trial subclass](../tests/starting_xp_trial.gd). It samples the generated survivor roster using a separate seeded stream and leaves the world RNG, player and original zombies alone. XP recipients choose and buy skills through the regular planner and transaction. A separate zero-grant test changes the requested skill. Only explicit supply controls add equipment. The [controlled reclamation fixture](../tests/starting_xp_reclamation.gd) gives both modes the same initial damage.
+
+Both modes use a separate, read-only suburb index for the trial census. The trial distinguishes human earnings, first-life earnings, grants, purchases and current standing staff. A connected pair in this study requires an occupied protected building above VSB and a clear, usable designated entry at exactly VSB. This is stricter than the general connected-refuge count. Repeated pairs use the same two block IDs on successive days.
+
+Starting XP improved early construction but left large revive queues. No grant, training override, supply change or extra world report ships in the player path. LEGACY remains the default. There is no additional migration or saved experiment state.
+
+### Staggered experience and service tests
+
+The [second balance study](experienced-city-balance.md) extends the [trial subclass](../tests/experienced_city_trial.gd). For the mixed opening it shuffles each original side independently, prices each preferred skill and calls `learn` before advancing the game. Half receive no purchases, a quarter three and a quarter eight. This makes dormant NPCs eligible for historical training without waking them. The free skill still counts towards displayed level. The test ledger distinguishes historical spend from subsequent earnings and excludes historical purchases from reported action counts.
+
+Test-only variants isolate survivor training, strategic pursuit of a lone zombie, healing a recently damaged zombie with an actual first aid kit, keeping a DNA extractor and travelling to remembered markers. Equipment, AP, DNA, damage, route and revival transactions use the game rules. Observations of hidden seeker preferences and city totals never choose a route. The existing differences between seeker memory and technician vision, together with unprotected extractors, restrict service. More injections did not consistently mean shorter queues. These experiments change no runtime policy, fallback, player information or save format.
+
 ## Implemented architecture
 
 Stages 3, 5 and 6 implement decisions at all three levels. Stage 4 supplies time advancement to both inactive levels.
@@ -196,6 +247,8 @@ The overhaul excludes UI and art redesign, unrelated survival mechanics, environ
 * **Treat derived state as rebuildable.** The spatial index, schedule, navigation cache, managed mirrors and UI copies depend on authoritative records. Any later change in membership must account for invalidation and reconstruction on load.
 
 ## Questions reserved for later stages
+
+The [balance plan](world-simulation-balance.md) records proposed tests for strategic scheduling and long-term balance. A distant NPC should be able to finish a supply trip, fight, gain XP, recover and service a revive point while remaining outside detailed play. Measure the entire task and its consequences for both sides. Preserve the possibility of failure, local information limits and the cost advantage of bounded work. The proposals are deferred and introduce no new saved state.
 
 1. How do the current settlement and promotion rules perform under sustained sieges and overlapping calls?
 2. How will any future transfer away from individual ownership preserve each actor's location, compartment, belongings, deadlines, links and observation history without double counting?

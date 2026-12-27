@@ -6,6 +6,7 @@ const C = preload("res://scripts/catalog.gd")
 const AI = preload("res://scripts/npc_ai.gd")
 const Levels = preload("res://scripts/simulation_levels.gd")
 const Planner = preload("res://scripts/npc_utility/planner.gd")
+const ShelterWork = preload("res://scripts/shelter_work.gd")
 const CONTACT_STEPS := C.CLOCK_STEPS_PER_MINUTE
 const WORK_STEPS := 3 * CONTACT_STEPS
 
@@ -237,20 +238,28 @@ func _survivor(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 
 
 func _outside(s, a: Dictionary, b: Dictionary, pool: Pool) -> void:
+	s.observe_npc_landmarks(a)
 	if a in pool.technicians and s.npc_planner._service_revive_point(s, a, b): return
+	if a.supply_goal >= 0 and s.npc_planner.supplies.run_trip(s, a, b): return
+	if ShelterWork.reclaim(s, a, b): return
 	if AI.retreat(s, a, true): return
-	if s.is_building(b) and s._try(a, "enter"): return
+	if _travel(s, a, b): return
 	s._wander(a)
 
 
 func _maintain(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> void:
 	if b.ruin > 0 and (b.ruin < 3 or pool.mechanics.has(a.id)) and s._try(a, "repair"): return
 	if b.generator and b.generator_hp < C.GENERATOR_HP and pool.mechanics.has(a.id) and s._try(a, "repair_generator"): return
+	# Take supplies to a visible damaged service building before installing
+	# them in an ordinary room. A siege or unfinished trip takes precedence.
+	if b.ruin == 0 and outside.threats.is_empty() and pool.mechanics.has(a.id) \
+			and not s.item_kind(a, "portable_generator").is_empty() and not ShelterWork.service(b.type) \
+			and ShelterWork.reclaim(s, a, b, true): return
 	if outside.attackers.size() < 2 or s.barricade_strength(b) >= 8:
 		if not b.generator and not s.item_kind(a, "portable_generator").is_empty() and s._try(a, "generator"): return
 		if b.generator and b.fuel_until - s.minute < 250 and not s.item_kind(a, "fuel_can").is_empty() and s._try(a, "fuel"): return
 	if b.ruin == 0 and pool.builders.has(a.id):
-		var target: int = s.npc_planner._shelter_target(s, a, b, pool.people)
+		var target: int = s.npc_planner._shelter_target(s, a, b, pool.people, true)
 		if s.barricade_strength(b) < target and s._try(a, "barricade"): return
 	if s.has_doors(b) and not s.doors_closed(b) and s._try(a, "close"): return
 	if _dump(s, a, pool): return
@@ -258,12 +267,37 @@ func _maintain(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 		for z in outside.undead:
 			if s.dna_human_training(z) or (not z.down and z.tagged_until <= s.minute and not s.item_kind(a, "dna_extractor").is_empty()):
 				if s._try(a, "leave"): return
-	_after_maintenance(s, a, b, outside)
-
-
-func _after_maintenance(s, a: Dictionary, _b: Dictionary, _outside_pool: Pool) -> void:
+	if outside.threats.is_empty() and a.ap > 8:
+		s.observe_npc_landmarks(a)
+		if a in pool.technicians and s.npc_planner._service_revive_point(s, a, b): return
+		if b.ruin == 0 and pool.builders.has(a.id) and ShelterWork.maintain_entry(s, a, b): return
+		if a.supply_goal >= 0 and s.npc_planner.supplies.run_trip(s, a, b): return
+		if b.ruin == 0:
+			if ShelterWork.reclaim(s, a, b): return
+		elif b.ruin >= 3 and _level == Levels.Level.STRATEGIC:
+			if AI.retreat(s, a, true, true) or _travel(s, a, b): return
+		if (_level == Levels.Level.STRATEGIC or pool.builders.has(a.id) or s.has_skill(a, "lab_experience")) \
+				and _resupply(s, a, b): return
 	if s.npc_full_recovery and a.ap < C.AP_CAP:
 		s._begin_npc_recovery(a)
+
+
+func _resupply(s, a: Dictionary, b: Dictionary) -> bool:
+	if a.ap < 13 or s.minute < a.next_trip: return false
+	var kind: String = s.wanted_supply(a)
+	if kind.is_empty() or not s.acquisition_reason(a).is_empty(): return false
+	var supplies = s.npc_planner.supplies
+	supplies.observe(s, a, b, 0)
+	var choice: Vector2 = supplies.choose_site(s, a, b, kind, 0.0)
+	if choice.x < 0: return false
+	a.supply_kind = kind
+	a.supply_goal = int(choice.x)
+	return supplies.run_trip(s, a, b)
+
+
+# Strategic work can extend an exhausted local search across suburb borders.
+func _travel(_s, _a: Dictionary, _b: Dictionary) -> bool:
+	return false
 
 
 func _dump(s, a: Dictionary, pool: Pool) -> bool:
@@ -273,6 +307,7 @@ func _dump(s, a: Dictionary, pool: Pool) -> bool:
 
 
 func _seek_treatment(s, a: Dictionary, b: Dictionary) -> void:
+	s.observe_npc_landmarks(a)
 	if a.xp >= 75 and s.npc_planner.train(s, a): return
 	var rot: bool = s.has_skill(a, "brain_rot")
 	var goal: Dictionary = s.npc_planner._local_revival_target(s, a, rot)
@@ -304,7 +339,13 @@ func _zombie(s, a: Dictionary, b: Dictionary, pool: Pool) -> void:
 	_hunt(s, a, b)
 
 
-func _attack_prey(s, a: Dictionary, prey: Dictionary, _pool: Pool) -> void:
+func _attack_prey(s, a: Dictionary, prey: Dictionary, pool: Pool) -> void:
+	if pool.threats.size() <= pool.humans.size() and AI.can_call(s, a, pool.people):
+		var bellow: bool = s.has_skill(a, "bellow") and (
+			(pool.humans.size() >= 25 and a.ap >= 10) or not s.has_skill(a, "feeding_groan"))
+		if s._try(a, "bellow" if bellow else "groan"):
+			a.next_groan = s.minute + 180
+			return
 	s._try(a, AI.zombie_attack(s, a, prey), prey.id, {"unarmed":true})
 
 
@@ -318,18 +359,39 @@ func _hunt(s, a: Dictionary, b: Dictionary) -> void:
 		goal = s.blocks[a.memory]
 	else:
 		goal = s.nearby_light(a)
-		if _level == Levels.Level.STRATEGIC and goal.get("id", -1) == a.avoid_site and a.avoid_until > s.minute:
+		if goal.get("id", -1) == a.avoid_site and a.avoid_until > s.minute:
 			goal = {}
 	if not goal.is_empty() and b.id != goal.id and AI.go(s, a, goal): return
 	_investigate(s, a, b, sight, goal)
 
 
 func _investigate(s, a: Dictionary, b: Dictionary, sight: Dictionary, goal: Dictionary) -> void:
-	if not a.inside and s.is_building(b):
-		# A hidden survivor is never a signal. Use visible prey, a live lead
-		# or light to direct a siege, just as in detailed hunting.
-		if b.barricade > 0:
-			if goal.get("id", -1) == b.id and s._try(a, "break"): return
-		elif s._try(a, "enter"): return
+	var cleared: bool = b.id == a.avoid_site and s.minute < a.avoid_until
+	if not a.inside and s.is_building(b) and (not goal.is_empty() or (not cleared and b.ruin < 3)):
+		if b.barricade > 0 and s._try(a, "break"): return
+		if s._try(a, "enter"): return
+	if a.memory == b.id: a.memory = -1
+	# An empty room or locked door exhausts this lead. A new sighting or
+	# call can still override avoidance. Do not keep following the same light.
+	if s.is_building(b) and not cleared:
+		a.avoid_site = b.id
+		a.avoid_until = s.minute + (2 * s.strategic.interval_minutes if _level == Levels.Level.STRATEGIC else 90)
 	if a.inside and not sight.is_empty() and not sight.inside and s._try(a, "leave"): return
-	s._wander(a, true)
+	if not a.inside:
+		var best: Dictionary = {}
+		var score := 0
+		for site: Dictionary in s.npc_local_sites(a):
+			if site.id == b.id or site.ruin >= 3 or not s.is_building(site): continue
+			if site.id == a.avoid_site and s.minute < a.avoid_until: continue
+			# Prefer a visible siege to another empty doorway. Only the
+			# street is visible here, never the occupants of the refuge.
+			var value := 0
+			if site.barricade > 0:
+				value = 3 + mini(3, Planner._outside_hostiles(s, site))
+			elif not s.doors_closed(site) or s.has_skill(a, "memories"):
+				value = 2
+			if value > score:
+				score = value
+				best = site
+		if not best.is_empty() and AI.go(s, a, best): return
+	if not _travel(s, a, b): s._wander(a, true)

@@ -598,9 +598,14 @@ func _indoor_work(s, a: Dictionary, here: Dictionary, present: Array, outside: i
 		if not drink.is_empty() and a.hp < 30: _offer(s, a, 0.22, "drink", -1, {"uid": drink.uid})
 
 
-func _shelter_target(s, a: Dictionary, here: Dictionary, present: Array) -> int:
+func _shelter_target(s, a: Dictionary, here: Dictionary, present: Array, collective := false) -> int:
 	if here.npc_ingress or s.barricade_strength(here) < 10 or not s.has_skill(a, "free_running"):
 		return 10
+	if collective:
+		if here.type == "gatehouse": return 10
+		# Leave the ground route open for survivors still on the doorstep.
+		for other in s.occupants(here, false):
+			if other.human and not other.down and not s.has_skill(other, "free_running"): return 10
 	for other in present:
 		if other.human and not other.down and not s.has_skill(other, "free_running"): return 10
 	if here.npc_entry < 0 and not s.npc_local_awareness:
@@ -614,7 +619,10 @@ func _shelter_target(s, a: Dictionary, here: Dictionary, present: Array) -> int:
 			if site.id == here.id or site.barricade > 4 or site.ruin > 0 or site.npc_entry >= 0 or site.fort != here.fort: continue
 			if not s.is_building(site) or not s.can_free_run_between(a, site, here): continue
 			if not s.npc_local_awareness and s.occupants(site, true).any(func(t): return not t.human and not t.down): continue
-			var quality: int = s.barricade_strength(site) - 6 * _outside_hostiles(s, site) + (20 if site.npc_ingress else 0)
+			var pressure := _outside_hostiles(s, site)
+			if collective and (pressure > 0 or not s.can_free_run_between(a, here, site)
+					or (site.id == a.avoid_site and s.minute < a.avoid_until)): continue
+			var quality: int = s.barricade_strength(site) - 6 * pressure + (20 if site.npc_ingress else 0)
 			if site.id == int(here.npc_entry): quality += 12
 			if quality > value:
 				value = quality
@@ -624,6 +632,8 @@ func _shelter_target(s, a: Dictionary, here: Dictionary, present: Array) -> int:
 		if not _preparing:
 			here.npc_entry = best
 			s.blocks[best].npc_ingress = true
+	elif collective:
+		here.npc_entry = -1
 	return Desire.barricade_target(false, best >= 0 and s.barricade_strength(s.blocks[best]) == 10)
 
 

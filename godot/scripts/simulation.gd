@@ -20,7 +20,8 @@ const Neighbourhood = preload("res://scripts/neighbourhood.gd")
 const Strategic = preload("res://scripts/strategic.gd")
 const PopulationRegistry = preload("res://scripts/population_registry.gd")
 const Significance = preload("res://scripts/npc_significance.gd")
-const SAVE_VERSION := 8
+const SAVE_VERSION := 9
+const SUBURB_EVENTS := ["last_secured", "last_breach", "last_repaired"]
 const DAY_STEPS := 1440 * C.CLOCK_STEPS_PER_MINUTE
 const SAVE_PATH = "user://prototype-save.json"
 const DEFAULT_SEED = 4815
@@ -1347,6 +1348,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
     gain_local_trust(a,b,3)
     if has_doors(b): b.doors = true
     set_barricade_strength(b,barricade_strength(b)+1)
+    if barricade_strength(b) == C.BARRICADE_MAX_STRENGTH[4]: b.last_secured = minute
     if not pipe.is_empty():
      consume(a,pipe)
      if narrate: text = "%s a length of pipe to put up a loose barricade." % action_phrase(a,"use","uses")
@@ -1381,6 +1383,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
     var previous_level = b.barricade
     set_barricade_strength(b,barricade_strength(b)-1)
     critical = b.barricade == 0
+    if critical and not a.human: b.last_breach = minute
     if not a.human and b.barricade < previous_level: a.xp += 1
     if narrate: text = "%s the barricade with %s %s, damaging it." % [action_phrase(a,"hit","hits"),possessive,tool_name] if a.human else "%s at the barricade, damaging it." % action_phrase(a,"smash","smashes")
    else:
@@ -1430,6 +1433,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
     if narrate: text = "%s at the generator's metal casing without damaging it." % action_phrase(a,"claw","claws")
   "repair":
    var structural = b.ruin >= 3
+   b.last_repaired = minute
    b.ruin = 0
    b.ransack_hits = 0
    b.ruined_at = -1
@@ -2193,6 +2197,7 @@ func load_from(path: String) -> String:
  if version >= 6:
   var step = parsed.get("clock_step")
   if typeof(step) not in [TYPE_INT,TYPE_FLOAT] or step != int(step) or step < 0: return "Invalid simulation clock."
+ if version >= 9 and typeof(parsed.get("minute")) not in [TYPE_INT,TYPE_FLOAT]: return "Invalid simulation minute."
  if not parsed.get("blocks") is Array or parsed.blocks.size() != loaded_width*loaded_height or not parsed.get("actors") is Array or parsed.actors.is_empty(): return "The save is incompatible."
  if version >= 4 and parsed.get("roster_size") != parsed.actors.size(): return "Incomplete population."
  var legacy = parsed.version == 1
@@ -2215,6 +2220,12 @@ func load_from(path: String) -> String:
    if not b.has(key): return "Incomplete block."
   if b.id != i or b.x != i%loaded_width or b.y != int(i/loaded_width) or b.type not in C.BUILDINGS+C.OUTDOORS: return "Invalid block identity."
   if version >= 6 and not _valid_block_clock(b.get("last_simulated_step"),int(parsed.clock_step)): return "Invalid block clock."
+  # Sparse evidence only. A missing timestamp means no known event.
+  for key in SUBURB_EVENTS:
+   if not b.has(key): continue
+   if version < 9: b.erase(key)
+   elif not _valid_block_clock(b[key],int(parsed.minute)): return "Invalid suburb event."
+   else: b[key] = int(b[key])
  for key in ["seed", "rng", "minute", "messages", "next_item_id", "scan_report", "scan_minute", "npc_cursor", "metrics"]:
   if not parsed.has(key): return "Incomplete save."
  if not legacy:
@@ -2926,7 +2937,11 @@ func shared_building_interior(origin: Dictionary, destination: Dictionary) -> bo
  return not origin.complex.is_empty() and origin.complex == destination.complex and origin.zoo.is_empty() and origin.fort.is_empty()
 
 func free_run_route(a: Dictionary, origin: Dictionary, destination: Dictionary) -> bool:
- if not a.inside or not a.human or not has_skill(a,"free_running") or not is_building(destination): return false
+ return a.inside and a.human and has_skill(a,"free_running") and free_run_connection(origin,destination)
+
+## Geometry alone, for checking shelter links without inventing a traveller.
+func free_run_connection(origin: Dictionary, destination: Dictionary) -> bool:
+ if not is_building(destination): return false
  if not destination.fort.is_empty() and destination.fort != origin.fort: return false
  if not origin.fort.is_empty():
   if destination.fort == origin.fort:

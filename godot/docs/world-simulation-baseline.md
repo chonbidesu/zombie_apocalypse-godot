@@ -21,6 +21,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | 4 · Deferred block time | 26 December 2026 | [Days and sleep](#stage-4-measurements) and [12 raw runs](../reports/world-simulation-stage-4.jsonl) | LEGACY reproduced both matched Stage 3 saves after removing v6 metadata. Inactive midnight draws now use independent streams. |
 | 5 · Neighbourhood actions | 26 December 2026 | [Results and tuning](#stage-5-measurements), [14 city runs](../reports/world-simulation-stage-5.jsonl) and [240 scenario runs](../reports/world-simulation-stage-5-final.jsonl) | HYBRID adds collective work within the ring. Strategic decisions remain suspended. Both LEGACY save hashes match Stage 4 after removing v7 metadata. |
 | 6 · Strategic suburbs | 26 December 2026 | [Matched days and sleep](#stage-6-measurements) and [raw runs](../reports/world-simulation-stage-6.jsonl) | All three HYBRID levels act. The two 4,000-NPC opening days used 53–55% less process CPU than Stage 0. Same-session LEGACY controls quantify the difference in host timing. |
+| 7 · Changing suburb conditions | 26 December 2026 | [Measurements](#stage-7-measurements), [city runs](../reports/world-simulation-stage-7.jsonl) and [controlled scenarios](../reports/world-simulation-stage-7-scenarios.jsonl) | HYBRID uses local shelter and hunting decisions. Colours are derived on demand. Both 4,000-NPC first days used about half of Stage 0 CPU time. |
 
 ## Stage 1 measurements
 
@@ -504,3 +505,132 @@ $console = $engine.Replace('.exe','_console.exe')
 & $console --headless --path godot --audio-driver Dummy --script res://tests/strategic_test.gd
 & $console --headless --path godot --audio-driver Dummy --script res://tests/neighbourhood_comparison.gd
 ```
+
+## Stage 7 measurements
+
+26 December 2026. The [Original Malton runs](../reports/world-simulation-stage-7.jsonl) use the [Stage 0 procedure](#reproduction), Windows, Intel Core i5-13400F, 16 logical CPUs, Godot 4.7.2 stable .NET official ed1daf0bf and project 0.2.4 Debug. Headless with dummy audio, natural dormancy, equal survivor and zombie counts, stationary Private at 08:00. The HYBRID radii are 3, 5 and 10 and the intervals are 15 and 120 minutes. Timing excludes setup, diagnostics, save and load.
+
+### Matched opening days
+
+First HYBRID observation per population and seed for 14,400 steps. Actions include all three levels. Crossings count successful strategic walks.
+
+| Seed | NPCs | Stage 0 CPU s | Stage 6 CPU s | Stage 7 CPU s | Wall s | Planner calls | Strategic actions | Crossings | Actions | Save bytes | Load ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4815 | 1,000 | 7.5625 | 3.7344 | 3.6406 | 3.775 | 133 | 12,652 | 279 | 13,206 | 6,544,625 | 1,367 |
+| 4815 | 3,000 | 21.7188 | 10.2031 | 10.1563 | 10.588 | 721 | 37,224 | 796 | 38,652 | 9,219,576 | 1,763 |
+| 4815 | 4,000 | 29.6563 | 13.8906 | 13.8750 | 14.398 | 927 | 52,666 | 923 | 55,095 | 10,560,954 | 1,926 |
+| 23 | 1,000 | 7.3281 | 3.7656 | 3.9375 | 3.984 | 442 | 12,850 | 300 | 13,204 | 6,541,620 | 1,398 |
+| 23 | 3,000 | 21.6406 | 9.9531 | 10.2969 | 10.618 | 1,578 | 37,530 | 836 | 39,327 | 9,220,456 | 1,760 |
+| 23 | 4,000 | 29.1719 | 13.0625 | 14.0156 | 14.411 | 1,334 | 52,750 | 1,077 | 54,523 | 10,556,604 | 1,895 |
+
+At 4,000 NPCs the first days used 53.2% and 52.0% less CPU than Stage 0, respectively. Against Stage 6 the differences were −0.1% and +7.3%. Sampled peak private memory was 197.4 and 196.2 MiB. The [Stage 6 timing caveat](#opening-day) still applies.
+
+| Seed | Humans | Zombies | Dormant | Down undead | Deaths | Closed | Barricaded | Generators | Powered |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4815 | 1,998 | 626 | 1,374 | 2 | 19 | 2,865 | 48 | 90 | 55 |
+| 23 | 1,997 | 653 | 1,348 | 2 | 18 | 2,783 | 47 | 75 | 48 |
+
+The player is included in the city benchmark. The suburb reports count NPCs only. Neither opening day produced a revival or a ruin. Both runs still had fewer deaths, fewer barricades and more closed doors than Stage 0. The [Stage 6 results](#population-and-buildings-at-4000-npcs) show a similar gap.
+
+### Repetition, fallback and save migration
+
+All 11 headless cases passed the runner's invariants. Both 4,000-NPC repeats reproduced the full save hash for their seed, using 14.125 and 13.656 CPU seconds. Uncapped 0→50 AP sleep took 16.203 and 16.359 CPU seconds, or 16.771 and 16.774 wall seconds. Stage 6 recorded 15.219 and 15.250 CPU seconds. The Stage 0 seed 4815 sleep took 32.188 CPU seconds. These runs do not measure rendered pacing or UI stalls.
+
+The same-session LEGACY control for 4,000 NPCs, seed 4815, used 64.016 CPU seconds and 65.927 wall seconds. Its 291,119 planner calls, 93,295 actions and final RNG matched Stage 6. Removing the three optional building stamps and reverting the version number reproduced the archived v8 SHA-256 `60e04fb3e11d0915db57df194a8282f06bd6ddce2a68c2b87db94debda1081d2`. The v9 file grew 171 bytes. For this seed the first HYBRID day used 78.3% less CPU than the same-session control. Host timing still differs substantially from Stage 0.
+
+A migration probe loaded the retained Stage 6 v8 HYBRID day save for seed 4815 and 4,000 NPCs, SHA-256 `65c58fb52d11e9d0796e5c697b96c9ead2816c2f7f16d66852b0f8e8c2b94346`. All three new stamps were absent. After 157 more steps a v9 reload retained 45 pending strategic sites. One full day versus 7, 9,993, 40 and 4,360 steps after reload produced identical saves, SHA-256 `818b1b5829f0d590e380bcd492a501bd6fe15907f4526024fb4371a9d72d727a`. Both population audits passed.
+
+### Controlled suburb outcomes
+
+The [suburb suite](../tests/suburb_conditions_test.gd) runs the same seeded challenges under both schedulers. The [ten reports](../reports/world-simulation-stage-7-scenarios.jsonl) include the action counts and complete suburb measurements at each checkpoint. These fixtures give existing actors specific skills, AP, equipment or delays to isolate the decisions. They cannot estimate the frequency of these conditions in natural play.
+
+| Scenario | Evidence at both levels |
+| --- | --- |
+| Green defence | A builder reinforced the strength-6 entrance, returned by roof and raised the hospital above 10. The non-runner kept a VSB entry. After renewed damage the builder restored it again. A separate staffed hospital went from GREEN to YELLOW under a small attack and held. |
+| Collapse | Five attackers converged on light. A wounded defender fell after the breach. Generator destruction preceded five ransacks and ruin. Structural condition fell from 1 to 0. |
+| Grey abandonment | A hunter left a ruined hospital and crossed to visible light. A seeker and dormant body remained. Danger dropped to zero with two ruins and 12 AP of repair debt still present. |
+| Reclamation | One worker arrived from outside the suburb, spent 4 and 3 AP on the hospital and lab, used a generator and fuel and retained the toolbox. Both buildings became functional. |
+| Renewed pressure | Three hunters crossed into the recovering suburb. The classification went from GREEN to RED while structural condition stayed at 1. The group then attacked the wall. |
+
+The [paired neighbourhood comparison](../tests/neighbourhood_comparison.gd) passed all five cohort bounds across 240 runs. The mixed office now averaged 120.38 collective attacks and 3.88 deaths against 117.83 and 3.83 detailed. The defended hospital still averaged 207.96 and 2.33 against 172.92 and 1.83 detailed. The [strategic suite](../tests/strategic_test.gd) recorded 11,119 strategic actions and 1,280 crossings over 21 days on its 23×13 grid. All 50 identities were retained.
+
+### Suburb reports over ten days
+
+The [daily city summaries](../reports/world-simulation-stage-7-suburbs.jsonl) come from loading both 4,000-NPC HYBRID day saves and advancing seed 4815 by nine more days. Each 08:00 report reconciled all seven registry buckets, all 4,000 NPCs, 100 suburbs, 10,000 blocks and 5,469 buildings. The daily snapshot calculation took 153–185 ms for all 100 suburbs, excluding JSON output and the full population audit. These are diagnostic timings, outside the benchmark interval. The counts below are observations of one trajectory. They are not distribution targets.
+
+| Seed | Day | GREEN | YELLOW | ORANGE | RED | GREY | Held safehouses | Ruins | Constructors | Ransackers |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4815 | 1 | 8 | 70 | 22 | 0 | 0 | 1,295 | 0 | 0 | 0 |
+| 4815 | 3 | 6 | 39 | 51 | 4 | 0 | 1,243 | 0 | 0 | 0 |
+| 4815 | 7 | 7 | 27 | 42 | 24 | 0 | 1,140 | 0 | 0 | 0 |
+| 4815 | 9 | 2 | 31 | 36 | 31 | 0 | 1,112 | 7 | 0 | 2 |
+| 4815 | 10 | 2 | 35 | 26 | 37 | 0 | 1,093 | 10 | 1 | 3 |
+| 23 | 1 | 3 | 65 | 32 | 0 | 0 | 1,275 | 0 | 0 | 0 |
+
+By day 10, 1,498 NPC survivors remained standing. The ten ruins required 17 AP of structural repairs in total. The only standing constructor also had Free Running and a toolbox. The five standing technicians carried no syringes. None of the ten daily snapshots showed an accessible strength-10 entry, a connected refuge or a GREY suburb. A checkpoint cannot rule out short-lived changes between samples. The controlled cases show what is possible with trained actors. Longer independent cohorts are still needed to measure how often a normal opening produces sustained networks and recovery.
+
+### Stage 7 reproduction
+
+Use the engine path and imported Debug build from [Stage 0](#reproduction). The [runner](../tools/world_simulation_baseline.ps1) prints its output path. The [report script](../tests/suburb_report.gd) accepts a save path or a numeric seed for a new default-population Malton world. The last argument gives additional days. It prints one JSON object per suburb followed by a city summary at each checkpoint and leaves the input save untouched.
+
+```powershell
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -SimulationMode HYBRID -Seeds 4815,23 -Cases day
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -SimulationMode HYBRID -Seeds 4815,23 -Populations 4000 -Cases day,sleep
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -SimulationMode LEGACY -Seeds 4815 -Populations 4000 -Cases day
+$console = $engine.Replace('.exe','_console.exe')
+& $console --headless --path godot --audio-driver Dummy --script res://tests/suburb_conditions_test.gd
+& $console --headless --path godot --audio-driver Dummy --script res://tests/neighbourhood_comparison.gd
+# Set $batch to the first HYBRID summary file path, including its .jsonl suffix.
+$stem = (Resolve-Path -LiteralPath $batch).Path -replace '\.jsonl$', ''
+foreach ($seed in 4815,23) {
+    $save = Join-Path "${stem}_${seed}_4000_day" 'Malton Reborn/baseline.json'
+    $days = if ($seed -eq 4815) { 9 } else { 0 }
+    & $console --headless --path godot --audio-driver Dummy --script res://tests/suburb_report.gd -- $save $days
+}
+```
+
+### Stage 7 starting XP study
+
+26 December 2026 · [Findings and interpretation](starting-xp-balance.md) · [Daily city observations](../reports/starting-xp-daily.csv) · [Final occupation data](../reports/starting-xp-occupations.csv) · [Reclamation observations](../reports/starting-xp-reclamation.jsonl)
+
+Same Windows 10.0.26300 host, Core i5-13400F, 16 logical processors, Godot 4.7.2 stable .NET `ed1daf0bf`, Debug build and headless dummy audio as Stage 7. Concurrent headless processes recorded individual action and skill ledgers and a daily census. Their elapsed times are unsuitable for CPU or pacing comparisons. The Stage 7 runtime measurements above still apply.
+
+The normal HYBRID opening reproduced all 14 overlapping census fields on the ten seed 4815 checkpoints and the seed 23 day-one checkpoint. Day one of seed 4815 again took 55,095 HYBRID and 93,295 LEGACY NPC actions with matching final RNG states in each mode. Two HYBRID trials initially stopped when the targetable player died. The test ledger now counts those deaths and excludes the player from the NPC cohort. Both replacements matched all completed days of the interrupted runs. Five extra one-day repeats of seed 4815 matched all recorded fields.
+
+For reproduction from the repository root use the imported project and engine path from [Stage 0](#reproduction). The runner uses an isolated Godot profile per process. The Python 3.9+ reducer checks matching rosters, world RNG at entry, recipients and daily accounts. It accepts repeated trial directories only when overlapping observations agree. The full actor ledgers stay under the ignored `godot/.runtime` directory.
+
+```powershell
+$legacy = ./godot/tools/starting_xp_trials.ps1 -GodotPath $engine -Mode LEGACY
+$hybrid = ./godot/tools/starting_xp_trials.ps1 -GodotPath $engine -Mode HYBRID -Policies control,random100,random200,priority,specialists,specialists_syringe
+$folders = @($legacy[0], $hybrid[0]) -replace '^Trial directory ', ''
+python godot/tools/summarize_starting_xp.py @folders
+$console = $engine.Replace('.exe','_console.exe')
+& $console --headless --path godot --audio-driver Dummy --script res://tests/starting_xp_test.gd
+& $console --headless --path godot --audio-driver Dummy --script res://tests/starting_xp_reclamation.gd |
+    Where-Object { $_.StartsWith('{') } | Set-Content -Encoding utf8NoBOM godot/reports/starting-xp-reclamation.jsonl
+```
+
+### Staggered experience study
+
+27 December 2026 · [Analysis](experienced-city-balance.md) · [Daily cities](../reports/experienced-city-daily.csv) · [Cohorts](../reports/experienced-city-cohorts.csv) · [Weapons](../reports/experienced-city-weapons.csv)
+
+Same Stage 7 headless environment, Windows NT 10.0.26300, Core i5-13400F, Godot 4.7.2 stable .NET `ed1daf0bf`, Debug assembly, dummy audio. A stationary targetable Private, natural dormancy, original geography and 4,000 NPCs were retained. Parallel instrumented processes served as balance trials only. Their elapsed time includes observations and contention and cannot be compared with the Stage 0 CPU baseline.
+
+The 60 fresh city days and 30 supplied specialist control days matched the [previous study](#stage-7-starting-xp-study) on opening and end-of-day RNG, actions, queue, marker population, injections, held shelters, pairs and ruins. The medical controls were repeated after adding the extractor drop counter. All overlapping fields matched. The [reducer](../tools/summarize_experienced_city.py) checks opening splits and costs, attacks, XP, service checks, queues and standing populations. Original ledgers stay under `godot/.runtime`.
+
+From the repository root use the engine path and imported Debug build in [Stage 0](#reproduction). Each batch prints the directory containing its per-city ledgers.
+
+```powershell
+$legacy = ./godot/tools/starting_xp_trials.ps1 -GodotPath $engine -Mode LEGACY -Policies fresh,mixed
+$hybrid = ./godot/tools/starting_xp_trials.ps1 -GodotPath $engine -Mode HYBRID -Policies fresh,mixed,survivors,fresh_hunt,fresh_whack,mixed_whack,stock,stock_keep,stock_routes,stock_both
+$folders = @($legacy[0], $hybrid[0]) -replace '^Trial directory ', ''
+python godot/tools/summarize_experienced_city.py @folders
+$console = $engine.Replace('.exe','_console.exe')
+& $console --headless --path godot --audio-driver Dummy --script res://tests/experienced_city_test.gd
+```
+
+### Balance handoff for later stages
+
+27 December 2026 · [Open work and suggested comparisons](world-simulation-balance.md). The two studies above use the same three seeds. Repeated control trajectories are useful for checking reproducibility. Count each seed once when assessing variation across cities. Both studies report whole-city outcomes. To attribute changes to the strategic scheduler, follow actors through complete tasks, record the level of each action and keep a separate group that stays strategic throughout.
+
+This documentation pass changes no runtime behaviour and introduces no new performance measurement. Compare future scheduler changes with the [Stage 7 runs](../reports/world-simulation-stage-7.jsonl) using the [original timing procedure](#reproduction) and profile long or congested campaigns separately.
