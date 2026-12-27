@@ -26,14 +26,20 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() not in [4, 5] or not args[0].is_valid_identifier():
-		return _fail("Expected run ID, case, population, seed and optional simulation mode.")
+	if args.size() < 4 or args.size() > 7 or not args[0].is_valid_identifier():
+		return _fail("Expected run ID, case, population, seed, optional simulation, clock and sleep modes.")
 	folder = "res://.runtime/" + args[0] + "/"
 	mode = args[1]
 	npcs = int(args[2])
 	var world_seed := int(args[3])
-	var simulation_mode := args[4] if args.size() == 5 else "LEGACY"
+	var simulation_mode := args[4] if args.size() >= 5 else "LEGACY"
 	if simulation_mode not in ["LEGACY", "HYBRID"]: return _fail("Invalid simulation mode.")
+	var clock_mode := args[5] if args.size() >= 6 else "PROJECT"
+	if clock_mode not in ["PROJECT", "FIXED", "DEADLINE"]: return _fail("Invalid clock mode.")
+	if clock_mode != "PROJECT": sim.deadline_aware = clock_mode == "DEADLINE"
+	if args.size() == 7:
+		if args[6] not in ["PROJECT", "STANDARD", "ACCELERATED"]: return _fail("Invalid sleep mode.")
+		if args[6] != "PROJECT": sim.accelerated_sleep = args[6] == "ACCELERATED"
 	var level_mode := Levels.Mode.HYBRID if simulation_mode == "HYBRID" else Levels.Mode.LEGACY
 	sim.configure_simulation_levels(level_mode)
 	var rendered := DisplayServer.get_name() != "headless"
@@ -50,6 +56,7 @@ func _run() -> void:
 	var steps := minutes * C.CLOCK_STEPS_PER_MINUTE
 	var first := sim.clock_step
 	report = {"mode":mode, "simulation_mode":simulation_mode, "npcs":npcs, "seed":world_seed, "rendered":rendered,
+		"clock_mode":"DEADLINE" if sim.deadline_aware else "FIXED",
 		"engine":Engine.get_version_info().string, "cpu":OS.get_processor_name(),
 		"threads":OS.get_processor_count(), "site":sim.current_block(sim.player()).id,
 		"initial":_snapshot(sim), "player_start_ap":sim.player().ap}
@@ -78,6 +85,7 @@ func _run() -> void:
 		else:
 			error = sim.begin_rest(REST_AP) if mode == "rest" else sim.begin_sleep()
 		if not sim.resting: return _fail("Recovery rejected. " + error)
+		report.target_speed = sim.time_speed()
 	if rendered:
 		await _rendered(first, steps, started)
 	elif mode == "play":
@@ -103,7 +111,12 @@ func _run() -> void:
 		report.events_live = sim.world_events.events.size()
 	report.static_bytes = OS.get_static_memory_usage()
 	report.steps = sim.clock_step - first
+	report.skipped_steps = counters.skipped_steps
+	report.ap_grants = counters.ap_grants
+	report.achieved_speed = minutes * 1000000.0 / report.wall_us
 	report.player_end_ap = sim.player().ap
+	if counters.skipped_steps < 0 or counters.skipped_steps > steps or (not sim.deadline_aware and counters.skipped_steps):
+		return _fail("Invalid skip count.")
 	if report.steps != steps or counters.clock_steps != steps or counters.path_queries != sim.route_cache.requests:
 		return _fail("Step or route totals disagree. " + str(report))
 	if mode in ["rest", "sleep"] and (sim.resting or sim.player().ap != C.AP_CAP):
@@ -125,10 +138,11 @@ func _run() -> void:
 		"managed_ready":sim.managed_queries.is_ready(), "rng":str(sim.rng.state), "final":_snapshot(sim)})
 	if report.final.npcs != npcs or not report.final.index_ok or not report.initial.index_ok:
 		return _fail("Population or index invariant failed.")
-	if mode == "day":
+	if mode in ["day", "sleep", "rest"]:
 		if sim.save_to(SAVE) != OK: return _fail("Save failed.")
 		report.save_bytes = FileAccess.open(SAVE, FileAccess.READ).get_length()
 		report.save_sha256 = FileAccess.get_sha256(SAVE)
+	if mode == "day":
 		var loaded := Sim.new()
 		loaded.configure_simulation_levels(level_mode)
 		var load_start := Time.get_ticks_usec()

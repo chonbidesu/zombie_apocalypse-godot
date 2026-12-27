@@ -10,6 +10,7 @@ const TAG_XP = {"armoury":2,"police_department":2,"monument":2,"bank":1,"school"
 const GAME_MINUTES_PER_SECOND = 1.0
 const REST_SPEED = 8.0
 const SLEEP_SPEED = 32.0
+const ACCELERATED_SLEEP_SPEED = 64.0
 const DEATH_SPEED = 32.0
 const DAILY_REANIMATION_CHANCE = 0.20
 const GENERATOR_HP = 6

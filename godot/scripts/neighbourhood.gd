@@ -8,6 +8,10 @@ var interval_minutes: int = clampi(int(ProjectSettings.get_setting(
 		_pending.clear()
 
 
+func next_step(minute: int) -> int:
+	return _next_round(minute, minute - minute % interval_minutes + interval_minutes)
+
+
 func tick(s) -> void:
 	if s.clock_step % CONTACT_STEPS != 0: return
 	var sites: Array[int] = []

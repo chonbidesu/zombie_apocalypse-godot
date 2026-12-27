@@ -45,6 +45,8 @@ environment/defaults/default_clear_color=Color(0.055, 0.075, 0.065, 1)
 
 [simulation]
 
+clock/deadline_aware=true
+clock/accelerated_sleep=false
 levels/mode="LEGACY"
 levels/active_radius=3
 levels/active_retention_radius=5

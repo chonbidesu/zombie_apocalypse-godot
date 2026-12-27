@@ -5,7 +5,9 @@ param(
     [int[]]$Seeds = @(4815),
     [ValidateSet('day','play','rest','sleep','ui-play','ui-rest','ui-sleep')]
     [string[]]$Cases = @('day','play','rest','sleep','ui-play','ui-rest','ui-sleep'),
-    [ValidateSet('LEGACY','HYBRID')][string]$SimulationMode = 'LEGACY'
+    [ValidateSet('LEGACY','HYBRID')][string]$SimulationMode = 'LEGACY',
+    [ValidateSet('PROJECT','FIXED','DEADLINE')][string]$ClockMode = 'PROJECT',
+    [ValidateSet('PROJECT','STANDARD','ACCELERATED')][string]$SleepMode = 'PROJECT'
 )
 $ErrorActionPreference = 'Stop'
 $engine = (Resolve-Path -LiteralPath $GodotPath).Path
@@ -27,7 +29,7 @@ try {
                 $env:APPDATA = $dir
                 $env:LOCALAPPDATA = Join-Path $dir 'local'
                 $flags = if ($case -like 'ui-*') { '--disable-vsync --max-fps 60 --resolution 1536x864' } else { '--headless' }
-                $arguments = "$flags --audio-driver Dummy --log-file .runtime/$run/engine.log --script res://tests/world_simulation_baseline.gd -- $run $mode $count $seed $SimulationMode"
+                $arguments = "$flags --audio-driver Dummy --log-file .runtime/$run/engine.log --script res://tests/world_simulation_baseline.gd -- $run $mode $count $seed $SimulationMode $ClockMode $SleepMode"
                 $engineProcess = Start-Process -FilePath $engine -WorkingDirectory $project -WindowStyle Hidden -ArgumentList $arguments -PassThru
                 $timer = [Diagnostics.Stopwatch]::StartNew()
                 $ready = Join-Path $dir 'ready'
@@ -57,9 +59,9 @@ try {
                 $row | Add-Member cpu_s $cpu
                 $row | Add-Member peak_private_bytes $peak
                 $row | ConvertTo-Json -Compress -Depth 5 | Add-Content -Encoding utf8 $summary
-                Write-Output "$seed $count $case $($row.wall_us) us, $cpu CPU seconds, $($row.actions) actions"
+                Write-Output "$seed $count $case $($row.clock_mode) $($row.wall_us) us, $cpu CPU seconds, $($row.actions) actions, $($row.skipped_steps) skipped"
                 # Compare outcomes whenever both presentations were requested.
-                $outcome = $row | Select-Object steps,player_end_ap,rng,planner_calls,actions,routes,astar,ap_updates,initial,final |
+                $outcome = $row | Select-Object steps,player_end_ap,rng,planner_calls,actions,routes,astar,ap_updates,ap_grants,initial,final |
                     ConvertTo-Json -Compress -Depth 5
                 if ($outcomes.ContainsKey($mode) -and $outcomes[$mode] -ne $outcome) {
                     throw "Headless and rendered outcomes differ for $seed $count $mode. See $summary"

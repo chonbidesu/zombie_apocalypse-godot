@@ -70,6 +70,7 @@ class ProfiledSim extends Sim:
 	var _execute_usec: int
 
 	func _init() -> void:
+		deadline_aware = false # The profiler requires one sample per tick.
 		samples.resize(STEPS * Column.COUNT)
 		performance_counters = Counters.new()
 		npc_planner = planner

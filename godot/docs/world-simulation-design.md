@@ -2,11 +2,11 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed at Stage 8 · 27 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed at Stage 9 · 27 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
-One fixed-step simulation owns the entire city. LEGACY remains the default and runs utility AI citywide. HYBRID runs [individual utility turns](#stage-3--active-individual-simulation) on ACTIVE blocks, [collective work](#stage-5--neighbourhood-actions) on NEIGHBOURHOOD blocks and [suburb assessments](#stage-6--strategic-suburbs) on STRATEGIC blocks. [Deferred time](#stage-4--deferred-block-time) applies to both inactive levels. All actors remain in the roster and spatial index. Threaded recovery transfers exclusive ownership of the live simulation to the worker while the interface consumes published views.
+One [deadline-aware clock](#stage-9--deadline-aware-advancement) owns the entire city. LEGACY remains the default and runs utility AI citywide. HYBRID runs [individual utility turns](#stage-3--active-individual-simulation) on ACTIVE blocks, [collective work](#stage-5--neighbourhood-actions) on NEIGHBOURHOOD blocks and [suburb assessments](#stage-6--strategic-suburbs) on STRATEGIC blocks. [Deferred time](#stage-4--deferred-block-time) applies to both inactive levels. All actors remain in the roster and spatial index. Threaded recovery transfers exclusive ownership of the live simulation to the worker while the interface consumes published views.
 
 [World events](#stage-8--coordinated-world-events) give existing NPCs shared objectives in HYBRID. The [lifecycle audit](world-simulation-baseline.md#what-the-current-engine-owns) describes the current rules. The [dependency inventory](world-simulation-baseline.md#dependency-inventory) lists the readers, writers and caches that rely on them.
 
@@ -248,6 +248,37 @@ Both modes write `world_events` containing the ID sequence and live records. The
 
 See the [event tests](../tests/world_events_test.gd) and [measurements](world-simulation-baseline.md#stage-8-measurements) for controlled outcomes and limits. Long-term event frequency, pressure on busy sites and repeated calls still need balance evidence.
 
+## Stage 9 · Deadline-aware advancement
+
+The city still measures time in integer tenths of a game minute. [Simulation](../scripts/simulation.gd) uses the same advance policy for ordinary play, budgeted catch-up, worker recovery and exact test steps. Each iteration stops at the earliest deadline or the caller's limit. Only the **open interval** before that stop can be skipped. The clock and minute move to the last completed step, then the original `_clock_step()` handles the stop. This preserves the timestamp used when a timed activation hands a block back. No command, roll, observation or intermediate movement is estimated.
+
+### Where deadlines come from
+
+| Source | How it bounds a jump |
+| --- | --- |
+| [NPC tickets](../scripts/npc_utility/scheduler.gd) | A sorted array of absolute steps has one entry per nonempty bucket. Adding, replacing, taking, cancelling or clearing tickets updates it. Buckets retain exact equality, sorted IDs and cursor rotation. Tickets already cover offline recovery, standing, busy retries, reactions and normal utility decisions. |
+| Player | Stop at action recovery rounded up to a step, the downed player's ready minute, the rest timeout or the next tick if already eligible to wake. Every refill and action can also change speed or end recovery. |
+| Shared calendar | Always stop at the next 300-step AP grant and midnight. Identity, debt, doubled NPC sleep gains, DNA resets, dormant rolls and managed invalidation continue through the existing detailed and [deferred](#stage-4--deferred-block-time) paths. |
+| HYBRID membership | The next detail expiry can occur between whole minutes. All membership changes, promotions and cancellations take effect on the owner. |
+| Collective work | [Neighbourhood](../scripts/neighbourhood.gd) uses its next absolute interval. [Strategic](../scripts/strategic.gd) searches the ordered region offsets for the next phase, wrapping to phase zero. Both consult live short follow-ups. Empty assessments can cost a stop. |
+| [World events](../scripts/world_event_manager.gd) | The earliest review bucket covers group travel and expiration, even between assessments. A previously released group can leave one harmless stop. Other movement remains attached to individual or collective deadlines. |
+
+After expiry, the handler increments time, runs midnight, grants AP, reviews events, resolves strategic then neighbourhood work, dispatches active tickets and checks for completion. It reads the deadlines again after each stop. A newly admitted resident, earlier wake or new assignment can therefore shorten the next jump. Power, repair cost, scent, memory, hostility, speech and other absolute comparisons still use the clock at the next read. New mechanics that independently change state at a future time must bound the jump.
+
+### Recovery and ownership
+
+The wall-time adapter accounts for a whole interval at each constant rate, subtracting integer steps to avoid rounding differences between clock modes. On a speed change, only the remaining wall time gets the new rate. Budgeted recovery discards deferred time on wake. Uninterrupted slices return unused time. The logical step cap includes skipped steps, which [counters](../scripts/performance_counters.gd) also report separately. Stop and time-budget checks surround dispatches. A single busy dispatch can exceed the budget.
+
+Local utility AI stays active through rest and sleep. Contact, injury, revival and audible danger use the original rest interruption checks inside the resolver. Repeated injuries and breaches alone leave a sleeper asleep. A downed sleeper can reach full AP before standing readiness and still wait until readiness or timeout. Explicit Wake and Escape join the worker before cancellation.
+
+[SleepSimulation](../scripts/sleep_simulation.gd) retains exclusive live ownership, the 8 ms work budget and the original 1 ms idle wait. Batching idle time into longer waits increased process CPU in the rendered trial. The worker skips within elapsed time already available, including backlog. The mutex protects progress, copied views, messages, effects and counters. [Classic status](../scripts/interface.gd) takes the displayed identity and world title from that publication. The rest view also copies the mutable visit history. The UI joins before inspecting or saving live state.
+
+### Configuration and persistence
+
+* In [project.godot](../project.godot), `simulation/clock/deadline_aware` defaults to true for both level modes. Set it to false to dispatch every step. Combining that with LEGACY and standard sleep selects the citywide reference. The per-tick profiler and synthetic stress fixtures select fixed steps where they inject or sample every tick.
+* `simulation/clock/accelerated_sleep` defaults to false. Enabling it targets 64× sleep. Standard sleep and death recovery retain 32× and ordinary rest retains 8×. These are pacing targets. A busy city can run slower. Both clock settings are also available on the simulation owner before advancing.
+* Save v10 is unchanged. The index derives from actor tickets. Existing work queues, event records, detail history and clock fractions already supply the rest. No new migration is needed. As before, a load ends player recovery and restores NPC recovery. See the [paired tests](../tests/deadline_clock_test.gd), [worker comparison](../tests/threaded_sleep_test.gd) and [measurements](world-simulation-baseline.md#stage-9-measurements).
+
 ## Implemented architecture
 
 Stages 3, 5 and 6 implement decisions at all three levels. Stage 4 supplies time advancement to both inactive levels.
@@ -287,7 +318,7 @@ The [balance plan](world-simulation-balance.md) records proposed tests for strat
 
 1. How do the current settlement and promotion rules perform under sustained sieges and overlapping calls?
 2. How will any future transfer away from individual ownership preserve each actor's location, compartment, belongings, deadlines, links and observation history without double counting?
-3. Which intervals can be advanced safely without crossing a due turn, midnight, an AP grant, a player interruption or an observable signal?
+3. How much wall time do the longest indivisible dispatches take during sustained sieges and simultaneous event arrivals?
 4. Which comparisons require exact action and RNG parity, and which balance measurements will evaluate future abstraction?
 
 See the [integration risks](world-simulation-baseline.md#recommended-integration-points-and-risks) for affected functions and suggested checks. Record answers here as the relevant stages are authorized and completed.

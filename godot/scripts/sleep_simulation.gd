@@ -93,6 +93,7 @@ func _rest_view(sim: Sim, now: int) -> Dictionary:
 static func progress(sim: Sim) -> Dictionary:
 	var p := sim.player()
 	return {"clock_step": sim.clock_step, "time_text": sim.time_text(),
+		"display_name": sim.display_name(p), "world_title": sim.world_title,
 		"sleeping": sim.sleeping, "target": sim.rest_target,
 		"seed": sim.world_seed, "blocks": sim.blocks.size(), "npcs": sim.actors.size() - 1,
 		"npc_actions": int(sim.metrics.npc_actions), "ap": int(p.ap), "hp": int(p.hp),

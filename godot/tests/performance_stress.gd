@@ -113,6 +113,7 @@ class Runner extends Node:
 			_sim = Sim.new()
 		else:
 			trial = Trial.new()
+			trial.deadline_aware = false # Synthetic work injected in _clock_step.
 			trial.paced = scenario == "paced"
 			_sim = trial
 		var error: String = Fixture.start_city(_sim, seed_value, count)

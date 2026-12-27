@@ -6,6 +6,7 @@ var periodic_refresh_usec: int = 0
 var periodic_refreshes: int = 0
 var simulation_usec: int = 0
 var clock_steps: int = 0
+var skipped_steps: int = 0
 var backlog_steps: int = 0
 var decision_usec: int = 0
 var decisions: int = 0
@@ -20,6 +21,7 @@ var forced_path_usec: int = 0
 func add_simulation(other: RefCounted) -> void:
 	simulation_usec += other.simulation_usec
 	clock_steps += other.clock_steps
+	skipped_steps += other.skipped_steps
 	decision_usec += other.decision_usec
 	decisions += other.decisions
 	path_queries += other.path_queries
@@ -36,6 +38,7 @@ func reset() -> void:
 	periodic_refreshes = 0
 	simulation_usec = 0
 	clock_steps = 0
+	skipped_steps = 0
 	backlog_steps = 0
 	decision_usec = 0
 	decisions = 0

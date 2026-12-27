@@ -14,6 +14,10 @@ class RecordingSim extends Sim:
 	var interrupt_at: int = -1
 	var worker_ticks: int
 
+	func _next_clock_step(limit: int) -> int:
+		if interrupt_at > clock_step: limit = mini(limit, interrupt_at)
+		return super._next_clock_step(limit)
+
 	func _clock_step() -> void:
 		super._clock_step()
 		if not Thread.is_main_thread(): worker_ticks += 1
@@ -37,10 +41,12 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var baseline := RecordingSim.new()
+	baseline.deadline_aware = false
 	baseline.configure_simulation_levels(Levels.Mode.HYBRID)
 	baseline.planning_batch.thread_limit = 0
 	baseline.managed_queries.enabled = false
 	var threaded := RecordingSim.new()
+	threaded.deadline_aware = true
 	threaded.configure_simulation_levels(Levels.Mode.HYBRID)
 	threaded.planning_batch.thread_limit = 4
 	for sim in [baseline, threaded]:
@@ -71,8 +77,9 @@ func _run() -> void:
 	game._advance_session(0.016)
 	_check(game._sleep_sim.is_started() and not local_map.is_visible_in_tree(), "Sleep starts the worker and hides the map.")
 	if not await _wait_for_wake(game): return
-	_check(threaded.worker_ticks == 3600 and threaded.clock_step == baseline.clock_step and threaded.clock_fraction == 0.0,
-		"The worker executes all 3,600 ticks and stops on the same AP boundary.")
+	var skipped := threaded.performance_counters.skipped_steps
+	_check(skipped > 0 and threaded.worker_ticks + skipped == 3600 and threaded.clock_step == baseline.clock_step
+		and threaded.clock_fraction == 0.0, "Worker dispatches and skips account for all 3,600 steps to the exact AP boundary.")
 	_check(not threaded.actions.is_empty() and threaded.actions == baseline.actions,
 		"Every ordered NPC action matches, including its tick, actor, command, target and arguments.")
 	_check(threaded.population_errors().is_empty() and baseline.population_errors().is_empty()
@@ -219,7 +226,7 @@ func _check_threaded_rest() -> void:
 	sim.player().ap = 20
 	game.begin_rest(1)
 	game._advance_session(0.0)
-	var first: int = sim.clock_step
+	var first: int = game.recovery_progress().clock_step
 	var first_clock: String = game.clock_label.text
 	var started: int = Time.get_ticks_usec()
 	game.set_process(true)

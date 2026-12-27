@@ -54,6 +54,13 @@ func cancel(site: int) -> void:
 	_pending.erase(site)
 
 
+## Both assessments and follow-ups fall on whole minutes. Consult the live
+## queue so promotions, interval changes and restored work apply immediately.
+func _next_round(minute: int, assessment: int) -> int:
+	if _pending.is_empty() or assessment == minute + 1: return assessment * CONTACT_STEPS
+	return mini(assessment * CONTACT_STEPS, _pending.values().min())
+
+
 # Targets include people who are asleep or too busy to help. Workers are a
 # subset and can fill several roles, but can commit only once per round.
 class Pool:

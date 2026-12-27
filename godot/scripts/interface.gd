@@ -390,8 +390,9 @@ func _receive_sleep_update(update_ui: bool = true) -> void:
 func _create_recovery_view() -> void:
  _recovery_view = Sim.new()
  for property: String in ["width", "height", "world_mode", "world_title", "world_seed", "world_config",
-  "complex_bounds", "visited_neighbourhoods", "geography_source", "rest_target", "minute", "clock_step", "clock_fraction"]:
+  "complex_bounds", "geography_source", "rest_target", "minute", "clock_step", "clock_fraction"]:
   _recovery_view.set(property, sim.get(property))
+ _recovery_view.visited_neighbourhoods = sim.visited_neighbourhoods.duplicate()
  _recovery_view.blocks = sim.blocks.duplicate(true)
  _recovery_view.actors = sim.actors.duplicate(true)
  _recovery_view.messages = []
@@ -800,7 +801,7 @@ func _render_classic_interface() -> void:
  clock.name = "ClassicClock"
  _classic_minimap(layer,p,in_dark)
  rect(layer,Rect2(left_x,584,left_width,78),CLASSIC_INSET,CLASSIC_BORDER)
- var status := label(layer,_classic_status_text(p.hp,sim.max_hp(p),p.xp,p.ap),Rect2(left_x+8,591,left_width-16,47),17,CLASSIC_INK)
+ var status := label(layer,_classic_status_text(sim.display_name(p),p.hp,sim.max_hp(p),p.xp,p.ap),Rect2(left_x+8,591,left_width-16,47),17,CLASSIC_INK)
  status.name = "ClassicStatus"
  status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
  var timing := label(layer,_classic_timing_text(),Rect2(left_x+8,640,left_width-16,18),13,CLASSIC_MUTED)
@@ -1045,7 +1046,7 @@ func _update_classic_interface(layer: Control) -> void:
  var load := layer.get_node_or_null("ClassicEncumbrance") as Label
  var events := layer.get_node_or_null("ClassicEvents") as RichTextLabel
  if clock != null: clock.text = "%s   ·   %s" % [sim.time_text(),sim.world_title]
- if status != null: status.text = _classic_status_text(p.hp,sim.max_hp(p),p.xp,p.ap)
+ if status != null: status.text = _classic_status_text(sim.display_name(p),p.hp,sim.max_hp(p),p.xp,p.ap)
  if location != null:
   var description := _classic_location_bbcode(p)
   if location.text != description: location.text = description
@@ -1060,12 +1061,12 @@ func _update_classic_sleep_progress(progress: Dictionary) -> void:
  var clock := layer.get_node_or_null("ClassicClock") as Label
  var timing := layer.get_node_or_null("ClassicTiming") as Label
  if status != null:
-  status.text = _classic_status_text(progress.hp,progress.max_hp,progress.xp,progress.ap)
- if clock != null: clock.text = "%s   ·   %s" % [str(progress.time_text),sim.world_title]
+  status.text = _classic_status_text(progress.display_name,progress.hp,progress.max_hp,progress.xp,progress.ap)
+ if clock != null: clock.text = "%s   ·   %s" % [str(progress.time_text),progress.world_title]
  if timing != null: timing.text = _sleep_timing_text(progress.ap)
 
-func _classic_status_text(hp: int, max_hp: int, xp: int, ap: int) -> String:
- return "You are %s. You have %d/%d HP, %d XP and %d AP remaining." % [sim.display_name(sim.player()),hp,max_hp,xp,ap]
+func _classic_status_text(player_name: String, hp: int, max_hp: int, xp: int, ap: int) -> String:
+ return "You are %s. You have %d/%d HP, %d XP and %d AP remaining." % [player_name,hp,max_hp,xp,ap]
 
 func _classic_timing_text() -> String:
  var timing: String = _timing_text()
@@ -1518,7 +1519,7 @@ func _classic_rest() -> void:
  else: begin_rest(10)
 
 func _classic_sleep() -> void:
- if sim.sleeping: _cancel_recovery()
+ if recovery_progress().sleeping: _cancel_recovery()
  else: begin_sleep()
 
 func _classic_pause() -> void:

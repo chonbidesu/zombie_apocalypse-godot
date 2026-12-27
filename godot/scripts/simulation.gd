@@ -76,6 +76,8 @@ var messages: Array = []
 var minute: int = 480
 var clock_step: int = 4800
 var clock_fraction: float = 0.0
+var deadline_aware: bool = ProjectSettings.get_setting("simulation/clock/deadline_aware", true)
+var accelerated_sleep: bool = ProjectSettings.get_setting("simulation/clock/accelerated_sleep", false)
 var resting: bool = false
 var sleeping: bool = false
 var sleep_damage_hits: int = 0
@@ -1749,20 +1751,30 @@ func _elapse(real_seconds: float, budget_usec: int, stop_requested: Callable = C
  var started: int = Time.get_ticks_usec() if performance_counters != null or budget_usec > 0 else 0
  var start_step: int = clock_step
  var budgeted_recovery: bool = budget_usec > 0 and resting
- # Recompute the speed per tick. Budgeted recovery drops unspent time on wake,
+ # Recompute the speed at each deadline. Budgeted recovery drops unspent time on wake,
  # since it may include time deferred from earlier accelerated frames.
- var remaining = real_seconds
+ var remaining := real_seconds
+ var rate := 0.0
+ var segment_start := start_step
+ var segment_steps := 0.0
  while remaining > 0.000000001:
   if stop_requested.is_valid() and stop_requested.call(): break
-  var rate = C.GAME_MINUTES_PER_SECOND*C.CLOCK_STEPS_PER_MINUTE*time_speed()
-  var until_step = (1.0-clock_fraction)/rate
-  if remaining+0.000000001 < until_step:
-   clock_fraction += remaining*rate
+  var current_rate := C.GAME_MINUTES_PER_SECOND*C.CLOCK_STEPS_PER_MINUTE*time_speed()
+  # Subtract integer steps from one constant-rate interval. Repeatedly
+  # subtracting tick durations made the saved fraction depend on the skips.
+  if rate != current_rate:
+   rate = current_rate
+   segment_start = clock_step
+   segment_steps = clock_fraction+remaining*rate
+  var limit := segment_start+floori(segment_steps+0.000000001*rate)
+  if limit <= clock_step:
+   clock_fraction = segment_steps-(clock_step-segment_start)
    remaining = 0.0
    break
-  remaining = maxf(0.0,remaining-until_step)
+  var step := _next_clock_step(limit)
+  remaining = maxf(0.0,(segment_steps-(step-segment_start))/rate)
   clock_fraction = 0.0
-  _clock_step()
+  _dispatch_step(step)
   if budgeted_recovery and not resting:
    remaining = 0.0
    break
@@ -1778,7 +1790,8 @@ func advance(minutes: int) -> void:
 func advance_steps(steps: int) -> void:
  var started: int = Time.get_ticks_usec() if performance_counters != null else 0
  var start_step: int = clock_step
- for i in range(steps): _clock_step()
+ var target := start_step+steps
+ while clock_step < target: _dispatch_step(_next_clock_step(target))
  _record_advance(started,start_step)
 
 func advance_budgeted(target_step: int, budget_usec: int, max_steps: int) -> int:
@@ -1786,7 +1799,7 @@ func advance_budgeted(target_step: int, budget_usec: int, max_steps: int) -> int
  var start_step: int = clock_step
  var last_step: int = mini(target_step,start_step+max_steps)
  while clock_step < last_step:
-  _clock_step()
+  _dispatch_step(_next_clock_step(last_step))
   if Time.get_ticks_usec()-started >= budget_usec: break
  _record_advance(started,start_step)
  return maxi(0,target_step-clock_step)
@@ -1795,6 +1808,45 @@ func _record_advance(started: int, start_step: int) -> void:
  if performance_counters == null: return
  performance_counters.simulation_usec += Time.get_ticks_usec()-started
  performance_counters.clock_steps += clock_step-start_step
+
+## No actions, RNG or changes of speed can occur in the open interval.
+## Ask again after every dispatch: an action can replace any later deadline.
+func _next_clock_step(limit: int) -> int:
+ var first := clock_step+1
+ if not deadline_aware or limit <= first: return first
+ var ticket: int = npc_schedule.next_after(clock_step)
+ if ticket == first: return first
+ if ticket > 0: limit = mini(limit,ticket)
+ limit = mini(limit,(clock_step/NpcGate.AP_INTERVAL_STEPS+1)*NpcGate.AP_INTERVAL_STEPS)
+ limit = mini(limit,(clock_step/DAY_STEPS+1)*DAY_STEPS)
+ var p := player()
+ if p.busy_until > now():
+  limit = mini(limit,ceili(p.busy_until*C.CLOCK_STEPS_PER_MINUTE))
+ if p.down and minute < p.ready_at:
+  limit = mini(limit,int(p.ready_at)*C.CLOCK_STEPS_PER_MINUTE)
+ if resting:
+  if _rest_complete(): return first
+  limit = mini(limit,rest_end_step)
+ if simulation_levels != null:
+  var expiry := simulation_levels.next_expiry_step
+  if expiry != -1: limit = mini(limit,expiry)
+  # All collective rounds and event reviews are whole-minute work.
+  var next_minute := (minute+1)*C.CLOCK_STEPS_PER_MINUTE
+  if limit > next_minute: limit = mini(limit,strategic.next_step(minute))
+  if limit > next_minute: limit = mini(limit,neighbourhood.next_step(minute))
+  if limit > next_minute:
+   var event_step := world_events.next_step()
+   if event_step != -1: limit = mini(limit,event_step)
+ return maxi(first,limit)
+
+func _dispatch_step(step: int) -> void:
+ var skipped := step-clock_step-1
+ if skipped > 0:
+  # Expiring detail must see the last completed step, including its minute.
+  clock_step = step-1
+  minute = clock_step/C.CLOCK_STEPS_PER_MINUTE
+  if performance_counters != null: performance_counters.skipped_steps += skipped
+ _clock_step()
 
 func _clock_step() -> void:
  # Expiry transfers ownership through the last completed step. The new owner
@@ -1884,8 +1936,12 @@ func _clock_step() -> void:
  managed_queries.finish_tick(decisions)
  managed_queries.active = false
  managed_queries.planning_active = false
- if resting and ((player().ap >= rest_target and (not player().down or minute >= player().ready_at)) or clock_step >= rest_end_step):
+ if resting and _rest_complete():
   stop_rest(("You awaken rested. " if sleeping else "Rest complete. ")+"%d AP available." % player().ap)
+
+func _rest_complete() -> bool:
+ var p := player()
+ return (p.ap >= rest_target and (not p.down or minute >= p.ready_at)) or clock_step >= rest_end_step
 
 func _collective_work() -> void:
  strategic.tick(self)
@@ -2555,7 +2611,7 @@ func location_description(a: Dictionary) -> String:
 
 func time_speed() -> float:
  var p = player()
- if sleeping: return C.SLEEP_SPEED
+ if sleeping: return C.ACCELERATED_SLEEP_SPEED if accelerated_sleep else C.SLEEP_SPEED
  if p.down and (p.ap < 1 or minute < p.ready_at): return C.DEATH_SPEED
  return C.REST_SPEED if resting else 1.0
 

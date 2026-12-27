@@ -2,12 +2,27 @@ extends RefCounted
 
 var _buckets: Dictionary[int, Array] = {}
 var _due: Dictionary[int, int] = {}
+# One sorted entry per nonempty bucket, independent of its actor ordering.
+var _steps := PackedInt64Array()
 const EMPTY: Array = []
 
 
 func clear() -> void:
 	_buckets.clear()
 	_due.clear()
+	_steps.clear()
+
+
+func next_after(step: int) -> int:
+	if _steps.is_empty(): return -1
+	if _steps[0] > step: return _steps[0]
+	var index := _steps.bsearch(step + 1)
+	return _steps[index] if index < _steps.size() else -1
+
+
+func _remove_bucket(step: int) -> void:
+	_buckets.erase(step)
+	_steps.remove_at(_steps.bsearch(step))
 
 
 func due_step(actor_id: int) -> int:
@@ -19,7 +34,7 @@ func cancel(actor_id: int) -> void:
 	if step < 0: return
 	var bucket := _buckets[step]
 	bucket.erase(actor_id)
-	if bucket.is_empty(): _buckets.erase(step)
+	if bucket.is_empty(): _remove_bucket(step)
 	_due.erase(actor_id)
 
 
@@ -41,13 +56,14 @@ func add(actor_id: int, due_step: int) -> void:
 		_buckets[due_step].append(actor_id)
 	else:
 		_buckets[due_step] = [actor_id]
+		_steps.insert(_steps.bsearch(due_step), due_step)
 
 
 func take(step: int) -> Array:
 	if not _buckets.has(step):
 		return EMPTY
 	var bucket: Array = _buckets[step]
-	_buckets.erase(step)
+	_remove_bucket(step)
 	for actor_id: int in bucket: _due.erase(actor_id)
 	bucket.sort()
 	return bucket

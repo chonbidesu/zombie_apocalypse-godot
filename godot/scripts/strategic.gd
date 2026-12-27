@@ -42,6 +42,14 @@ func _schedule() -> void:
 		_phases[offset].append(id)
 
 
+func next_step(minute: int) -> int:
+	# Offsets are sorted by region ID. Phase zero starts the next interval.
+	var phase := minute % interval_minutes
+	var index_after := _offsets.bsearch(phase + 1)
+	var offset := _offsets[index_after] if index_after < _offsets.size() else interval_minutes
+	return _next_round(minute, minute - phase + offset)
+
+
 func tick(s) -> void:
 	if s.clock_step % CONTACT_STEPS != 0: return
 	var extra: Dictionary = s.world_events.tick(s)

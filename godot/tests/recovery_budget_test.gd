@@ -9,6 +9,9 @@ class RecordingSim extends Sim:
 	var last_budget_usec: int
 	var interrupt_next_tick: bool
 
+	func _next_clock_step(limit: int) -> int:
+		return clock_step + 1 if interrupt_next_tick else super._next_clock_step(limit)
+
 	func elapse_budgeted(real_seconds: float, budget_usec: int) -> float:
 		last_budget_usec = budget_usec
 		return super.elapse_budgeted(real_seconds, budget_usec)

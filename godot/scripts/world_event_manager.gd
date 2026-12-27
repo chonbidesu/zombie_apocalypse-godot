@@ -166,6 +166,12 @@ func _change(s, e: Event, kind: String, goal: int) -> void:
 	_phase(s, e)
 
 
+## Reviews, travel and expiry share at most one bucket per minute over
+## the next review interval. Early ends can cause one harmless empty stop.
+func next_step() -> int:
+	return -1 if _due.is_empty() else _due.keys().min()
+
+
 ## Called before the strategic site snapshot. An event does not accrue
 ## missed turns. Neighbourhood and ACTIVE actors keep their own schedules.
 func tick(s) -> Dictionary:

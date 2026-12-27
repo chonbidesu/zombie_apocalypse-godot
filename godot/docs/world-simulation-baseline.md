@@ -23,6 +23,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | 6 · Strategic suburbs | 26 December 2026 | [Matched days and sleep](#stage-6-measurements) and [raw runs](../reports/world-simulation-stage-6.jsonl) | All three HYBRID levels act. The two 4,000-NPC opening days used 53–55% less process CPU than Stage 0. Same-session LEGACY controls quantify the difference in host timing. |
 | 7 · Changing suburb conditions | 26 December 2026 | [Measurements](#stage-7-measurements), [city runs](../reports/world-simulation-stage-7.jsonl) and [controlled scenarios](../reports/world-simulation-stage-7-scenarios.jsonl) | HYBRID uses local shelter and hunting decisions. Colours are derived on demand. Both 4,000-NPC first days used about half of Stage 0 CPU time. |
 | 8 · Coordinated world events | 27 December 2026 | [Measurements](#stage-8-measurements) and [11 raw cases](../reports/world-simulation-stage-8.jsonl) | Both 4,000-NPC HYBRID repeats reproduced each seed's full save. The LEGACY control reproduced Stage 7 after removing v10 metadata. Host timings varied considerably. |
+| 9 · Deadline-aware advancement | 27 December 2026 | [Matched clocks and recovery](#stage-9-measurements), [raw runs](../reports/world-simulation-stage-9.jsonl) and [polling trials](../reports/world-simulation-stage-9-polling.jsonl) | HYBRID skipped 82–84% of uncapped sleep steps at 4,000 NPCs. Standard rendered sleep still took about 47 seconds. The optional 64× target took 23.52 seconds with the same final save. |
 
 ## Stage 1 measurements
 
@@ -683,3 +684,71 @@ $console = $engine.Replace('.exe','_console.exe')
 & $console --headless --path godot --audio-driver Dummy --script res://tests/world_events_test.gd
 & $console --headless --path godot --audio-driver Dummy --script res://tests/neighbourhood_comparison.gd
 ```
+
+## Stage 9 measurements
+
+27 December 2026 · [Raw results](../reports/world-simulation-stage-9.jsonl) · [Clock design](world-simulation-design.md#stage-9--deadline-aware-advancement) · [Controlled comparisons](../tests/deadline_clock_test.gd)
+
+Windows, Core i5-13400F, 16 logical CPUs, Godot 4.7.2 stable .NET official ed1daf0bf, project 0.2.4 Debug. These runs use the [Stage 0 protocol](#reproduction) with Original Malton, natural dormancy, equal starting sides, a stationary Private, 08:00 start and dummy audio. HYBRID used radii 3/5/10, neighbourhood and strategic periods of 15 and 120 minutes and 15-minute event reviews. The fixed control dispatches every step with the same level settings. Each process ran separately. All CPU measurements cover the process across threads. Setup, census, save hashing and warm load fall outside the timed interval.
+
+### Uncapped throughput
+
+The [probe](../tests/world_simulation_baseline.gd) advances exactly 14,400 steps for a day, 15,000 for 0→50 AP sleep and 3,000 for 40→50 AP rest. Throughput is simulated minutes divided by wall seconds, with no pacing. A skipped step advances the clock without calling the step handler. The fixed control skips zero. Logical step counts include both dispatches and skips.
+
+Each paired cell gives fixed / deadline results. The first six comparisons use 4,000 NPCs in HYBRID. The rest row uses the last consecutive pair. The sparse run isolates empty steps, and the final row checks the default LEGACY level mode.
+
+| Workload | Seed | Wall s | CPU s | Achieved × | Skips | NPC actions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Day | 4815 | 15.100 / 14.768 | 14.578 / 14.531 | 95.36 / 97.51 | 12,149 | 54,384 |
+| Day | 23 | 7.455 / 7.557 | 7.469 / 7.469 | 193.16 / 190.54 | 11,815 | 54,826 |
+| Sleep | 4815 | 17.321 / 16.918 | 16.766 / 16.422 | 86.60 / 88.66 | 12,638 | 56,650 |
+| Sleep repeat | 4815 | 8.746 / 8.695 | 8.703 / 8.578 | 171.51 / 172.51 | 12,638 | 56,650 |
+| Sleep | 23 | 8.695 / 8.634 | 8.656 / 8.531 | 172.52 / 173.73 | 12,309 | 57,333 |
+| Rest | 4815 | 2.253 / 2.226 | 2.266 / 2.188 | 133.15 / 134.80 | 2,517 | 15,962 |
+| Day, 2 NPCs | 4815 | 0.0467 / 0.0146 | 0.031 / 0.047 | 30,821 / 98,969 | 13,200 | 35 |
+| Day, LEGACY 1,000 NPCs | 4815 | 7.687 / 7.865 | 7.641 / 7.797 | 187.32 / 183.08 | 929 | 21,948 |
+
+All 24 main runs across seven matched workloads passed. Within each workload the clocks, presentations and repeats produced byte-identical saves, equal RNG, AP counts, event activity, actions, route counts and population audits. The two 4,000-NPC day hashes reproduce [Stage 8](#stage-8-measurements) exactly. The LEGACY day produced the same 72,719 planner calls and 21,948 actions as Stage 0. The new index adds no saved fields.
+
+At 4,000 NPCs maximum observed deadline throughput was 190.54× for a day and 173.73× for full sleep. The slower opening sleep still exceeded 64×. Skipping 82–84% of logical steps saved 0.6–2.3% of uncapped sleep wall time in these pairs. Most work remains inside actual turns and collective actions. The two-NPC day shows a larger effect on elapsed time, though its duration is too short for meaningful sampled process CPU. The dense LEGACY case was slightly slower. Seed 4815 sleep nearly doubled in speed on both clocks between batches. Earlier rest observations were 2.213 seconds fixed and 4.481 seconds deadline in separate batches. Host variation exceeds the small differences between busy clocks. The opening samples do not predict late-game performance or demonstrate a consistent CPU improvement.
+
+### Player-facing recovery
+
+The rendered runs used the actual gameplay scene, Modern interface, threaded recovery, GeForce RTX 4060, OpenGL Compatibility, 1536×864, VSync off and a 60 FPS cap. Measurements include entry, handoff and the final presentation interval. All runs below used HYBRID, seed 4815 and 4,000 NPCs.
+
+| Clock and target | Wall s | CPU s | Achieved | Skips | Frame p99 ms | Worst ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Fixed sleep 32× | 47.050 | 33.109 | 31.88× | 0 | 17.00 | 118.55 |
+| Fixed sleep 32× repeat | 47.008 | 33.063 | 31.91× | 0 | 17.04 | 93.89 |
+| Deadline sleep 32× | 46.955 | 9.609 | 31.95× | 2,000 | 16.75 | 73.79 |
+| Deadline sleep 32× repeat | 46.966 | 25.031 | 31.94× | 1,950 | 16.73 | 67.74 |
+| Deadline sleep 64× | 23.519 | 5.406 | 63.78× | 6,607 | 16.70 | 69.67 |
+| Deadline rest 8× | 37.653 | 11.047 | 7.97× | 6 | 16.85 | 102.99 |
+
+Each sleep finished with 56,650 NPC actions, 987 planner calls, 43,105 AP grants, 28 live events and the same full save as uncapped sleep (SHA-256 `02baebc9dbebdc58115e2d4fa1bbad2093054c4edd7851f96ab55dd48b5f6d68`). The 32× pacing floor is 46.875 seconds, close to Stage 0's 46.96 seconds. At 64× it is 23.4375 seconds. The accelerated option changes wall pacing alone. A worker that is caught up often has only a fraction of one tick available, especially at 8×. This explains why actual skips depend on presentation and the cost of preceding work.
+
+Two [discarded polling trials](../reports/world-simulation-stage-9-polling.jsonl) let more idle time accumulate. Waiting 8 ms after catching up used 36.61–38.08 CPU seconds at 32×. Polling every millisecond until 8 ms had elapsed since the start of the slice used 37.67–38.88. Both skipped over 10,000 steps per sleep. The original 1 ms wait was retained for responsiveness and lower observed CPU. The two fixed controls used that original wait. The first control and initial pacing trials preceded a fractional-time precision fix. The second control and final deadline captures include it. All matching saves agree. The large variation even between repeats limits attribution of CPU differences to the clock.
+
+### Stage 9 reproduction and checks
+
+Use the imported .NET Debug project and `$engine` from [Stage 0](#reproduction). The [runner](../tools/world_simulation_baseline.ps1) accepts independent clock and sleep overrides. These commands reproduce the main workloads, grouped by clock for convenience. Run each process alone. Compare `save_sha256` by level mode, population, seed and workload across the printed JSONL files. Raw rows preserve capture order. The first seed used fixed then deadline for uncapped sleep and day, with the order reversed for seed 23 and the seed 4815 recovery repeat.
+
+```powershell
+$runner = './godot/tools/world_simulation_baseline.ps1'
+$city = @{GodotPath=$engine; SimulationMode='HYBRID'; Populations=4000}
+foreach ($clock in 'FIXED','DEADLINE') {
+    & $runner @city -ClockMode $clock -Seeds 4815,23 -Cases sleep,day
+    & $runner @city -ClockMode $clock -Seeds 4815 -Cases rest,ui-sleep
+    & $runner @city -ClockMode $clock -Seeds 4815 -Cases rest,sleep,ui-sleep
+    & $runner -GodotPath $engine -SimulationMode HYBRID -ClockMode $clock -Populations 2 -Seeds 4815 -Cases day
+    & $runner -GodotPath $engine -SimulationMode LEGACY -ClockMode $clock -Populations 1000 -Seeds 4815 -Cases day
+}
+& $runner @city -ClockMode DEADLINE -Seeds 4815 -Cases ui-rest
+& $runner @city -ClockMode DEADLINE -SleepMode ACCELERATED -Seeds 4815 -Cases ui-sleep
+$console = $engine.Replace('.exe','_console.exe')
+foreach ($suite in 'deadline_clock_test','threaded_sleep_test','recovery_budget_test','neighbourhood_comparison') {
+    & $console --headless --path godot --audio-driver Dummy --max-fps 60 --script "res://tests/$suite.gd"
+}
+```
+
+The 44 earlier regression scripts and [106 new checks](../tests/deadline_clock_test.gd) passed. The [threaded test](../tests/threaded_sleep_test.gd) matched 11,053 ordered actions between fixed foreground and deadline worker with all 3,600 steps accounted for. The [240 neighbourhood observations](../tests/neighbourhood_comparison.gd) matched the retained Stage 8 run after excluding wall time. Controlled comparisons include interruption, local combat, AP debt, standing, death speed changes, manual wake, repeated sleep, midnight and timed demotion, work and event deadlines and saved fractions. Synthetic interrupt fixtures explicitly declare their injected deadlines. Per-tick profiling and injected stress turns use the fixed clock.
