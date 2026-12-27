@@ -657,7 +657,14 @@ func _supply_turn(s, a: Dictionary, here: Dictionary, danger: float, competing: 
 
 
 func _service_revive_point(s, a: Dictionary, here: Dictionary) -> bool:
-	if a.ap < 12 or not s.has_skill(a, "lab_experience") or s.item_kind(a, "syringe").is_empty(): return false
+	var best := service_target(s, a)
+	if best.is_empty(): return false
+	if here.id != best.id: return AI.go(s, a, best)
+	return a.inside and s._try(a, "leave")
+
+
+func service_target(s, a: Dictionary) -> Dictionary:
+	if a.ap < 12 or not s.has_skill(a, "lab_experience") or s.item_kind(a, "syringe").is_empty(): return {}
 	var can_sample: bool = s.has_skill(a,"necro_employment") and not s.item_kind(a,"dna_extractor").is_empty()
 	var best: Dictionary = {}
 	var distance: int = 7
@@ -672,9 +679,7 @@ func _service_revive_point(s, a: Dictionary, here: Dictionary) -> bool:
 			can_sample and not t.down and t.tagged_until <= s.minute))): continue
 		best = site
 		distance = d
-	if best.is_empty(): return false
-	if here.id != best.id: return AI.go(s, a, best)
-	return a.inside and s._try(a, "leave")
+	return best
 
 
 func _seek_revival(s, a: Dictionary, here: Dictionary) -> int:

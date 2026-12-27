@@ -116,6 +116,7 @@ static func perform(s,a: Dictionary, command: String, target: int, data: Diction
    return "%s %s into the street!" % [s.action_phrase(a,"drag","drags"),s.display_name(s.actors[target])] if narrate else ""
   "groan","bellow","flare":
    var radius = 10 if command == "bellow" else 6
+   var listeners: Array[int] = []
    if command == "flare":
     s.consume(a,s.action_item(a,"flare_gun",data))
     radius = 14
@@ -134,8 +135,10 @@ static func perform(s,a: Dictionary, command: String, target: int, data: Diction
       other.memory = b.id
       other.memory_until = s.minute+90
       other.npc_signal = "groan"
+      if s.simulation_levels != null and command != "flare" and id > 0: listeners.append(id)
       if s.simulation_levels != null: s.retain_call_listener(other,other.memory_until)
       s.wake_npc(other)
+   if not listeners.is_empty(): s.world_events.heard(s,command,b.id,listeners)
    return "%s %s over the neighbourhood, calling attention to %s." % [s.action_phrase(a,"send","sends"),"a red flare" if command == "flare" else ("a thunderous bellow" if command == "bellow" else "a feeding groan"),b.name] if narrate else ""
   "gesture":
    if target >= 0:

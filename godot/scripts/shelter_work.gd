@@ -30,8 +30,17 @@ static func maintain_entry(s, a: Dictionary, here: Dictionary) -> bool:
 
 
 static func reclaim(s, a: Dictionary, here: Dictionary, services_only := false) -> bool:
-	if a.supply_goal >= 0 or a.hp <= 22 or a.infected or a.ap < 12: return false
-	if a.inside and (a.ap < 20 or here.ruin > 0 or not s.has_skill(a, "construction")): return false
+	var best := reclaim_target(s, a, here, services_only)
+	if best.is_empty(): return false
+	if here.id != best.id: return AI.go(s, a, best)
+	if not s._try(a, "enter"): return false
+	a.home = here.id
+	return true
+
+
+static func reclaim_target(s, a: Dictionary, here: Dictionary, services_only := false) -> Dictionary:
+	if a.supply_goal >= 0 or a.hp <= 22 or a.infected or a.ap < 12: return {}
+	if a.inside and (a.ap < 20 or here.ruin > 0 or not s.has_skill(a, "construction")): return {}
 	var best: Dictionary = {}
 	var score := 0
 	for site: Dictionary in s.npc_local_sites(a):
@@ -56,8 +65,4 @@ static func reclaim(s, a: Dictionary, here: Dictionary, services_only := false) 
 		if value > score:
 			score = value
 			best = site
-	if best.is_empty(): return false
-	if here.id != best.id: return AI.go(s, a, best)
-	if not s._try(a, "enter"): return false
-	a.home = here.id
-	return true
+	return best

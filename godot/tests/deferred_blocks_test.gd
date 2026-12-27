@@ -157,8 +157,12 @@ func _continuation() -> void:
 			"Fallback settles outstanding effects before citywide scheduling")
 		sim.advance_steps(DAY)
 		sim.retain_simulation_detail(FAR, 50)
+		# A day's coordinated travel can leave only sleepers at FAR.
+		# Also exercise promotion wherever its first resident actually went.
+		sim.retain_simulation_detail(sim.current_block(sim.actors[1]).id, 50)
 		sim.advance_steps(60)
 	_check(s.actors == loaded.actors and s.rng.state == loaded.rng.state and not s.turns.is_empty()
+		and s.world_events.data() == loaded.world_events.data()
 		and s.turns == loaded.turns and loaded.population_errors().is_empty(), "Continuation matches through midnight, promotion and expiry")
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	var original := loaded.player()

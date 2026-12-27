@@ -44,8 +44,9 @@ func _schedule() -> void:
 
 func tick(s) -> void:
 	if s.clock_step % CONTACT_STEPS != 0: return
+	var extra: Dictionary = s.world_events.tick(s)
 	var phase: int = s.minute % interval_minutes
-	if not _phases.has(phase) and _pending.is_empty(): return
+	if not _phases.has(phase) and _pending.is_empty() and extra.is_empty(): return
 	var due: Array[int] = []
 	for site in _pending:
 		if _pending[site] == s.clock_step: due.append(site)
@@ -56,6 +57,12 @@ func tick(s) -> void:
 		for site in region.occupied:
 			if s.simulation_levels.level_at(site) == _level and not _pending.has(site):
 				due.append(site)
+	# A group can request a round at its actual position between assessments.
+	# Coalesce with ordinary work, including an existing cooldown follow-up.
+	if not extra.is_empty():
+		for site in due: extra.erase(site)
+		for site in extra:
+			if not _pending.has(site): due.append(site)
 	# Snapshot sites before the first move. A new arrival in another assessed
 	# block is still subject to its cooldown, including across region borders.
 	due.sort()
@@ -78,6 +85,14 @@ func _travel(s, a: Dictionary, b: Dictionary) -> bool:
 		# A visible shelter rejected by retreat is no longer a viable lead.
 		if not a.human or not s.npc_site_visible(a, destination):
 			if AI.go(s, a, destination): return true
+	var goal := travel_target(s, a, b)
+	if goal < 0: return false
+	a.npc_signal = "explore"
+	return AI.go(s, a, s.blocks[goal])
+
+
+func travel_target(s, a: Dictionary, b: Dictionary) -> int:
+	var avoid: int = a.avoid_site if s.minute < a.avoid_until else -1
 	var region := index.regions[index.by_site[b.id]]
 	var goal := -1
 	if a.human:
@@ -104,9 +119,7 @@ func _travel(s, a: Dictionary, b: Dictionary) -> bool:
 			if stream.randi_range(1, total) > weight: continue
 			var choices: Array = other.landmarks if not other.landmarks.is_empty() else region.exits[next]
 			goal = choices[stream.randi_range(0, choices.size() - 1)]
-	if goal < 0 or goal == avoid: return false
-	a.npc_signal = "explore"
-	return AI.go(s, a, s.blocks[goal])
+	return goal if goal != avoid else -1
 
 
 func _closest_landmark(s, a: Dictionary, region: SuburbIndex.Suburb) -> int:

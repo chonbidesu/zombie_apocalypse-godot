@@ -98,6 +98,9 @@ func _run() -> void:
 		report.strategic_rounds = sim.strategic.rounds
 		report.strategic_actions = sim.strategic.actions
 		report.strategic_migrations = sim.strategic.migrations
+		report.events_started = sim.world_events.started
+		report.events_finished = sim.world_events.finished
+		report.events_live = sim.world_events.events.size()
 	report.static_bytes = OS.get_static_memory_usage()
 	report.steps = sim.clock_step - first
 	report.player_end_ap = sim.player().ap
@@ -133,6 +136,8 @@ func _run() -> void:
 		report.load_us = Time.get_ticks_usec() - load_start
 		if not error.is_empty() or loaded.clock_step != sim.clock_step or loaded.rng.state != sim.rng.state or _snapshot(loaded) != report.final:
 			return _fail("Round trip failed. " + error)
+		if loaded.world_events.data() != sim.world_events.data():
+			return _fail("World events changed during reload.")
 	_write("result.json", JSON.stringify(report, "\t"))
 	quit()
 

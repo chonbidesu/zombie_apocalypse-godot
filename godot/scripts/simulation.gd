@@ -18,9 +18,10 @@ const PerformanceCounters = preload("res://scripts/performance_counters.gd")
 const SimulationLevels = preload("res://scripts/simulation_levels.gd")
 const Neighbourhood = preload("res://scripts/neighbourhood.gd")
 const Strategic = preload("res://scripts/strategic.gd")
+const WorldEventManager = preload("res://scripts/world_event_manager.gd")
 const PopulationRegistry = preload("res://scripts/population_registry.gd")
 const Significance = preload("res://scripts/npc_significance.gd")
-const SAVE_VERSION := 9
+const SAVE_VERSION := 10
 const SUBURB_EVENTS := ["last_secured", "last_breach", "last_repaired"]
 const DAY_STEPS := 1440 * C.CLOCK_STEPS_PER_MINUTE
 const SAVE_PATH = "user://prototype-save.json"
@@ -32,6 +33,7 @@ var navigation: AStar2D
 var performance_counters: PerformanceCounters
 var neighbourhood := Neighbourhood.new()
 var strategic := Strategic.new()
+var world_events := WorldEventManager.new()
 var simulation_levels: SimulationLevels:
  set(value):
   if simulation_levels != null:
@@ -135,6 +137,7 @@ func start(seed_value: int = DEFAULT_SEED, occupation: String = "Volunteer", con
   geography = World.build(config,seed_value,_read_names())
   if geography.has("error"): return geography.error
  simulation_levels = null
+ world_events = WorldEventManager.new()
  width = 10
  height = 10
  world_mode = "sandbox"
@@ -509,6 +512,7 @@ func reindex() -> void:
    if previous.get(site) != spatial[site]: blocks[site].last_simulated_step = clock_step
   simulation_levels.move_player(Vector2i(player().x, player().y))
   strategic.index.reindex(spatial)
+  world_events.reconcile(self)
   _reconcile_npc_schedule()
 
 ## Partial rest snapshots only need targeting and trail lookups.
@@ -524,7 +528,9 @@ func reindex_spatial() -> void:
 
 func population_errors() -> PackedStringArray:
  if actors.size() != _roster_size: return PackedStringArray(["Roster size changed"])
- return population_registry.integrity_errors(actors,Vector2i(width,height),spatial)
+ var errors := population_registry.integrity_errors(actors,Vector2i(width,height),spatial)
+ errors.append_array(world_events.integrity_errors(self))
+ return errors
 
 ## Live owner only. A partial rest view has no strategic index.
 func suburb_statistics(site: int) -> Dictionary:
@@ -539,6 +545,7 @@ func configure_simulation_levels(mode: SimulationLevels.Mode, radii: Vector3i = 
  _simulation_mode = mode
  if radii != Vector3i(-1, -1, -1): _simulation_radii = radii
  _reset_simulation_levels()
+ world_events.reconcile(self)
  _reconcile_npc_schedule()
 
 func _reset_simulation_levels(history: Dictionary = {}) -> void:
@@ -564,6 +571,7 @@ func _on_active_changed(site: int, active: bool) -> void:
  else:
   blocks[site].last_simulated_step = clock_step
   for id in population_registry.block_ids(site): npc_schedule.cancel(id)
+ world_events.detail_changed(self,site)
 
 ## Resolve an active block's conserved population to live actor IDs. All actors
 ## already have records today. No allocation of identities, items or replacement NPCs.
@@ -869,6 +877,7 @@ func _relocate(a: Dictionary, from: int, to: int) -> void:
  if simulation_levels == null: return
  if strategic.index.relocated(a,origin,from,to) and strategic.resolving:
   strategic.migrations += 1
+ if a.id > 0: world_events.moved(self,a,from,to)
  if a.id == 0:
   retain_simulation_detail(from, RECENT_VISIT_STEPS)
   simulation_levels.move_player(Vector2i(a.x, a.y))
@@ -1307,6 +1316,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
    t.dormant = false
    t.down = true
    population_registry.refresh(t)
+   world_events.release(self,t.id,"revived")
    t.hp = 0
    t.ready_at = minute + 5
    t.equipped = -1
@@ -1501,6 +1511,9 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
   "wait":
    if narrate: text = "%s." % action_phrase(a,"wait and watch","waits and watches")
   _: text = Extended.perform(self,a,command,target_id,data,narrate)
+ if simulation_levels != null and a.id > 0:
+  if command in ["repair","ruin","generator","fuel","revive"] or (command == "break" and critical):
+   world_events.committed(clock_step,a.id,b.id,command)
  if command in ["attack","bite","extract","heal"] and target_id >= 0:
   var target: Dictionary = actors[target_id]
   if a.human: start_scent_trail(target,a)
@@ -1598,6 +1611,7 @@ func die(a: Dictionary, penalty: int = 0) -> void:
  a.down = true
  a.human = false
  population_registry.refresh(a)
+ world_events.release(self,a.id,"downed")
  a.equipped = -1
  a.memory = -1
  a.ready_at = minute+30
@@ -2157,6 +2171,7 @@ func log_event(text: String, category: String = "WORLD", actor_id: int = -1, act
 
 func save_to(path: String) -> Error:
  if actors.size() != _roster_size: return ERR_INVALID_DATA
+ if not world_events.integrity_errors(self).is_empty(): return ERR_INVALID_DATA
  # Detailed blocks implicitly follow the city clock between handoffs.
  for b in blocks:
   if simulation_levels == null or simulation_levels.level_at(b.id) == SimulationLevels.Level.ACTIVE:
@@ -2175,6 +2190,7 @@ func save_to(path: String) -> Error:
   "simulation_detail":simulation_levels.save_history() if simulation_levels != null else {},
   "neighbourhood_work":neighbourhood.save_work(),
   "strategic_work":strategic.save_work(),
+  "world_events":world_events.data(),
   "visited_neighbourhoods":visited_neighbourhoods, "malton_revive_points_seeded":malton_revive_points_seeded
  }
  # Preserve fractional clock and actor deadlines across a JSON round trip.
@@ -2244,7 +2260,10 @@ func load_from(path: String) -> String:
   return "Invalid neighbourhood work."
  if version >= 8 and not Strategic.valid_work(parsed.get("strategic_work"),parsed.blocks.size(),int(parsed.clock_step)):
   return "Invalid strategic work."
+ var incoming := WorldEventManager.new()
+ if version >= 10 and not incoming.decode(parsed): return "Invalid world events."
  simulation_levels = null
+ world_events = incoming
  width = loaded_width
  height = loaded_height
  world_mode = str(parsed.get("world_mode","sandbox"))
@@ -2359,6 +2378,7 @@ func load_from(path: String) -> String:
    if simulation_levels == null or simulation_levels.level_at(site) == SimulationLevels.Level.ACTIVE:
     _advance_deferred(site,clock_step)
  _reset_npc_runtime(parsed.get("npc_locations",[]), not history.is_empty())
+ world_events.reconcile(self)
  return ""
 
 # Strength is stored as a visible band and damage below that band's maximum.

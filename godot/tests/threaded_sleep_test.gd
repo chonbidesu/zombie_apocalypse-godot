@@ -79,6 +79,7 @@ func _run() -> void:
 		and threaded.population_registry.counts() == baseline.population_registry.counts(),
 		"Both owners return consistent population indexes after recovery.")
 	_check(threaded.actors == baseline.actors and threaded.blocks == baseline.blocks and threaded.messages == baseline.messages
+		and threaded.world_events.data() == baseline.world_events.data()
 		and threaded.metrics == baseline.metrics and threaded.rng.state == baseline.rng.state,
 		"Final actors, blocks, events, metrics and RNG state match.")
 	_check(threaded.performance_counters.clock_steps == 3600

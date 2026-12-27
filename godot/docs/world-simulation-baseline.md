@@ -22,6 +22,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | 5 · Neighbourhood actions | 26 December 2026 | [Results and tuning](#stage-5-measurements), [14 city runs](../reports/world-simulation-stage-5.jsonl) and [240 scenario runs](../reports/world-simulation-stage-5-final.jsonl) | HYBRID adds collective work within the ring. Strategic decisions remain suspended. Both LEGACY save hashes match Stage 4 after removing v7 metadata. |
 | 6 · Strategic suburbs | 26 December 2026 | [Matched days and sleep](#stage-6-measurements) and [raw runs](../reports/world-simulation-stage-6.jsonl) | All three HYBRID levels act. The two 4,000-NPC opening days used 53–55% less process CPU than Stage 0. Same-session LEGACY controls quantify the difference in host timing. |
 | 7 · Changing suburb conditions | 26 December 2026 | [Measurements](#stage-7-measurements), [city runs](../reports/world-simulation-stage-7.jsonl) and [controlled scenarios](../reports/world-simulation-stage-7-scenarios.jsonl) | HYBRID uses local shelter and hunting decisions. Colours are derived on demand. Both 4,000-NPC first days used about half of Stage 0 CPU time. |
+| 8 · Coordinated world events | 27 December 2026 | [Measurements](#stage-8-measurements) and [11 raw cases](../reports/world-simulation-stage-8.jsonl) | Both 4,000-NPC HYBRID repeats reproduced each seed's full save. The LEGACY control reproduced Stage 7 after removing v10 metadata. Host timings varied considerably. |
 
 ## Stage 1 measurements
 
@@ -634,3 +635,51 @@ $console = $engine.Replace('.exe','_console.exe')
 27 December 2026 · [Open work and suggested comparisons](world-simulation-balance.md). The two studies above use the same three seeds. Repeated control trajectories are useful for checking reproducibility. Count each seed once when assessing variation across cities. Both studies report whole-city outcomes. To attribute changes to the strategic scheduler, follow actors through complete tasks, record the level of each action and keep a separate group that stays strategic throughout.
 
 This documentation pass changes no runtime behaviour and introduces no new performance measurement. Compare future scheduler changes with the [Stage 7 runs](../reports/world-simulation-stage-7.jsonl) using the [original timing procedure](#reproduction) and profile long or congested campaigns separately.
+
+## Stage 8 measurements
+
+27 December 2026 · [Raw results](../reports/world-simulation-stage-8.jsonl) · [Design](world-simulation-design.md#stage-8--coordinated-world-events) · [Event tests](../tests/world_events_test.gd)
+
+All 11 cases passed on Windows, Intel Core i5-13400F, 16 logical CPUs, Godot 4.7.2 stable .NET official ed1daf0bf and the existing project 0.2.4 Debug build. The [Stage 0 workload](#reproduction) uses Original Malton, natural dormancy, equal starting sides, a stationary Private, headless rendering and dummy audio. HYBRID used radii 3/5/10, 15-minute neighbourhood and 120-minute strategic assessments with 15-minute event reviews. Process CPU and wall time exclude setup, census, save and load. The [probe](../tests/world_simulation_baseline.gd) now checks live assignments on reload and reports event counts.
+
+### Opening days and recovery
+
+First HYBRID observation at each seed and population, 14,400 steps. Actions include all levels. Live events are counted at the end of the day.
+
+| Seed | NPCs | Stage 0 CPU s | Stage 7 CPU s | Stage 8 CPU s | Wall s | Planner calls | Strategic actions | Crossings | Actions | Live events | Save bytes | Load ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4815 | 1,000 | 7.5625 | 3.6406 | 2.0000 | 1.977 | 133 | 12,650 | 286 | 13,207 | 2 | 6,545,331 | 629 |
+| 4815 | 3,000 | 21.7188 | 10.1563 | 10.7813 | 11.214 | 718 | 37,214 | 880 | 38,661 | 26 | 9,210,232 | 1,720 |
+| 4815 | 4,000 | 29.6563 | 13.8750 | 9.7188 | 9.944 | 927 | 51,952 | 1,009 | 54,384 | 30 | 10,536,126 | 870 |
+| 23 | 1,000 | 7.3281 | 3.9375 | 4.0938 | 4.168 | 442 | 12,905 | 304 | 13,261 | 1 | 6,541,008 | 1,348 |
+| 23 | 3,000 | 21.6406 | 10.2969 | 10.9531 | 11.380 | 1,578 | 38,304 | 951 | 40,105 | 16 | 9,212,606 | 1,701 |
+| 23 | 4,000 | 29.1719 | 14.0156 | 9.0000 | 9.207 | 1,334 | 53,101 | 1,263 | 54,826 | 24 | 10,541,044 | 1,003 |
+
+The repeated 4,000-NPC days took 7.641 and 7.422 CPU seconds and reproduced the complete save hashes for seeds 4815 and 23 respectively. Sampled peak private memory in the first pair was 197.1 and 198.7 MiB. Uncapped 0→50 AP sleep took 8.828 and 8.641 CPU seconds, or 8.824 and 8.725 wall seconds. These runs exclude rendered pacing, frame stalls and late-game congestion.
+
+The same-session LEGACY control at 4,000 NPCs on seed 4815 used 37.984 CPU seconds and 38.811 wall seconds. Its 291,119 planner calls, 93,295 actions and final RNG agree with Stage 7. Removing the empty event manager and reverting the version number reproduced the retained v9 save exactly. The new metadata added 43 bytes. This same workload took 64.016 CPU seconds in Stage 7. Even within Stage 8 both 3,000-NPC cases took longer than the 4,000-NPC cases. The variability limits conclusions about incremental overhead. The event-enabled runs retain a substantial cost advantage over citywide utility turns on these openings.
+
+### Event evidence and limits
+
+| Seed at 4,000 | Roaming | Building siege | Mall siege | Dispersal | Evacuation or migration | Safehouse | Deaths | Barricaded | Powered |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4815 | 53 | 160 | 7 | 136 | 90 | 99 | 24 | 35 | 43 |
+| 23 | 59 | 150 | 12 | 136 | 75 | 80 | 29 | 36 | 38 |
+
+The first six columns after seed count entries into an activity, including changes of objective or type on the same ID. A siege can therefore contribute to several columns. Deaths cover all levels. Barricades and power are final block counts. Stage 7 recorded 19 and 18 deaths, 48 and 47 barricaded sites and 55 and 48 powered sites in the same two cities. Neither Stage 8 opening produced a structural ruin or revival. Calls, reclamation, lab restoration and revive point work occurred in controlled tests. Their frequency and sustainability in established cities remain open questions.
+
+A retained HYBRID v9 day save with 4,000 NPCs and seed 4815 (SHA-256 `ec7afc63a1ba11aaa4569e38e54719b09dcadaecf2a5f2899f932aebdaf45e77`) loaded without invented events. After 1,577 steps a v10 reload restored 52 live events. One further day versus 7, 9,993, 40 and 4,360 steps after reload yielded identical saves (`58d62991b7d9147187b5723aa63bd34f3e34d329b28dab528945d797a905ffb0`). Both population audits passed.
+
+### Stage 8 reproduction
+
+Use the existing imported Debug project and engine path from [Stage 0](#reproduction). Run these batches sequentially. The raw file concatenates them in this order.
+
+```powershell
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -SimulationMode HYBRID -Seeds 4815,23 -Populations 4000 -Cases day
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -SimulationMode HYBRID -Seeds 4815,23 -Populations 4000 -Cases day,sleep
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -SimulationMode HYBRID -Seeds 4815,23 -Populations 1000,3000 -Cases day
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -SimulationMode LEGACY -Seeds 4815 -Populations 4000 -Cases day
+$console = $engine.Replace('.exe','_console.exe')
+& $console --headless --path godot --audio-driver Dummy --script res://tests/world_events_test.gd
+& $console --headless --path godot --audio-driver Dummy --script res://tests/neighbourhood_comparison.gd
+```

@@ -2,13 +2,13 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed at the Stage 7 balance handoff · 27 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed at Stage 8 · 27 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
 One fixed-step simulation owns the entire city. LEGACY remains the default and runs utility AI citywide. HYBRID runs [individual utility turns](#stage-3--active-individual-simulation) on ACTIVE blocks, [collective work](#stage-5--neighbourhood-actions) on NEIGHBOURHOOD blocks and [suburb assessments](#stage-6--strategic-suburbs) on STRATEGIC blocks. [Deferred time](#stage-4--deferred-block-time) applies to both inactive levels. All actors remain in the roster and spatial index. Threaded recovery transfers exclusive ownership of the live simulation to the worker while the interface consumes published views.
 
-The [lifecycle audit](world-simulation-baseline.md#what-the-current-engine-owns) describes the current rules. The [dependency inventory](world-simulation-baseline.md#dependency-inventory) lists the readers, writers and caches that rely on them.
+[World events](#stage-8--coordinated-world-events) give existing NPCs shared objectives in HYBRID. The [lifecycle audit](world-simulation-baseline.md#what-the-current-engine-owns) describes the current rules. The [dependency inventory](world-simulation-baseline.md#dependency-inventory) lists the readers, writers and caches that rely on them.
 
 ## Stage 1 · Observational membership
 
@@ -24,7 +24,7 @@ Mode and radii are runtime configuration. Stage 1 required no migration. Through
 
 ## Stage 2 · Population registry
 
-Both modes maintain [PopulationRegistry](../scripts/population_registry.gd). Every NPC, including an offline actor or dormant body at a strategic site, still has one `INDIVIDUAL` owner. The reserved `group_id` is always `NO_GROUP` (−1). Travelling groups and transfers of ownership are deferred.
+Both modes maintain [PopulationRegistry](../scripts/population_registry.gd). Every NPC, including an offline actor or dormant body at a strategic site, still has one `INDIVIDUAL` owner. The reserved `group_id` is always `NO_GROUP` (−1). Stage 8 tracks shared intentions separately from population ownership.
 
 ### Authority and indexes
 
@@ -212,6 +212,41 @@ Starting XP improved early construction but left large revive queues. No grant, 
 The [second balance study](experienced-city-balance.md) extends the [trial subclass](../tests/experienced_city_trial.gd). For the mixed opening it shuffles each original side independently, prices each preferred skill and calls `learn` before advancing the game. Half receive no purchases, a quarter three and a quarter eight. This makes dormant NPCs eligible for historical training without waking them. The free skill still counts towards displayed level. The test ledger distinguishes historical spend from subsequent earnings and excludes historical purchases from reported action counts.
 
 Test-only variants isolate survivor training, strategic pursuit of a lone zombie, healing a recently damaged zombie with an actual first aid kit, keeping a DNA extractor and travelling to remembered markers. Equipment, AP, DNA, damage, route and revival transactions use the game rules. Observations of hidden seeker preferences and city totals never choose a route. The existing differences between seeker memory and technician vision, together with unprotected extractors, restrict service. More injections did not consistently mean shorter queues. These experiments change no runtime policy, fallback, player information or save format.
+
+## Stage 8 · Coordinated world events
+
+### Membership and evidence
+
+[WorldEventManager](../scripts/world_event_manager.gd) belongs to the live simulation owner. Read `sim.world_events.event_for(npc_id)` for the current assignment or `sim.world_events.data()` for a detached snapshot. A [world event](../scripts/world_event.gd) retains its increasing ID through changes of type, an ordered participant list, current block of the lowest surviving ID, objective block, start and next update steps, phase, minimum headcount, expiry step and up to 16 recent history entries. Each entry records step, type, anchor block, objective, reason and optional actor. The anchor locates a spread-out group. Each member's exact block and compartment always come from the actor. No group has an AP pool, inventory, combat strength or independent population.
+
+The two inactive schedulers offer ready residents from the same compartment to [event planning](../scripts/world_event_plans.gd). Ordinary groups need at least two available NPCs. Roaming starts with at least three hunters. Actor zero, bodies, seekers, recovering and unavailable workers cannot fill those places. Survivor volunteers must have more than eight AP, no ongoing supply trip and no preference to return to undeath. An exclusive reverse index prevents double recruitment. Other residents can still defend, treat or attack through their normal decisions. Death and injection release the affected ID immediately, even if that character will stand before the next review. Falling below the minimum releases the rest. The population audit checks both directions of membership, order, life states, location and scheduled updates.
+
+| Activity | What the participants can do |
+| --- | --- |
+| Roaming horde | Follow seen prey, local evidence or a shared suburb route. An isolated district can supply a seeded adjacent step. Each hunter pays for its own movement. |
+| Feeding Groan and Bellow | [Extended rules](../scripts/extended_rules.gd) pass the actual listeners at six or ten blocks. A single eligible responder suffices. Each keeps its normal 90-minute lead, wake, pursuit and detail rules. A new destination can draw a listener away. Flare, gesture, Scent Trail and radio retain their own existing rules. |
+| Building siege | Investigate visible light and barricades, pound the actual wall, use Memories of Life at a locked door, fight reachable defenders, damage equipment and ransack. |
+| Mall siege | Work on one section at a time. A cleared section can lead to an adjacent intact section of the same named interior. Ordinary movement, independent walls, defenders and room damage apply. |
+| Horde dispersal | Leave a ruin, exhausted lead or inaccessible door by individual legal ground moves. A dispersing hunter leaves the group upon departure. |
+| Reclamation | A worker with a credible local repair target can bring help. The existing shelter policy checks tools, repair debt, darkness, access and visible danger. Resistance can stop work after entry. |
+| Safehouse | Enter a shelter or organize an existing workforce around a weak or threatened entrance. Existing maintenance decisions handle doors, VSB access, roof connections, upgrades and supplies. |
+| NecroTech restoration | Recognized damage or missing power can attract repair and equipment carriers. A disguised office gives no lab lead. An intact powered lab can become a maintained shelter. |
+| Revive point | A technician can take an escort to an observed marker. The patient stays independent. Ordinary DNA, injector, Brain Rot and standing rules govern treatment. A lost marker or exhausted service opportunity can end the trip. |
+| Evacuation and migration | Groups under severe pressure can choose a common retreat. Exposed survivors can also walk toward a local refuge, remembered shelter or public destination. New danger, wounds, AP or a blocked entrance can break the trip. |
+
+### Scheduling and interruption
+
+After time settlement and before the ordinary strategic site snapshot, the manager processes only the due bucket in event ID order. Every 15 game minutes a live assignment can request a round at each strategic site with an available participant. These requests share the sorted site list with normal assessments. Existing pending work takes priority and duplicate sites collapse. Both sides at an encounter get the usual local resolver. The neighbourhood keeps its configured cadence. Ordinary block work can also advance events between reviews. Assignments expire after six hours, or at the call deadline for convergence. These are initial scheduling choices. Expiry releases the participants without resolving an outcome.
+
+Guidance runs inside [collective work](../scripts/collective_actions.gd). Trips use [AI.go](../scripts/npc_ai.gd) with directed paths, actual entry and exit, Free Running and individual costs. Combat, treatment, construction, power, standing and training continue through the shared action paths and block RNG. A successful move can split a group at a level boundary. Busy times and membership checks still apply if another site is due on the same step.
+
+The first active member marks the event detailed. Existing materialization and relocation admit the real occupants to the individual scheduler. The utility AI has full control there. Members elsewhere can still act at their own level. A pursuit or another combat can prolong detail after the player departs. The manager tracks actual movement and losses and reviews the objective again when detail ends. All damage, AP, equipment transfers, supplies, compartments and block changes are already committed on the same records. Resumption has no encounter snapshot to restore and no backlog of missed attacks. A failed expedition can leave damage unrepaired.
+
+### Save v10 and fallback
+
+Both modes write `world_events` containing the ID sequence and live records. The loader validates incoming records against the incoming geography, roster, lifecycle, ordered unique assignments, history and deadlines before replacing the world. It rebuilds member and due indexes and reconciles phases against the configured radii. Versions 1–9 retain their previous migrations and start with no inferred assignments. A new city resets the manager. LEGACY remains the default. Loading or switching into LEGACY discards assignments while preserving committed changes and the sequence. Returning to HYBRID can form fresh groups. Diagnostic counts of starts, transitions and endings reset on load.
+
+See the [event tests](../tests/world_events_test.gd) and [measurements](world-simulation-baseline.md#stage-8-measurements) for controlled outcomes and limits. Long-term event frequency, pressure on busy sites and repeated calls still need balance evidence.
 
 ## Implemented architecture
 

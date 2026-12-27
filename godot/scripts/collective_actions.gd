@@ -166,6 +166,7 @@ func _resolve(s, b: Dictionary, inside: Pool, outside: Pool) -> void:
 	# A death, injection or a newly activated trail may cancel later work.
 	for pool in [inside, outside]:
 		if pool.available.is_empty(): continue
+		if pool.available.size() >= 2: s.world_events.consider(s, b, pool, outside)
 		for a in pool.available:
 			if a.down and s.minute >= a.ready_at:
 				if not s.npc_planner.train_before_standing(s, a): s._try(a, "stand")
@@ -219,6 +220,7 @@ func _survivor(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 	var low: bool = s.npc_full_recovery and a.ap <= 8
 	var siege: bool = a.inside and Planner.breach_pressure(outside.attackers.size(), s.barricade_strength(b), pool.builders.size()) >= 0.85
 	if low or siege or (not enemy.is_empty() and (a.hp <= 22 or pool.threats.size() >= 2.5 * pool.humans.size())):
+		if not low and s.world_events.evacuate(s, a, b): return
 		if AI.retreat(s, a, true, siege): return
 		if low and (a.inside or a.ap <= 2):
 			s._begin_npc_recovery(a)
@@ -231,6 +233,7 @@ func _survivor(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 		return
 	if a.xp >= 75 and s.npc_planner.train(s, a): return
 	if a.prefers_undead and AI.return_to_undeath(s, a): return
+	if s.world_events.guide(s, a, b): return
 	if a.inside:
 		_maintain(s, a, b, pool, outside)
 		return
@@ -358,6 +361,7 @@ func _hunt(s, a: Dictionary, b: Dictionary) -> void:
 	elif a.memory >= 0 and a.memory_until >= s.minute:
 		goal = s.blocks[a.memory]
 	else:
+		if s.world_events.guide(s, a, b): return
 		goal = s.nearby_light(a)
 		if goal.get("id", -1) == a.avoid_site and a.avoid_until > s.minute:
 			goal = {}
