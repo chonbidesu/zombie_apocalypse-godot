@@ -188,6 +188,8 @@ func _crowd() -> void:
 
 func _recovery() -> void:
 	var s := _city(3, 1)
+	# Place this suburb's next assessment after the detailed stand at 09:00.
+	s.strategic.interval_minutes = 180
 	var sleeper: Dictionary = s.actors[1]
 	var exhausted: Dictionary = s.actors[2]
 	var resting: Dictionary = s.actors[3]

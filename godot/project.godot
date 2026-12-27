@@ -50,3 +50,4 @@ levels/active_radius=3
 levels/active_retention_radius=5
 levels/neighbourhood_radius=10
 levels/neighbourhood_interval_minutes=15
+levels/strategic_interval_minutes=120

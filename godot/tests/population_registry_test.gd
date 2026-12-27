@@ -211,8 +211,9 @@ func _worlds() -> void:
 	for hour in 24:
 		s.advance(60)
 		_audit(s, 60)
-	_check(s.metrics.npc_actions > 0 and far.last_action == "" and not far.dormant,
-		"Local AI acts while distant survivors stay frozen and standing")
+	_check(s.metrics.npc_actions > s.strategic.actions and s.strategic.actions > 0
+		and far.last_action != "" and not far.dormant and is_same(far, s.actors[1]),
+		"Local and distant actors work without replacing the original survivor")
 	for a: Dictionary in s.actors:
 		_check(identities[a.id] == [a.id, a.first, a.last, a.adjective, a.job, a.original_human], "Roster survives midnight")
 	_round_trip(s)

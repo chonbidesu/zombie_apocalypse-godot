@@ -2,11 +2,11 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed at Stage 5 · 26 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed at Stage 6 · 26 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
-One fixed-step simulation owns the entire city. LEGACY remains the default and runs utility AI citywide. HYBRID runs [individual utility turns](#stage-3--active-individual-simulation) on ACTIVE blocks and [collective work](#stage-5--neighbourhood-actions) on NEIGHBOURHOOD blocks. [Deferred time](#stage-4--deferred-block-time) applies to both inactive levels. STRATEGIC blocks still have no decisions. All actors remain in the roster and spatial index. Threaded recovery transfers exclusive ownership of the live simulation to the worker while the interface consumes published views.
+One fixed-step simulation owns the entire city. LEGACY remains the default and runs utility AI citywide. HYBRID runs [individual utility turns](#stage-3--active-individual-simulation) on ACTIVE blocks, [collective work](#stage-5--neighbourhood-actions) on NEIGHBOURHOOD blocks and [suburb assessments](#stage-6--strategic-suburbs) on STRATEGIC blocks. [Deferred time](#stage-4--deferred-block-time) applies to both inactive levels. All actors remain in the roster and spatial index. Threaded recovery transfers exclusive ownership of the live simulation to the worker while the interface consumes published views.
 
 The [lifecycle audit](world-simulation-baseline.md#what-the-current-engine-owns) describes the current rules. The [dependency inventory](world-simulation-baseline.md#dependency-inventory) lists the readers, writers and caches that rely on them.
 
@@ -126,9 +126,45 @@ Version 7 adds `neighbourhood_work`, a sparse sorted array of [site ID, next abs
 
 The [neighbourhood suite](../tests/neighbourhood_test.gd) checks legality, conservation, recovery, timing and continuation. The [paired scenarios](../tests/neighbourhood_comparison.gd) measure outcomes against detailed AI. Shelter attacks, movement, AP expenditure and the survival of defenders still differ. Long campaigns, crowded blocks and overlapping calls need additional evidence.
 
-## Intended architecture
+## Stage 6 · Strategic suburbs
 
-Stages 3 and 5 implement active and neighbourhood decisions. Stage 4 supplies time advancement to both inactive levels. Strategic decisions remain a proposal.
+Set `simulation/levels/mode` to `HYBRID` to enable all three levels. In [project.godot](../project.godot), `simulation/levels/strategic_interval_minutes` defaults to **120**. The setting and `sim.strategic.interval_minutes` accept 60–180 whole game minutes. Changing the interval on the owner clears outstanding strategic work and recalculates assessment times. Settings remain external to saves.
+
+### Geography and statistics
+
+[SuburbIndex](../scripts/suburb_index.gd) assigns a dense region ID in order of first occurrence. Original Malton uses the actual `suburb` strings on the imported blocks. The 100 labels include every block of the original city. Generated cities share [World.district_name](../scripts/world_builder.gd) with the map builder. Only real cells populate the 10×10 districts, so a 23×11 city has areas 100, 100, 30, 10, 10 and 3. The sandbox stays one region. Map generation, its RNG and population presets are unchanged.
+
+Each region indexes its blocks, buildings, public resource landmarks, directed border destinations and occupied NPC sites. Borders come from eight-way navigation, including legal corner steps and fort restrictions. Reindexing rebuilds occupied sites. The normal relocation path maintains the two affected entries, including both records moved by fort disposal. Only a committed walk counts as migration. The regional arrival and departure counters cover all levels since the geography index was built. The strategic benchmark counts only walks committed during strategic work. These are diagnostic event counts, so reloading or rebuilding geography resets them without changing future decisions.
+
+Call `sim.suburb_statistics(site)` on the live owner for a snapshot of the **whole** suburb containing that block. LEGACY and invalid sites return an empty dictionary. The query reads only the indexed region and computes changing values at read time. This keeps fuel expiration, newly painted markers, deaths and player actions current without a second set of mutable building and population totals.
+
+* The seven registry buckets exclude the player. Seekers overlap standing zombies. Zombie pressure counts standing non-seekers. Occupied shelters count building blocks containing standing survivor NPCs. Viable shelters count undamaged buildings within the normal human entry limit. Threat and actual access checks still apply to each traveller.
+* Infrastructure includes building types, public resource sites, installations, live power, total barricade strength, barricaded sites, ransacked sites, ruins, labs, powered labs and revive markers. Technician count covers standing survivors with Lab Experience. Revival capacity counts their actual syringes. Neither figure guarantees a legal injection, staff presence at a particular clinic, or immediate AP.
+* The census is a diagnostic view. An NPC cannot query it to find survivors, staffing, the player or changes to unseen shelters.
+
+### Scheduling and settlement
+
+The [strategic scheduler](../scripts/strategic.gd) spreads region IDs across the period. Region `i` is due at minute `floor(i × period / region_count)` modulo the period. The phase table is deterministic across saves. Only whole minutes check a phase bucket and the sparse follow-up list. Each assessment snapshots just its occupied strategic sites. Empty regions need no actor work. Actual processing is in sorted site order and checks live membership again. Stage 4's half-hour refill and midnight checks still visit the roster.
+
+The owner expires activations, increments time, handles midnight, pays AP, runs strategic work, runs neighbourhood work, then prepares active turns and checks recovery. The [shared collective resolver](../scripts/collective_actions.gd) settles deferred time, forms the two compartment pools and commits the same commands used in Stage 5. Strategic rolls use a separate stream keyed by world seed, site, step and purpose. The owner restores the detailed stream after each block. Within the first 15 minutes of an assessment, productive sites can continue at the shared one- or three-minute spacing. A walk alone schedules no extra round. This bounds work at a busy shelter while allowing an actual breach, treatment or repair sequence to progress.
+
+Every effect lands immediately on a persistent actor, item or block. There are no future damage estimates, delayed population transfers or encounters to generate. AP and cooldowns prevent duplicate actions even if an arrival is present in a later pool. A promotion cancels pending strategic work. Active promotion also settles deferred time and restores individual tickets. A call or Scent Trail can promote a block during a collective round, ending further collective actions there. Observers, including remote queries, see already committed changes. No skipped actions are replayed on entry.
+
+### Travel and knowledge
+
+* Survivors treat injuries, defend and maintain shelters, use known clinics and visible revive points, and prefer safe entrances in sight. When safe they can use the existing supply observations, item needs, site scoring and round-trip logic. Searches use the normal loot tables, store choice, inventory and encumbrance rules. A displaced survivor can follow remembered shelter quality or head for a public hospital, police or fire station, mall, factory, warehouse or auto repair site in this or an adjacent suburb. Static geography supplies only a direction. Access, danger, stock conditions and patient presence must be learned locally. Disguised NecroTech buildings are excluded from the public landmark list.
+* Hostile zombies use reachable prey, ordinary calls, live contact trails, unexpired memory and local light. They investigate visible barricades and accessible buildings, damage infrastructure when able and temporarily avoid cleared rooms and inaccessible entrances. A trained zombie can use the real groan or bellow transaction with prey present. The existing hearing and response ranges apply. Seekers use the separate revival policy and remembered markers and clinics.
+* When local leads run out, a seeded choice shared by the suburb for this assessment weights neighbouring suburbs by usable border cells and public landmarks. A group can converge on the same destination. Only eligible actors actually move. Each keeps its own route and goal, with `npc_signal` set to `explore` for this travel. New local evidence takes priority. [AI.go](../scripts/npc_ai.gd) follows directed routes one command at a time. Entry, exit, Free Running, movement discounts, infection, doors, gates, actual AP spending and cooldowns remain resolver decisions. Each successful border step updates occupancy immediately. No reservation reduces the source population in advance.
+
+### Save v8 and verification
+
+Save v8 adds `strategic_work`, separate from neighbourhood deadlines. Both use sorted unique pairs of block ID and absolute due step. The loader checks shape, integral values, bounds and a future whole-minute deadline within 30 steps before replacing the live world. Each queue restores only sites in its own level. Versions 1–7 retain their previous migrations and start without strategic follow-ups. Current routes, leads, stock, AP and next-think times already travel with the actor. LEGACY ignores both queues and resumes detailed scheduling. A live mode switch settles elapsed time and rebuilds membership.
+
+The [strategic tests](../tests/strategic_test.gd) cover migration, information boundaries, real resource use, three-week conservation and save continuation. See [measurements](world-simulation-baseline.md#stage-6-measurements) for costs and differences from Stage 0. Detailed and strategic populations can evolve differently. In particular, exhausted groups can share a direction, and a walker can wait most of a period for another move. Longer Malton campaigns and dense late-game calls still need balance and performance evidence.
+
+## Implemented architecture
+
+Stages 3, 5 and 6 implement decisions at all three levels. Stage 4 supplies time advancement to both inactive levels.
 
 | Level | Intended responsibility | Constraint |
 | --- | --- | --- |
@@ -136,7 +172,7 @@ Stages 3 and 5 implement active and neighbourhood decisions. Stage 4 supplies ti
 | Abstract neighbourhood | Reduce the cost of activity outside detailed play while retaining local population and building changes. | Every change must reconcile with specific existing actors, items and blocks. |
 | Strategic city | Advance citywide conditions and account for movement and effects across neighbourhoods. | Preserve the finite roster, chronological dependencies and the information available to each observer. |
 
-Keep LEGACY available as a reference and fallback as later stages begin advancing distant blocks.
+Keep LEGACY available as a reference and fallback.
 
 ## Rules every stage must preserve
 
@@ -161,7 +197,7 @@ The overhaul excludes UI and art redesign, unrelated survival mechanics, environ
 
 ## Questions reserved for later stages
 
-1. When must a neighbourhood become current for a remote query or a player crossing a boundary? Measure sustained sieges and overlapping calls.
+1. How do the current settlement and promotion rules perform under sustained sieges and overlapping calls?
 2. How will any future transfer away from individual ownership preserve each actor's location, compartment, belongings, deadlines, links and observation history without double counting?
 3. Which intervals can be advanced safely without crossing a due turn, midnight, an AP grant, a player interruption or an observable signal?
 4. Which comparisons require exact action and RNG parity, and which balance measurements will evaluate future abstraction?

@@ -20,6 +20,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | 3 · Active NPCs | 26 December 2026 | [Days, play and recovery](#stage-3-measurements) and [37 raw runs](../reports/world-simulation-stage-3.jsonl) | LEGACY matched Stage 0 outcomes. HYBRID temporarily freezes distant turns. CPU dropped sharply while rendered recovery remained paced. |
 | 4 · Deferred block time | 26 December 2026 | [Days and sleep](#stage-4-measurements) and [12 raw runs](../reports/world-simulation-stage-4.jsonl) | LEGACY reproduced both matched Stage 3 saves after removing v6 metadata. Inactive midnight draws now use independent streams. |
 | 5 · Neighbourhood actions | 26 December 2026 | [Results and tuning](#stage-5-measurements), [14 city runs](../reports/world-simulation-stage-5.jsonl) and [240 scenario runs](../reports/world-simulation-stage-5-final.jsonl) | HYBRID adds collective work within the ring. Strategic decisions remain suspended. Both LEGACY save hashes match Stage 4 after removing v7 metadata. |
+| 6 · Strategic suburbs | 26 December 2026 | [Matched days and sleep](#stage-6-measurements) and [raw runs](../reports/world-simulation-stage-6.jsonl) | All three HYBRID levels act. The two 4,000-NPC opening days used 53–55% less process CPU than Stage 0. Same-session LEGACY controls quantify the difference in host timing. |
 
 ## Stage 1 measurements
 
@@ -449,4 +450,57 @@ $console = $engine.Replace('.exe','_console.exe')
 & $console --headless --path godot --audio-driver Dummy --script res://tests/neighbourhood_test.gd
 & $console --headless --path godot --audio-driver Dummy --script res://tests/neighbourhood_comparison.gd |
     Where-Object { $_.StartsWith('{') } | Set-Content -Encoding utf8 godot/.runtime/neighbourhood-results.jsonl
+```
+
+## Stage 6 measurements
+
+26 December 2026. The [city runs](../reports/world-simulation-stage-6.jsonl) use the [Stage 0 procedure](#reproduction) on Windows NT 10.0.26300, Intel Core i5-13400F, 16 logical CPUs, Godot 4.7.2 stable .NET official ed1daf0bf and project 0.2.4 Debug. All runs are headless with dummy audio. Original Malton starts at 08:00 with natural dormancy, equal survivor and zombie counts and a stationary, targetable Private. HYBRID uses radii 3, 5 and 10, a 15-minute neighbourhood interval and a 120-minute strategic interval. The process CPU interval excludes world setup, the final census, saving and loading.
+
+### Opening day
+
+First HYBRID run for each seed and size, 14,400 clock steps. Planner calls cover active utility decisions. Strategic rounds count blocks with eligible participants, including follow-ups. Strategic actions include purchases. Crossings count committed strategic NPC walks across suburb boundaries, including repeat trips. Total actions cover all three levels.
+
+| Seed | NPCs | Stage 0 CPU s | Stage 6 CPU s | Wall s | Planner calls | Strategic rounds | Strategic actions | Crossings | Total actions | Save bytes | Load ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4815 | 1,000 | 7.5625 | 3.7344 | 3.726 | 126 | 14,474 | 12,550 | 277 | 13,073 | 6,543,882 | 1,278 |
+| 4815 | 3,000 | 21.7188 | 10.2031 | 10.409 | 830 | 36,439 | 37,299 | 811 | 38,782 | 9,217,468 | 1,733 |
+| 4815 | 4,000 | 29.6563 | 13.8906 | 13.968 | 821 | 46,949 | 52,781 | 950 | 55,054 | 10,557,936 | 1,873 |
+| 23 | 1,000 | 7.3281 | 3.7656 | 3.763 | 415 | 14,743 | 12,770 | 300 | 13,154 | 6,540,672 | 1,364 |
+| 23 | 3,000 | 21.6406 | 9.9531 | 10.264 | 1,434 | 36,597 | 37,547 | 830 | 39,170 | 9,217,151 | 1,695 |
+| 23 | 4,000 | 29.1719 | 13.0625 | 13.356 | 1,312 | 47,231 | 52,600 | 1,087 | 54,657 | 10,555,749 | 1,894 |
+
+**Timing caveat.** As in the second Stage 5 session, the same LEGACY work was much slower than at Stage 0. Seed 4815 used 14.469 and 59.078 CPU seconds at 1,000 and 4,000 NPCs. The controls matched the original 21,948 and 93,295 actions and 72,719 and 291,119 planner calls. Each LEGACY save grew 20 bytes from Stage 5. Removing the empty `strategic_work` field and reverting the version number reproduced both archived Stage 5 hashes. The cause of the timing difference remains unknown. At 4,000 NPCs the first HYBRID day used 76.5% less CPU than the same-session LEGACY control for seed 4815. Sampled peak private memory was 196.4 MiB versus 198.3 MiB in that control and 175.3 MiB at Stage 0.
+
+### Population and buildings at 4,000 NPCs
+
+| Seed | Mode | Humans | Zombies | Dormant | Down undead | Deaths | Closed | Barricaded | Generators | Powered |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 4815 | Stage 0 | 1,994 | 659 | 1,316 | 31 | 56 | 1,746 | 91 | 98 | 74 |
+| 4815 | Stage 6 HYBRID | 1,996 | 626 | 1,375 | 3 | 22 | 2,817 | 48 | 90 | 54 |
+| 23 | Stage 0 | 1,995 | 623 | 1,355 | 27 | 45 | 1,675 | 97 | 99 | 85 |
+| 23 | Stage 6 HYBRID | 1,997 | 657 | 1,344 | 2 | 18 | 2,782 | 46 | 74 | 47 |
+
+No revivals or structural ruins occurred in these opening days. The two Stage 5 HYBRID days used only 1.188 and 1.250 CPU seconds while strategic decisions were suspended. Both ended with zero powered sites and zero barricades. Stage 6 restores distant work, with fewer deaths and barricades and more closed doors than the original simulation. Different AP spending, travel cadence and independent rolls limit balance comparisons. A conserved roster does not imply matching outcomes.
+
+Summing the 100 regional snapshots after each 4,000-NPC HYBRID reload reproduced all seven registry buckets, seekers, 10,000 blocks, 5,469 buildings and the benchmark's barricade, generator, power and ransack counts. The two cities had 1,480 and 1,469 occupied shelter blocks in seed order. Neither had a standing NPC with Lab Experience or a powered lab at the end of the day. The controlled revival fixture supplies a trained technician to exercise that path.
+
+### Repetition and recovery
+
+All 12 headless runs passed their step, AP, route, population, occupancy and scheduler checks. Day saves also passed warm-load checks. Repeating the 4,000-NPC HYBRID days took 13.516 and 13.422 CPU seconds in seed order. Both repeats matched their first save byte for byte. The two uncapped 0→50 AP sleeps took 15.219 and 15.250 CPU seconds, or 15.820 and 15.753 wall seconds. The corresponding Stage 0 seed 4815 sleep took 32.188 CPU and 32.821 wall seconds. No matching Stage 0 sleep exists for seed 23. Rendered pacing, UI transition stalls and late-campaign throughput were not measured in Stage 6.
+
+The [strategic suite](../tests/strategic_test.gd) advanced a seeded 23×13 city for 21 days. All 50 NPCs retained their identity, a single location and correct ownership at each daily audit. There were 11,402 strategic actions and 1,248 strategic crossings. The final census was 10 standing survivors and 40 standing zombies, including eight seekers. All 27 initially dormant bodies had stirred. This small, deliberately populated grid exercises conservation and deadlines. Its density differs from Original Malton.
+
+The [Stage 5 scenarios](../tests/neighbourhood_comparison.gd) reproduced all 240 [archived outcomes](../reports/world-simulation-stage-5-final.jsonl) after excluding elapsed time. A separate migration probe loaded the archived v7 HYBRID seed 4815 day with 4,000 NPCs and SHA-256 `dd5d2f9297bf1f9b43c8567a214fef08daf45eaf1fce6c5751866837f962195e`. It started at step 19,200 with no strategic follow-ups. After 157 more steps, v8 restored all 64 pending strategic sites. A further day in one call versus 7, 9,993, 40 and 4,360 steps on the reloaded copy passed both population audits and yielded identical saves with SHA-256 `91edf282225cc8f89a8418b5ef89bd186bc9e783af157d92ea16d8c098070029`.
+
+### Reproduction
+
+Use the [Stage 0 setup](#reproduction) from the repository root. The three benchmark batches produced the 12 rows in order.
+
+```powershell
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -SimulationMode LEGACY -Seeds 4815 -Populations 1000,4000 -Cases day
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -SimulationMode HYBRID -Seeds 4815,23 -Cases day
+./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -SimulationMode HYBRID -Seeds 4815,23 -Populations 4000 -Cases day,sleep
+$console = $engine.Replace('.exe','_console.exe')
+& $console --headless --path godot --audio-driver Dummy --script res://tests/strategic_test.gd
+& $console --headless --path godot --audio-driver Dummy --script res://tests/neighbourhood_comparison.gd
 ```

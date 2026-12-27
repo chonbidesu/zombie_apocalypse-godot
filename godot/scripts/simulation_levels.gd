@@ -3,6 +3,7 @@ extends RefCounted
 
 signal active_changed(site: int, active: bool)
 signal left_neighbourhood(site: int)
+signal left_strategic(site: int)
 
 enum Mode { LEGACY, HYBRID }
 enum Level { ACTIVE, NEIGHBOURHOOD, STRATEGIC }
@@ -235,5 +236,6 @@ func _refresh(dirty: Dictionary[int, bool]) -> void:
 		_counts[level] += 1
 		_membership_changes += 1
 		if previous == Level.NEIGHBOURHOOD: left_neighbourhood.emit(site)
+		if previous == Level.STRATEGIC: left_strategic.emit(site)
 		if previous == Level.ACTIVE or level == Level.ACTIVE:
 			active_changed.emit(site, level == Level.ACTIVE)

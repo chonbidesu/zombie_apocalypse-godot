@@ -11,6 +11,10 @@ const SAVE := "user://deferred-blocks.json"
 class Probe extends Sim:
 	var midnight_ap := []
 	var turns := []
+	var time_only := false
+
+	func _collective_work() -> void:
+		if not time_only: super._collective_work()
 
 	func _daily_reset(a: Dictionary, step: int, site: int = -1) -> void:
 		if a.id == 1: midnight_ap.append([step, a.ap])
@@ -81,9 +85,9 @@ func _chronology() -> void:
 	var end := DAY * 4 + 300
 	_check(immediate.simulation_levels.level_at(FAR) == Levels.Level.STRATEGIC
 		and immediate.simulation_levels.level_at(NEAR) == Levels.Level.NEIGHBOURHOOD, "Both inactive levels covered")
-	# Compare time alone. The immediate clock now also dispatches collective
-	# actions in the neighbourhood. The explicit catch-ups still cover both levels.
-	immediate.configure_simulation_levels(Levels.Mode.HYBRID, Vector3i.ZERO)
+	# Both inactive levels now dispatch actions. Isolate the immediate clock
+	# so this still compares AP, daily resets and deferred reanimation only.
+	immediate.time_only = true
 	immediate.advance_steps(end - immediate.clock_step)
 	_set_clock(deferred, end)
 	_set_clock(split, end)
@@ -182,6 +186,7 @@ func _write(data: Dictionary) -> void:
 
 func _transitions() -> void:
 	var s := _city()
+	s.time_only = true
 	s.retain_simulation_detail(FAR, 1)
 	s.advance_steps(1)
 	var a: Dictionary = s.actors[1]
@@ -208,6 +213,7 @@ func _transitions() -> void:
 
 func _quiet_site() -> void:
 	var s := _city()
+	s.time_only = true
 	# This capped, untagged resident has no daily work until the player returns.
 	var resident: Dictionary = s.actors[3]
 	resident.x = 8

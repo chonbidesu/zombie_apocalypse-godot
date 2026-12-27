@@ -18,6 +18,9 @@ static func defaults(width: int = 100, height: int = 100) -> Dictionary:
  var population = population_defaults(width,height,"medium")
  return {"mode":"random","width":width,"height":height,"malls":20,"forts":2,"zoos":1,"cathedrals":5,"mansions":5,"power_stations":2,"stadiums":3,"counts":counts,"survivors":population.x,"zombies":population.y}
 
+static func district_name(x: int, y: int) -> String:
+ return "District %02d-%02d" % [x/10+1,y/10+1]
+
 static func build(config: Dictionary, seed_value: int, names: Dictionary) -> Dictionary:
  if config.get("mode","random") == "malton":
   var file = FileAccess.open("res://assets/maps/malton.json",FileAccess.READ)
@@ -47,7 +50,7 @@ static func build(config: Dictionary, seed_value: int, names: Dictionary) -> Dic
  rng.seed = seed_value
  var blocks: Array = []
  for id in range(width*height):
-  blocks.append({"id":id,"x":id%width,"y":id/width,"type":"street","name":"Street %d" % (id+1),"suburb":"District %02d-%02d" % [(id%width)/10+1,(id/width)/10+1]})
+  blocks.append({"id":id,"x":id%width,"y":id/width,"type":"street","name":"Street %d" % (id+1),"suburb":district_name(id%width,id/width)})
  var reserved = {}
  # Largest footprints first; never silently reduce a requested count.
  for category in ["zoos","forts","malls","cathedrals","mansions","power_stations","stadiums"]:

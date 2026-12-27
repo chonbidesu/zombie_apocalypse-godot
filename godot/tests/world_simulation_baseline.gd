@@ -93,6 +93,11 @@ func _run() -> void:
 		report.neighbourhood_interval_minutes = sim.neighbourhood.interval_minutes
 		report.neighbourhood_rounds = sim.neighbourhood.rounds
 		report.neighbourhood_actions = sim.neighbourhood.actions
+		report.strategic_interval_minutes = sim.strategic.interval_minutes
+		report.strategic_assessments = sim.strategic.assessments
+		report.strategic_rounds = sim.strategic.rounds
+		report.strategic_actions = sim.strategic.actions
+		report.strategic_migrations = sim.strategic.migrations
 	report.static_bytes = OS.get_static_memory_usage()
 	report.steps = sim.clock_step - first
 	report.player_end_ap = sim.player().ap
