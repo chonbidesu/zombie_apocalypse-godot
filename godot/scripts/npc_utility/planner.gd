@@ -3,6 +3,7 @@ extends RefCounted
 const AI = preload("res://scripts/npc_ai.gd")
 const Field = preload("res://scripts/npc_utility/field_work.gd")
 const Combat = preload("res://scripts/npc_utility/combat_expedition.gd")
+const Aid = preload("res://scripts/npc_utility/first_aid.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Desire = preload("res://scripts/npc_utility/desire.gd")
 const Progression = preload("res://scripts/npc_utility/progression.gd")
@@ -94,9 +95,13 @@ func _turn(s, a: Dictionary) -> int:
 	return _zombie(s, a, here, present, skill)
 
 
+func progression_goal(s, a: Dictionary) -> String:
+	return Progression.target_skill(a, s.level(a), Supplies.weapon_track(s, a) if a.human else "", _clinician(s, a))
+
+
 func _target_skill(s, a: Dictionary) -> String:
 	if a.xp < 75: return ""
-	var skill: String = Progression.target_skill(a, s.level(a), Supplies.weapon_track(s, a) if a.human else "", _clinician(s, a))
+	var skill := progression_goal(s, a)
 	return skill if skill.is_empty() or s.skill_reason(a, skill).is_empty() else ""
 
 
@@ -225,9 +230,7 @@ func _primary_choices(s, a: Dictionary, here: Dictionary, present: Array, contex
 
 
 static func needs_first_aid(s, a: Dictionary, other: Dictionary, diagnosis: bool) -> bool:
-	if not other.human or other.down or (other.hp > s.max_hp(other) - 8 and not other.infected): return false
-	if other.id == 0 and s.hostile_survivor(a): return false
-	return other.id == a.id or diagnosis or other.hp <= 40 or other.infected
+	return Aid.needs_help(s, a, other, diagnosis)
 
 
 func _medical_choices(s, a: Dictionary, here: Dictionary, present: Array, context: Dictionary) -> void:
@@ -302,6 +305,7 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 	if a.prefers_undead and AI.return_to_undeath(s, a):
 		return 0
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and Field.turn(s, a, here, present): return 0
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and Combat.care(s, a, here, present): return 0
 	# Seek a nearby entrance while there is still AP to reach and enter it.
 	if s.npc_full_recovery and a.ap <= 8:
 		if AI.retreat(s, a, true): return 0
@@ -316,6 +320,9 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 	var danger: float = context.danger
 	var flee: float = context.flee
 	var emergency: bool = context.emergency
+	if enemies > 0 and not a.inside and s.behaviour_policy == s.BehaviourPolicy.REVISED and Combat.marked(a, here):
+		Field.withdraw(s, a, here)
+		return 0
 	if enemies > 0 and s.behaviour_policy == s.BehaviourPolicy.REVISED and Field.avoid_fight(s, a, here): return 0
 	# A healthy technician can take one sample before retreating from a lone
 	# zombie. This never overrides an overwhelming attack or low-AP recovery.

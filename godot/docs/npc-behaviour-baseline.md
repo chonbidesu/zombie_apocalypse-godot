@@ -1,10 +1,10 @@
-# NPC behaviour baseline · B0 through B3
+# NPC behaviour baseline · B0 through B4
 
 28 December 2026 · [Definitions](npc-behaviour-design.md) · [Progress](npc-behaviour-progress.md) · [Stage 10 comparison](world-simulation-comparison.md)
 
 **HYBRID survivors earned more XP per AP spent and much less XP per day alive.** They spent 74% of their standing time idle at the AP cap and made far fewer armed contacts. A useful change must be judged against exposure, income, survival and treatment together. B0 introduces no gameplay improvement or regression.
 
-See [B1 measurements](#b1-measurements), [B2 measurements](#b2-measurements) and [B3 measurements](#b3-measurements) for REVISED results. Earlier sections describe the frozen B0 reference.
+See [B1 measurements](#b1-measurements), [B2 measurements](#b2-measurements), [B3 measurements](#b3-measurements) and [B4 measurements](#b4-measurements) for REVISED results. Earlier sections describe the frozen B0 reference.
 
 ## Performance
 
@@ -336,3 +336,54 @@ From the repository root, run `node godot/tools/verify_npc_behaviour_b3.mjs` to 
 node godot/tools/verify_npc_behaviour_b3.mjs $original $b2 $b3 "$dir/ORIGINAL.log" "$dir/REVISED.log"
 node godot/tools/verify_npc_behaviour_b3.mjs
 ```
+
+## B4 measurements
+
+28 December 2026 · [Rules](npc-behaviour-design.md#b4--proactive-first-aid-under-revised) · [Daily observations](../reports/npc-behaviour-b4-campaigns.jsonl) · [Regression](../reports/npc-behaviour-b4-regression.jsonl) · [Timing](../reports/npc-behaviour-b4-performance.jsonl)
+
+**Proactive care improved measured coverage in both modes. Whack n' FAK used kits that might otherwise have helped survivors.** Compare three REVISED runs within each mode. B3 uses the earlier gameplay with the extended observer. Care enables B4 with the intentional sequence disabled, including direct zombie treatment. B4 enables the sequence as well. All totals pool seeds 4815 and 23 at 48 hours on Original Malton, 2,000 humans and 2,000 zombies per seed, stationary Private, 08:00, natural dormancy, default intervals. Compare with the first two days of B3, not its seven-day totals.
+
+| Measure | LEGACY B3 | Care | B4 | HYBRID B3 | Care | B4 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Healing XP | 1,455 | 2,545 | 2,595 | 1,260 | 1,875 | 1,985 |
+| Kits consumed | 900 | 1,166 | 1,203 | 774 | 1,011 | 1,020 |
+| XP per kit | 1.62 | 2.18 | 2.16 | 1.63 | 1.85 | 1.95 |
+| Actual HP restored | 5,055 | 6,758 | 7,019 | 4,403 | 5,636 | 5,691 |
+| Kits found searching | 1,366 | 1,903 | 1,961 | 1,006 | 1,475 | 1,470 |
+| Self / other survivor / zombie treatments | 609 / 291 / 0 | 657 / 492 / 17 | 684 / 439 / 80 | 522 / 252 / 0 | 636 / 266 / 109 | 623 / 262 / 135 |
+| Treated / observed patients | 539 / 1,024 | 592 / 1,022 | 587 / 990 | 508 / 990 | 583 / 1,056 | 574 / 1,053 |
+| Coverage | 52.6% | 57.9% | 59.3% | 51.3% | 55.2% | 54.5% |
+| Decisions with need but no kit | 113,232 | 110,855 | 105,657 | 44,757 | 46,694 | 46,663 |
+| Share of decisions with need | 91.5% | 92.9% | 92.8% | 97.1% | 97.1% | 97.2% |
+| Combat XP | 51,657 | 51,159 | 48,679 | 34,518 | 34,918 | 34,586 |
+| Total human XP | 58,225 | 58,744 | 56,366 | 38,190 | 39,079 | 38,857 |
+| Standing humans / human deaths | 3,935 / 65 | 3,919 / 81 | 3,941 / 59 | 3,971 / 29 | 3,965 / 35 | 3,964 / 36 |
+| Doctor and Medic deaths | 9 | 11 | 6 | 7 | 9 | 8 |
+
+The [observer](../tests/npc_behaviour_diagnostic.gd) counts distinct NPC identities observed with qualifying need at an eligible worker decision or treated for qualifying need. Coverage means at least one such treatment, including self-care. It misses injuries never seen before death and does not measure complete recovery. Shortage counts worker decisions with a qualifying patient in reach and zero kits on that worker. Repeated exposure and non-medical workers count. It is not a count of patients refused care. XP per kit includes self-care and zero-XP cures. No campaign cures occurred. The [fixtures](../tests/npc_first_aid_test.gd) exercised infection, surgery and capped restoration.
+
+| Intentional sequence only | LEGACY | HYBRID |
+| --- | ---: | ---: |
+| Strikes / misses / lethal | 327 / 266 / 1 | 207 / 181 / 0 |
+| Nonlethal hits / follow-up kits | 60 / 59 | 26 / 25 |
+| Strike XP / follow-up healing XP | 361 / 295 | 142 / 125 |
+
+Relative to care alone, total healing XP grew by just 50 / 110. Other-survivor treatments fell by 53 / 4 and combat XP fell by 2,480 / 332. Changes in targets, RNG consumption, supply use and exposure propagate across the city. The two-seed differences cannot establish that a particular kit would have reached another patient. LEGACY covered a larger fraction of a smaller patient pool, even though five fewer individuals received care. HYBRID lost one more human with the sequence enabled and seven more than B3. Keep the policy experimental.
+
+### B4 reproduction
+
+Run `node godot/tools/verify_npc_behaviour_b4.mjs` to check the published data. The [verifier](../tools/verify_npc_behaviour_b4.mjs) checks AP, exposure, identity counts, XP, treatment totals, B3 daily comparisons and timed workload parity. The eight B4 endpoints passed final reloads. The pre-change comparison uses the first two days of B3 replays, with no new day-two save. For fresh controls retain the pre-B4 gameplay and apply only the diagnostic observer additions. The two B4 batches use the B0 engine path and PowerShell 7.
+
+```powershell
+$cases = foreach ($mode in 'LEGACY','HYBRID') {
+    foreach ($seed in 4815,23) { "$mode $seed malton 4000 2" }
+}
+$runner = './godot/tools/world_simulation_campaign.ps1'
+$care = & $runner -GodotPath $engine -Workers 4 -BehaviourDiagnostics -BehaviourPolicy REVISED -Cases $cases -DisableWhack
+$b4 = & $runner -GodotPath $engine -Workers 4 -BehaviourDiagnostics -BehaviourPolicy REVISED -Cases $cases
+# Supply three campaign JSONL paths to regenerate the published comparison.
+node godot/tools/verify_npc_behaviour_b4.mjs $b3Path $carePath $b4Path
+& $console --headless --path godot --audio-driver Dummy --script res://tests/npc_first_aid_test.gd
+```
+
+For the [timing comparison](world-simulation-baseline.md#b4-measurements), run the B0 timing loop for REVISED and seed 4815 only, once with `-DisableWhack` and once without in each mode. Diagnostics are excluded from the sampled process. Time comparisons are limited by host contention and one sample per cell. No rendered, holdout or longer-run conclusions.

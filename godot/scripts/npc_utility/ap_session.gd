@@ -18,6 +18,7 @@ const LIFETIME := 180 * MINUTE
 const MAX_STRIKES := 5
 const OBJECTIVES := ["supply", "field", "return", "repair", "reinforce", "event", "hunt", "treatment", "sortie"]
 const SECONDARY := ["", "return", "revive", "enter", "attack"]
+const SORTIE_PHASES := ["attack", "return", "aid", "whack", "fak"]
 var arrivals := Schedule.new()
 var _following := false
 # Diagnostic only. Never read by decisions or serialized.
@@ -170,7 +171,9 @@ func committed(s, a: Dictionary, command: String, price: int) -> void:
 				return
 			if command == "search": job.searches = mini(job.searches + 1, MAX_SEARCHES)
 		"extract", "revive", "heal":
-			if a.inside or job.primary != "field":
+			if command == "heal" and job.primary == "sortie":
+				job.secondary = "return"
+			elif a.inside or job.primary != "field":
 				finish(a)
 				return
 		_:
@@ -236,7 +239,8 @@ func tick(s) -> void:
 
 ## Normalize JSON numbers and reject malformed references before replacing the city.
 static func valid(job: Variant, city: Dictionary) -> bool:
-	if not job is Dictionary or job.get("primary") not in OBJECTIVES or job.get("secondary") not in SECONDARY: return false
+	if not job is Dictionary or job.get("primary") not in OBJECTIVES: return false
+	if job.get("secondary") not in (SORTIE_PHASES if job.primary == "sortie" else SECONDARY): return false
 	var bounds := {"start_ap":C.AP_CAP, "goal":city.blocks.size()-1, "safe_site":city.blocks.size()-1,
 		"target":city.actors.size()-1, "expires":int(city.clock_step)+LIFETIME, "due":int(city.clock_step)+MAX_DELAY,
 		"remaining":MAX_FOLLOWUPS, "searches":MAX_SEARCHES, "free":MAX_FREE,
@@ -248,5 +252,8 @@ static func valid(job: Variant, city: Dictionary) -> bool:
 		if value < (-1 if key in ["safe_site", "target"] else 0) or value > bounds[key]: return false
 		job[key] = int(value)
 	if job.primary in ["field", "supply", "return"] and job.safe_site < 0: return false
-	if job.primary == "sortie" and (job.safe_site < 0 or job.target < 0 or job.secondary not in ["attack", "return"]): return false
+	if job.primary == "sortie":
+		if job.safe_site < 0 or job.target < 0: return false
+		if job.secondary in ["aid", "whack"] and job.strikes != 0: return false
+		if job.secondary == "fak" and job.strikes != 1: return false
 	return job.due == 0 or (job.due > city.clock_step and job.due < job.expires and job.due % MINUTE == 0 and job.remaining > 0)

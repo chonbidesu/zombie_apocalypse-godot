@@ -131,6 +131,7 @@ func _initialize() -> void:
 		config.merge({"width":30, "height":20, "malls":1, "forts":0, "zoos":0})
 	if args[3] == "4000": config.merge({"survivors":2000, "zombies":2000})
 	var city := create_city()
+	if OS.get_environment("NPC_DISABLE_WHACK") == "1": city.whack_n_fak = false
 	if args.size() == 7:
 		if not Cohort.Sim.BehaviourPolicy.has(args[6]): return _fail("Invalid behaviour policy")
 		city.behaviour_policy = Cohort.Sim.BehaviourPolicy[args[6]]
@@ -154,6 +155,7 @@ func _initialize() -> void:
 				or city.clock_step != first + day * city.DAY_STEPS:
 			return _fail("Population or clock mismatch " + str(row))
 		row.merge({"day":day, "mode":args[0], "seed":int(args[1]), "map":args[2], "preset":args[3],
+			"whack_n_fak":city.whack_n_fak,
 			"policy":Cohort.Sim.BehaviourPolicy.find_key(city.behaviour_policy),
 			"advance_us":elapsed if day else 0, "static_bytes":OS.get_static_memory_usage()})
 		if day == int(args[4]):
@@ -162,6 +164,7 @@ func _initialize() -> void:
 			row.save_bytes = FileAccess.open(path, FileAccess.READ).get_length()
 			row.save_sha256 = FileAccess.get_sha256(path)
 			var loaded := Cohort.Sim.new()
+			loaded.whack_n_fak = city.whack_n_fak
 			loaded.behaviour_policy = city.behaviour_policy
 			loaded.configure_simulation_levels(mode)
 			started = Time.get_ticks_usec()

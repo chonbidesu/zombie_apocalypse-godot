@@ -1,4 +1,4 @@
-# NPC behaviour · B3 survivor combat expeditions
+# NPC behaviour · B4 proactive first aid
 
 28 December 2026 · [Progress](npc-behaviour-progress.md) · [Baseline and reproduction](npc-behaviour-baseline.md) · [World architecture](world-simulation-design.md)
 
@@ -47,6 +47,22 @@ The [combat decisions](../scripts/npc_utility/combat_expedition.gd) run on the o
 * **Continuity.** The optional v10 AP session now accepts a `sortie` objective with a validated strike count, target, street, shelter and attack or return phase. Each actual attack advances the count through the existing commit hook. Entry closes the job. Expiry in the street requests field withdrawal. Existing sessions require no new data and no migration. ORIGINAL discards pending intentions on load or fallback and retains the Stage 10 behaviour. The default remains LEGACY with ORIGINAL.
 
 See the [combat fixtures](../tests/npc_combat_expedition_test.gd) and [paired results](npc-behaviour-baseline.md#b3-measurements). The diagnostic cohort now also sums human XP and attack XP for starting survivors standing as humans at the checkpoint. This includes XP already spent. Death followed by a successful return can restore an identity to that subtotal. The total, per-standing-day rate, end-of-week subtotal and deaths answer different questions.
+
+## B4 · Proactive first aid under REVISED
+
+**Resolver audit.** [Simulation.reason and execute](../scripts/simulation.gd) allow a standing human with a kit to treat a standing human or zombie on the same block and side of the door. Ordinary readiness and AP gates apply, including the Scout discount. Healing restores up to 5 HP, or 10 with First Aid. Surgery adds 5 inside a powered hospital or infirmary. The resolver caps restoration at missing HP, clears infection and consumes one kit. Healing someone else gives trust equal to twice the actual HP gain and a flat 5 XP if the gain is positive. Self-care and infection-only treatment earn zero XP. A full, uninfected target is ineligible. The attack resolver still rolls the equipped weapon, spends ammunition and awards actual damage and any applicable kill reward. B4 changes none of these rules.
+
+**Care and supplies.** [First aid decisions](../scripts/npc_utility/first_aid.gd) run on the owner in detailed play and both collective levels. Doctors, Medics and survivors with Diagnosis or First Aid aim for three kits. They use B2 searches, memory and capacity checks, including the normal eight-attempt ceiling. The same shelter search that prepares weapons can look for kits. Neighbourhood workers can also take a normal supply trip. No search table or starting inventory changes.
+
+* Retain the existing human injury predicate. Infection qualifies even at full HP. Otherwise require at least eight missing HP and self, Diagnosis or the existing visible wound threshold of 40 HP or less. Exclude a hostile worker's player adversary. Providers rank patients at 12 HP or below first, then infection, then lower HP. Serious local treatment can use the last kit. Other survivors retain local utility or pool triage.
+* In quiet shelter a provider can choose an observed patient on the doorstep or an adjacent street. Require clear streets, an accessible return and the existing B3 departure conditions. Recheck the observed street, current need and ID. Give one treatment and return. Never locate someone through a remote ID or inspect another interior. A competing street patient can veto farming even if a threat blocks the rescue.
+* An exposed survivor can use a spare kit on an isolated standing zombie when the ordinary heal action is available in reach, with a funded field withdrawal, at least 40 HP, no infection, an unfunded progression goal and no observed human need. This direct opportunity remains enabled in the care-only control.
+
+**Whack n' FAK.** With `simulation/npc/whack_n_fak=true` (the REVISED default), the [outing planner](../scripts/npc_utility/combat_expedition.gd) can substitute one intentional attack and possible heal for a B3 combat outing. Require two or more kits, an eligible unfunded skill, a ready B3 weapon, one isolated standing zombie and no competing medical lead. Reserve both actions and both legs plus eight emergency AP, ordinarily 12 AP on the doorstep or 14 next door. Reserve the collective invitations as well. Avoid visible and remembered marked streets, including when deciding ordinary street defense. No private revival preference informs the choice.
+
+Only a committed attack that actually wounded the same still-standing target advances to treatment. On the next turn recheck the target, legal action, XP need, kits, cover, AP, health and observed danger. A miss, death, new threat, infection, healed patient, lost contact or failed check ends the attempt. Withdraw even if the weapon is now empty. Remember the site for 60 minutes after the attack. One outing can spend at most one kit on a zombie. Survivor response, ordinary B3 combat and direct zombie aid can still occur with the switch off.
+
+**Continuity.** The [optional v10 sortie](../scripts/npc_utility/ap_session.gd) accepts `aid`, `whack` or `fak` in addition to attack and return. Validate zero strikes before a medical departure or intentional strike and one for a pending follow-up. Reuse the existing deadlines, absolute expiry, handoff and return phase. Older saves need no migration. The experiment switch belongs to run configuration. Disabling it during a pending attempt prompts withdrawal. ORIGINAL ignores all B4 decisions and retains the existing fallback. See [tests](../tests/npc_first_aid_test.gd) and [measurements](npc-behaviour-baseline.md#b4-measurements).
 
 ## Where decisions diverge in B0 and ORIGINAL
 

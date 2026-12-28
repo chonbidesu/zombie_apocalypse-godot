@@ -2,7 +2,7 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed after NPC behaviour B3 · 28 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed after NPC behaviour B4 · 28 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
@@ -351,6 +351,10 @@ The new optional v10 actor record includes the absolute continuation deadline. R
 Under REVISED, [survivor expeditions](npc-behaviour-design.md#b3--survivor-combat-expeditions-under-revised) use the same readiness, local observation, AP and withdrawal checks across all three owners. Shelter preparation and equipment searches use real inventory. A single observed zombie can prompt a short trip from an intact shelter. A marker, crowd or lost lead rules it out. The owner rechecks each turn. Only the existing resolver can equip, reload, move, spend AP, roll an attack or award XP. Collective continuations use B2's restricted invitations and site RNG. No extra global pass or change to zombie behaviour.
 
 The optional v10 job now permits a combat objective and a count of up to five attacks. Earlier jobs need no migration. ORIGINAL still drops the optional job. Simulation level and behaviour policy remain independent. Keep LEGACY and ORIGINAL as defaults. See the [B3 measurements](world-simulation-baseline.md#b3-measurements) for the cost and survival trade-offs.
+
+## Phase II · B4 proactive first aid
+
+The [B4 decisions](npc-behaviour-design.md#b4--proactive-first-aid-under-revised) share local triage, kit stocking and short treatment outings across all three owners. A separate `simulation/npc/whack_n_fak` switch controls the single attack and conditional heal experiment within REVISED. Ordinary first aid, infection, combat and progression remain resolver transactions. The optional v10 sortie admits three additional phases with checked strike counts. No migration, extra dispatch pass, population change or new clock. LEGACY and ORIGINAL remain the defaults. See the [paired results](world-simulation-baseline.md#b4-measurements).
 
 ## Questions reserved for later stages
 

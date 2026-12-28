@@ -29,6 +29,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | B1 · Equipment and field work | 28 December 2026 | [B1 measurements](#b1-measurements) | REVISED retained scanners and returned workers to cover. HYBRID DNA income fell. |
 | B2 · AP sessions | 28 December 2026 | [B2 measurements](#b2-measurements) | Bounded arrival work accelerated the adjacent treatment control. HYBRID survivor AP use and XP per living day fell. |
 | B3 · Survivor combat | 28 December 2026 | [B3 measurements](#b3-measurements) | More combat XP and first purchases in both modes. HYBRID mortality rose relative to B2. |
+| B4 · Proactive first aid | 28 December 2026 | [B4 measurements](#b4-measurements) | Better observed coverage than B3. The intentional attack and heal sequence reduced other-survivor treatments relative to care alone. |
 
 ## Stage 1 measurements
 
@@ -845,3 +846,20 @@ The three paired campaign batches covered 96 observations and 12 final reloads. 
 | HYBRID | 14.67 / 14.81 | 26.84 / 26.92 | +82.4% |
 
 All four ORIGINAL day saves matched B0. REVISED reproduced the diagnostic opening-day counts and RNG. HYBRID actions rose from 109,210 to 163,115 across both days and collective rounds from 110,988 to 159,555. REVISED HYBRID used 60.7% less CPU than REVISED LEGACY. The [work breakdown](npc-behaviour-baseline.md#b3-opening-day-processing-cost) includes restricted turns and uncached routes. One sample per setting and seed limits timing claims.
+
+## B4 measurements
+
+28 December 2026 · [Paired campaigns and definitions](npc-behaviour-baseline.md#b4-measurements) · [Raw timings](../reports/npc-behaviour-b4-performance.jsonl) · [Daily results](../reports/npc-behaviour-b4-campaigns.jsonl) · [Regression](../reports/npc-behaviour-b4-regression.jsonl)
+
+Windows, i5-13400F, 16 logical CPUs, imported Godot 4.7.2 stable .NET ed1daf0bf Debug project. Headless Original Malton, seed 4815, 2,000 survivors and 2,000 zombies, stationary Private, 08:00 start, natural dormancy and deadline clock. One 14,400-step opening day per setting. Process CPU excludes setup, observer, save and reload. The care control disables only the intentional attack and heal sequence. All four timed runs reproduced the corresponding diagnostic workload's actions, planner calls, route counts and RNG.
+
+| Mode | REVISED variant | CPU seconds | Elapsed seconds | Actions | Planner calls | A* searches |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| LEGACY | Care | 73.81 | 101.97 | 112,175 | 275,930 | 8,074 |
+| LEGACY | B4 | 70.41 | 72.27 | 110,904 | 276,298 | 7,944 |
+| HYBRID | Care | 33.66 | 89.47 | 94,253 | 1,166 | 11,886 |
+| HYBRID | B4 | 33.23 | 61.65 | 94,123 | 1,166 | 11,900 |
+
+Under B4, HYBRID used 52.8% less process CPU than LEGACY. [Archived B3](../reports/npc-behaviour-b3-performance.jsonl) used 68.34 / 26.84 CPU seconds for 98,128 / 81,419 actions on the same seed. The additional actions and higher HYBRID cost merit investigation. These timings ran sequentially while other campaign and regression processes finished. Uneven contention and a single observation per setting preclude attributing a speed gain to the switch. No fresh rendered, sleep, late-city or holdout measurements.
+
+The two-seed 48-hour comparison found 84 completed follow-ups from 534 deliberate attacks. Relative to care alone, healing XP rose by 160 across both modes and combat XP fell by 2,812. Coverage improved against B3 in both modes, while HYBRID deaths increased. Preserve the original defaults.

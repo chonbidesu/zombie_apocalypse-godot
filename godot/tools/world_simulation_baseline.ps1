@@ -8,6 +8,7 @@ param(
     [ValidateSet('LEGACY','HYBRID')][string]$SimulationMode = 'LEGACY',
     [ValidateSet('PROJECT','FIXED','DEADLINE')][string]$ClockMode = 'PROJECT',
     [ValidateSet('PROJECT','STANDARD','ACCELERATED')][string]$SleepMode = 'PROJECT',
+    [switch]$DisableWhack,
     [ValidateSet('ORIGINAL','REVISED')][string]$BehaviourPolicy = 'ORIGINAL'
 )
 $ErrorActionPreference = 'Stop'
@@ -16,10 +17,12 @@ if ($engine -like '*_console.exe') { throw 'Specify the non-console Godot execut
 $project = Split-Path $PSScriptRoot
 $previousAppData = $env:APPDATA
 $previousLocal = $env:LOCALAPPDATA
+$previousWhack = $env:NPC_DISABLE_WHACK
 $batch = 'baseline_' + [guid]::NewGuid().ToString('N')
 $summary = Join-Path $project ".runtime/$batch.jsonl"
 Write-Output "Results in $summary"
 try {
+    if ($DisableWhack) { $env:NPC_DISABLE_WHACK = '1' }
     foreach ($seed in $Seeds) {
         foreach ($count in $Populations) {
             $outcomes = @{}
@@ -74,4 +77,5 @@ try {
 } finally {
     $env:APPDATA = $previousAppData
     $env:LOCALAPPDATA = $previousLocal
+    $env:NPC_DISABLE_WHACK = $previousWhack
 }

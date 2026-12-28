@@ -1,5 +1,5 @@
 extends "res://tests/survivor_diagnostic.gd"
-## B0 only. All additional state belongs to the headless observer. Never add
+## All additional state belongs to the headless observer. Never add
 ## counters to actors, consult RNG, refresh memories or schedule extra work.
 
 class LocalRounds extends "res://scripts/neighbourhood.gd":
@@ -20,6 +20,8 @@ class Observer extends Diagnostic:
 		"barricade":"barricade", "revive":"revive", "stand":"stand", "reload":"reload",
 		"manufacture":"manufacture", "break":"break"}
 	var groups := {}
+	var patients := {}
+	var treated := {}
 	var opening_step: int
 
 	func _init() -> void:
@@ -143,8 +145,11 @@ class Observer extends Diagnostic:
 				elif a.inside: street = true
 			elif t.human and a.inside == t.inside and NpcPlanner.needs_first_aid(self, a, t, has_skill(a, "diagnosis")):
 				need = true
+				if id: patients[id] = true
 				if reason(a, "heal", id).is_empty(): heal = true
-		if need: bump(g, "first_aid_need")
+		if need:
+			bump(g, "first_aid_need")
+			if item_kind(a, "first_aid_kit").is_empty(): bump(g, "kit_shortage")
 		if heal: bump(g, "heal_opportunity")
 		if contact or street:
 			var ready := armed(a)
@@ -248,6 +253,8 @@ class Observer extends Diagnostic:
 		var tech: bool = a.human and has_skill(a, "lab_experience")
 		var target: Dictionary = actors[target_id] if target_id >= 0 else {}
 		var hp: int = target.get("hp", 0)
+		var phase: String = a.get("ap_session", {}).get("secondary", "")
+		var infection: bool = target.get("infected", false)
 		var size: int = a.inventory.size()
 		var attack := command in ["attack", "bite"]
 		var weapon: Dictionary = weapon_for_action(a, data) if attack and a.human and not data.get("unarmed", false) else {}
@@ -268,6 +275,11 @@ class Observer extends Diagnostic:
 			bump(g, "xp", earned)
 			bump(g, "xp_" + command, earned)
 		if attack:
+			if phase == "whack":
+				bump(g, "whacks")
+				bump(g, "whack_xp", earned)
+				if target.down: bump(g, "whack_kills")
+				elif target.hp < hp: bump(g, "whack_wounds")
 			bump(g, "attacks")
 			bump(g, "used_" + kind)
 			if not weapon.is_empty() and C.ITEMS[kind].has("capacity"): bump(g, "shots")
@@ -283,13 +295,24 @@ class Observer extends Diagnostic:
 						bump(g, "weapons_acquired")
 						bump(g, source + item.kind)
 						bump(g, "rounds_acquired", item.ammo)
-					elif item.kind in ["pistol_clip", "shotgun_shell", "dna_extractor", "syringe"]:
+					elif item.kind in ["pistol_clip", "shotgun_shell", "dna_extractor", "syringe", "first_aid_kit"]:
 						bump(g, source + item.kind)
 			"equip":
 				if a.equipped >= 0: bump(g, "equipped_" + weapon_for_action(a).kind)
 			"reload": bump(g, "reloads")
 			"heal":
 				bump(g, "heals")
+				if size - a.inventory.size() != 1: push_error("Missing kit consumption")
+				if infection: bump(g, "cures")
+				if target.human:
+					bump(g, "self_care" if target_id == a.id else "survivor_care")
+					if target_id and (infection or hp <= max_hp(target) - 8):
+						patients[target_id] = true
+						treated[target_id] = true
+				else:
+					bump(g, "zombie_care")
+					bump(g, "zombie_heal_xp", earned)
+					if phase == "fak": bump(g, "followup_kits")
 				if target.hp > hp: bump(g, "hp_restored", target.hp - hp)
 			"revive":
 				bump(g, "injections")
@@ -364,6 +387,8 @@ class Observer extends Diagnostic:
 				g.xp_per_survivor_day = float(g.get("xp", 0)) * DAY_STEPS / steps
 		if elapsed != (actors.size() - 1) * (clock_step - opening_step): return {"error":"Exposure mismatch"}
 		row.behaviour = snapshot
+		row.observed_patients = patients.size()
+		row.treated_patients = treated.size()
 		return row
 
 

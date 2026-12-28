@@ -2,6 +2,7 @@ extends RefCounted
 
 const Catalog = preload("res://scripts/catalog.gd")
 const AI = preload("res://scripts/npc_ai.gd")
+const Aid = preload("res://scripts/npc_utility/first_aid.gd")
 const Desire = preload("res://scripts/npc_utility/desire.gd")
 const Memory = preload("res://scripts/npc_utility/location_memory.gd")
 const OBSERVED_ITEMS = [[], ["first_aid_kit"], ["pistol_clip", "shotgun_shell", "pistol", "shotgun"],
@@ -192,6 +193,7 @@ static func _walk(s, origin: int, goal: int) -> int:
 
 
 static func _stocked(s, a: Dictionary, kind: String) -> bool:
+	if kind == Aid.KIT and Aid.trained(a): return Aid.kits(a) >= Aid.STOCK
 	if kind in ["pistol_clip", "shotgun_shell"]:
 		var count := 0
 		for item in a.inventory:
@@ -205,6 +207,7 @@ static func _stocked(s, a: Dictionary, kind: String) -> bool:
 func combat_trip(s, a: Dictionary, here: Dictionary, best: Dictionary, effective: bool) -> bool:
 	if a.ap < 13 or here.id != a.home or (here.id == a.avoid_site and a.avoid_until > s.minute): return false
 	var wants := []
+	if Aid.trained(a) and not _stocked(s, a, Aid.KIT): wants.append(Aid.KIT)
 	if not best.is_empty() and Catalog.ITEMS[best.kind].has("capacity"):
 		var ammo: String = Catalog.ITEMS[best.kind].ammo_kind
 		if not _stocked(s, a, ammo): wants.append(ammo)

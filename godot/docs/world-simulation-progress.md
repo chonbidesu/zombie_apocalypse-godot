@@ -2,7 +2,7 @@
 
 [Design and constraints](world-simulation-design.md) · [Benchmark baseline](world-simulation-baseline.md) · [Raw Stage 0 measurements](../reports/world-simulation-baseline.jsonl)
 
-**Phase II status · B3 survivor combat complete.** [NPC progress](npc-behaviour-progress.md) · [Survivor diagnosis and staged plan](world-simulation-survivors.md) · [Earlier balance experiments](world-simulation-balance.md). REVISED is experimental. ORIGINAL retains the reference decisions. No default change is recommended.
+**Phase II status · B4 proactive first aid complete.** [NPC progress](npc-behaviour-progress.md) · [Survivor diagnosis and staged plan](world-simulation-survivors.md) · [Earlier balance experiments](world-simulation-balance.md). REVISED is experimental. ORIGINAL retains the reference decisions. No default change is recommended.
 
 **Current status · Stage 10 validation complete.** The [comparison report](world-simulation-comparison.md) recommends retaining LEGACY. Balance, wake stalls and original v1/v2 save verification remain open. Both modes use the [deadline-aware clock](world-simulation-design.md#stage-9--deadline-aware-advancement) by default. Sleep still targets 32× with an optional 64× setting. LEGACY remains the default and runs utility AI citywide. HYBRID coordinates persistent world events across active utility AI, neighbourhood work and strategic suburb assessments. Every NPC remains indexed at a real block. Saves use v10 and load v1–v9. Suburb classifications remain internal diagnostics. The [starting XP](starting-xp-balance.md) and [staggered experience](experienced-city-balance.md) investigations remain separate from new-game settings and skill priorities.
 
@@ -200,6 +200,12 @@ Completed 27 December 2026.
 * Under REVISED, all levels share [combat preparation and short outings](npc-behaviour-design.md#b3--survivor-combat-expeditions-under-revised). Workers reuse the B2 sparse queue, stock searches and owner transactions. The optional v10 job records a bounded attack count. No migration, new clock, player action or zombie rule change. LEGACY and ORIGINAL remain the defaults.
 * [Regression and replay](npc-behaviour-baseline.md#b3-measurements) covered 12,231 checks across 31 suites, 55 additional REVISED repeat checks, 210 paired opportunities and 12 Malton weeks. All eight reference campaigns matched their published endpoint hashes. The combat XP gap narrowed from 91,431 in ORIGINAL to 57,500 in B3. Against B2, first buyers rose in both modes while deaths fell in LEGACY and rose in HYBRID. Most of the additional HYBRID losses were Doctors and Medics.
 * [CPU measurements](world-simulation-baseline.md#b3-measurements) showed a 14.4% LEGACY and 82.4% HYBRID increase against the fresh ORIGINAL controls. All four ORIGINAL day hashes matched B0. The 60.7% HYBRID saving within REVISED warrants further profiling of extra rounds and stock checks. Medical exposure, independent seeds, longer runs and rendered timings remain open.
+
+## Phase II · B4 proactive first aid · 28 December 2026
+
+* Added [shared first aid decisions](npc-behaviour-design.md#b4--proactive-first-aid-under-revised) for kit searches, local triage, observed street patients and safe zombie treatment. A switch isolates the bounded attack and heal sequence. The v10 sortie uses additional validated phases. No migration, new clock, change to action resolution or change to defaults.
+* [Regression and paired campaigns](npc-behaviour-baseline.md#b4-measurements) covered 7,300 checks including 442 B4 checks, 210 paired controls, 36 Malton checkpoints and eight B4 reloads. Healing XP rose from B3's 1,455 / 1,260 to 2,595 / 1,985 over two days in LEGACY / HYBRID. Deaths changed from 65 / 29 to 59 / 36. Direct care and the optional sequence compete for supplies. Human XP fell in both modes relative to care alone.
+* [Opening-day CPU](world-simulation-baseline.md#b4-measurements) compares the technique on and off within REVISED. One sample per setting, concurrent host activity and short campaigns limit inference. Defer holdouts, long-term exposure, coordination and rendered timing.
 
 ## After every stage
 

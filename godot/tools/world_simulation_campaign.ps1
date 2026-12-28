@@ -5,6 +5,7 @@ param(
     [switch]$SurvivorDiagnostics,
     [string[]]$Cases,
     [switch]$BehaviourDiagnostics,
+    [switch]$DisableWhack,
     [switch]$Holdout,
     [ValidateSet('ORIGINAL','REVISED')][string]$BehaviourPolicy = 'ORIGINAL'
 )
@@ -48,6 +49,7 @@ $files = 0..($Cases.Count-1) | ForEach-Object -ThrottleLimit $Workers -Parallel 
     $info.CreateNoWindow = $true
     $info.Environment['APPDATA'] = $dir
     $info.Environment['LOCALAPPDATA'] = Join-Path $dir 'local'
+    if ($using:DisableWhack) { $info.Environment['NPC_DISABLE_WHACK'] = '1' }
     $info.Arguments = "--headless --audio-driver Dummy --log-file .runtime/$id/engine.log --script res://tests/$using:scriptName.gd -- $case $id $using:BehaviourPolicy"
     $process = [Diagnostics.Process]::Start($info)
     $process.WaitForExit()

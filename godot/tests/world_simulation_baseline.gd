@@ -26,6 +26,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
+	if OS.get_environment("NPC_DISABLE_WHACK") == "1": sim.whack_n_fak = false
 	if args.size() < 4 or args.size() > 8 or not args[0].is_valid_identifier():
 		return _fail("Expected run ID, case, population, seed, optional simulation, clock, sleep and behaviour modes.")
 	folder = "res://.runtime/" + args[0] + "/"
@@ -59,6 +60,7 @@ func _run() -> void:
 	var steps := minutes * C.CLOCK_STEPS_PER_MINUTE
 	var first := sim.clock_step
 	report = {"mode":mode, "simulation_mode":simulation_mode, "npcs":npcs, "seed":world_seed, "rendered":rendered,
+		"whack_n_fak":sim.whack_n_fak,
 		"policy":Sim.BehaviourPolicy.find_key(sim.behaviour_policy),
 		"clock_mode":"DEADLINE" if sim.deadline_aware else "FIXED",
 		"engine":Engine.get_version_info().string, "cpu":OS.get_processor_name(),
@@ -155,6 +157,7 @@ func _run() -> void:
 	if mode == "day":
 		var loaded := Sim.new()
 		loaded.behaviour_policy = sim.behaviour_policy
+		loaded.whack_n_fak = sim.whack_n_fak
 		loaded.configure_simulation_levels(level_mode)
 		var load_start := Time.get_ticks_usec()
 		error = loaded.load_from(SAVE)

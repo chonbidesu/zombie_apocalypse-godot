@@ -209,7 +209,8 @@ func _treat(s, b: Dictionary, pool: Pool) -> bool:
 				pool.technicians.erase(a)
 				pool.medics.erase(a)
 				continue
-			if Field.turn(s, a, b, pool.people) and s.simulation_levels.level_at(b.id) != _level: return false
+			if Field.turn(s, a, b, pool.people) or Combat.care(s, a, b, pool.people):
+				if s.simulation_levels.level_at(b.id) != _level: return false
 	for worker in pool.technicians:
 		if worker.busy_until > s.now(): continue
 		# A hidden wish to revive never substitutes for the current DNA sample.
@@ -240,6 +241,9 @@ func _treat(s, b: Dictionary, pool: Pool) -> bool:
 func _survivor(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> void:
 	if Combat.active(a) and Combat.resume(s, a, b): return
 	var enemy := pool.focus(s, a)
+	if not enemy.is_empty() and not a.inside and s.behaviour_policy == s.BehaviourPolicy.REVISED and Combat.marked(a, b):
+		Field.withdraw(s, a, b)
+		return
 	if not enemy.is_empty() and s.behaviour_policy == s.BehaviourPolicy.REVISED and Field.avoid_fight(s, a, b): return
 	var low: bool = s.npc_full_recovery and a.ap <= 8
 	var siege: bool = a.inside and Planner.breach_pressure(outside.attackers.size(), s.barricade_strength(b), pool.builders.size()) >= 0.85
@@ -310,7 +314,8 @@ func _maintain(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 			if ShelterWork.reclaim(s, a, b): return
 		elif b.ruin >= 3 and _level == Levels.Level.STRATEGIC:
 			if AI.retreat(s, a, true, true) or _travel(s, a, b): return
-		if (_level == Levels.Level.STRATEGIC or pool.builders.has(a.id) or s.has_skill(a, "lab_experience")) \
+		if (_level == Levels.Level.STRATEGIC or pool.builders.has(a.id) or s.has_skill(a, "lab_experience") \
+				or (s.behaviour_policy == s.BehaviourPolicy.REVISED and Planner.Aid.trained(a))) \
 				and _resupply(s, a, b): return
 	if s.npc_full_recovery and a.ap < C.AP_CAP:
 		s._begin_npc_recovery(a)

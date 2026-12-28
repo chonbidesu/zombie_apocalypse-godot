@@ -26,6 +26,7 @@ const SAVE_VERSION := 10
 # Runtime experiment selector, independent of world ownership and save data.
 # ORIGINAL retains Stage 10 decisions independently of simulation level.
 enum BehaviourPolicy { ORIGINAL, REVISED }
+var whack_n_fak := bool(ProjectSettings.get_setting("simulation/npc/whack_n_fak", true))
 var behaviour_policy := BehaviourPolicy.REVISED if ProjectSettings.get_setting(
  "simulation/npc/behaviour_policy", "ORIGINAL") == "REVISED" else BehaviourPolicy.ORIGINAL:
  set(value):
@@ -2787,6 +2788,7 @@ func npc_can_spare(a: Dictionary, item: Dictionary) -> bool:
 func wanted_supply(a: Dictionary) -> String:
  if (a.hp < 43 or a.infected or a.job in ["Doctor","Medic"]) and item_kind(a,"first_aid_kit").is_empty(): return "first_aid_kit"
  if has_skill(a,"lab_experience") and item_kind(a,"syringe").is_empty(): return "syringe"
+ if behaviour_policy == BehaviourPolicy.REVISED and a.id != 0 and NpcPlanner.Aid.trained(a) and NpcPlanner.Aid.kits(a) < NpcPlanner.Aid.STOCK: return "first_aid_kit"
  var home = blocks[a.home]
  var home_visible: bool = not npc_local_awareness or a.id == 0 or npc_site_visible(a, home)
  if item_kind(a,"toolbox").is_empty() and has_skill(a,"construction"): return "toolbox"
