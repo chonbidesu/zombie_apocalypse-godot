@@ -1,0 +1,85 @@
+{"suite":"active_npcs_test","rendered":false,"exit":0,"errors":[],"summary":"Active NPCs: 140 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"attribution_test","rendered":false,"exit":0,"errors":[],"summary":"Attribution flow passed","project_mode":"LEGACY"}
+{"suite":"balance_cohort_metrics_test","rendered":false,"exit":0,"errors":[],"summary":"BALANCE METRIC CHECKS: 11 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"barricade_test","rendered":false,"exit":0,"errors":[],"summary":"BARRICADE CHECKS: 236 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"character_creation_test","rendered":true,"exit":0,"errors":[],"summary":"Character creation: 348 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"character_gender_test","rendered":true,"exit":0,"errors":[],"summary":"Character gender: 320 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"classic_interface_test","rendered":false,"exit":0,"errors":[],"summary":"CLASSIC INTERFACE CHECKS: 64 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"connected_minimap_test","rendered":true,"exit":0,"errors":[],"summary":"Connected minimap failures: 0","project_mode":"LEGACY"}
+{"suite":"content_expansion_test","rendered":false,"exit":0,"errors":[],"summary":"CONTENT CHECKS: 279 FAILURES: 0","project_mode":"LEGACY","initial_run":{"exit":0,"summary":"CONTENT CHECKS: 279 FAILURES: 0","errors":[]}}
+{"suite":"damage_feedback_test","rendered":true,"exit":0,"errors":[],"summary":"DAMAGE FEEDBACK CHECKS: 9 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"dashboard_refresh_test","rendered":false,"exit":0,"errors":[],"summary":"DASHBOARD REFRESH CHECKS: 15 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"deadline_clock_test","rendered":false,"exit":0,"errors":[],"summary":"Deadline clock: 106 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"deferred_blocks_test","rendered":false,"exit":0,"errors":[],"summary":"Deferred blocks: 82 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"dna_interface_test","rendered":false,"exit":0,"errors":[],"summary":"DNA INTERFACE CHECKS: 10 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"dna_medical_test","rendered":false,"exit":0,"errors":[],"summary":"DNA MEDICAL CHECKS: 43 FAILURES: 0","project_mode":"LEGACY","initial_run":{"exit":0,"summary":"DNA MEDICAL CHECKS: 40 FAILURES: 0","errors":[]}}
+{"suite":"encumbrance_test","rendered":false,"exit":0,"errors":[],"summary":"ENCUMBRANCE/DOORS CHECKS: 38 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"environment_inventory_test","rendered":true,"exit":0,"errors":[],"summary":"ENVIRONMENT/INVENTORY UI CHECKS: 91 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"environment_rules_test","rendered":false,"exit":0,"errors":[],"summary":"ENVIRONMENT RULE CHECKS: 430 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"experienced_city_test","rendered":false,"exit":0,"errors":[],"summary":"Experienced city 1661 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"fort_rules_test","rendered":false,"exit":0,"errors":[],"summary":"FORT RULE CHECKS: 108 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"free_running_test","rendered":false,"exit":0,"errors":[],"summary":"FREE RUNNING CHECKS: 39 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"interface_parity_test","rendered":false,"exit":0,"errors":[],"summary":"INTERFACE PARITY CHECKS: 205 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"interface_test","rendered":true,"exit":0,"errors":[],"summary":"UI CHECKS: 282 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"location_architecture_test","rendered":true,"exit":0,"errors":[],"summary":"Architecture: 795 checks, 0 failures; adjacent similarity 73.5%, distribution [3342, 3422, 3236]","project_mode":"LEGACY"}
+{"suite":"location_transition_test","rendered":true,"exit":0,"errors":[],"summary":"LOCATION TRANSITION CHECKS: 11 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"loot_and_trust_test","rendered":false,"exit":0,"errors":[],"summary":"LOOT/TRUST CHECKS: 39 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"managed_planner_test","rendered":false,"exit":0,"errors":[],"summary":"MANAGED PLANNER CHECKS: 972 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"managed_queries_test","rendered":false,"exit":0,"errors":[],"summary":"MANAGED QUERY CHECKS: 404 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"map_labels_test","rendered":false,"exit":0,"errors":[],"summary":"Map labels fit and are visible","project_mode":"LEGACY"}
+{"suite":"minimap_movement_test","rendered":false,"exit":0,"errors":[],"summary":"MINIMAP MOVEMENT CHECKS: 85 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"naming_screen_test","rendered":true,"exit":0,"errors":[],"summary":"Naming screen: 23 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"neighbourhood_test","rendered":false,"exit":0,"errors":[],"summary":"Neighbourhood: 113 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"new_world_rules_test","rendered":false,"exit":0,"errors":[],"summary":"New rules failures: 0","project_mode":"LEGACY"}
+{"suite":"npc_animation_test","rendered":false,"exit":0,"errors":[],"summary":"NPC ANIMATION CHECKS: 66 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"npc_balance_test","rendered":false,"exit":0,"errors":[],"summary":"NPC BALANCE CHECKS: 99 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"npc_naming_test","rendered":false,"exit":0,"errors":[],"summary":"NPC naming checks passed for 6000 NPCs","project_mode":"LEGACY"}
+{"suite":"npc_narration_test","rendered":false,"exit":0,"errors":[],"summary":"NPC NARRATION CHECKS: 26 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"npc_neighborhood_test","rendered":false,"exit":0,"errors":[],"summary":"NEIGHBOURHOOD CHECKS: 16398 visibility, 16400 light, 0 differences, 35964 NPC actions.","project_mode":"LEGACY"}
+{"suite":"npc_recovery_test","rendered":false,"exit":0,"errors":[],"summary":"NPC RECOVERY CHECKS: 52 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"npc_sex_test","rendered":false,"exit":0,"errors":[],"summary":"NPC sex checks passed: balanced occupations, names, determinism, saves and artwork","project_mode":"LEGACY"}
+{"suite":"npc_starting_skills_test","rendered":false,"exit":0,"errors":[],"summary":"NPC STARTING SKILLS CHECKS: 128 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"opening_tutorial_test","rendered":false,"exit":0,"errors":[],"summary":"Opening tutorial: 162 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"parallel_planner_test","rendered":false,"exit":0,"errors":[],"summary":"PARALLEL PLANNER CHECKS: 29 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"population_registry_test","rendered":false,"exit":0,"errors":[],"summary":"Population registry: 4106 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"recovery_budget_test","rendered":false,"exit":0,"errors":[],"summary":"RECOVERY BUDGET CHECKS: 13 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"route_cache_test","rendered":false,"exit":0,"errors":[],"summary":"ROUTE CACHE CHECKS: 1536 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"ruin_debt_test","rendered":false,"exit":0,"errors":[],"summary":"RUIN / AP DEBT CHECKS: 126 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"save_data_test","rendered":false,"exit":0,"errors":[],"summary":"SAVE DATA CHECKS: 16 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"save_slots_test","rendered":false,"exit":0,"errors":[],"summary":"Save slot tests passed","project_mode":"LEGACY"}
+{"suite":"search_coverage_test","rendered":false,"exit":0,"errors":[],"summary":"SEARCH COVERAGE CHECKS: 510 FAILURES: 0 / 54 items, 46 location types","project_mode":"LEGACY"}
+{"suite":"search_test","rendered":false,"exit":0,"errors":[],"summary":"SEARCH CHECKS: 358 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"simulation_levels_test","rendered":false,"exit":0,"errors":[],"summary":"Simulation levels: 79 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"simulation_test","rendered":false,"exit":0,"errors":[],"summary":"CHECKS: 240  FAILURES: 0","project_mode":"LEGACY","initial_run":{"exit":0,"summary":"CHECKS: 235  FAILURES: 0","errors":[]}}
+{"suite":"sleep_test","rendered":false,"exit":0,"errors":[],"summary":"SLEEP CHECKS: 15 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"start_screen_test","rendered":true,"exit":0,"errors":[],"summary":"Start screen: 91 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"starting_xp_test","rendered":false,"exit":0,"errors":[],"summary":"Starting XP experiment 93 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"strategic_test","rendered":false,"exit":0,"errors":[],"summary":"Strategic: 85 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"style_refresh_test","rendered":true,"exit":0,"errors":[],"summary":"STYLE/UI CHECKS: 29 FAILURES: 0; 80 refreshed assets rendered","project_mode":"LEGACY"}
+{"suite":"suburb_conditions_test","rendered":false,"exit":0,"errors":[],"summary":"Suburb conditions: 84 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"survival_test","rendered":false,"exit":0,"errors":[],"summary":"SURVIVAL CHECKS: 65 FAILURES: 0","project_mode":"LEGACY","initial_run":{"exit":0,"summary":"SURVIVAL CHECKS: 65 FAILURES: 0","errors":[]}}
+{"suite":"threaded_sleep_test","rendered":false,"exit":0,"errors":[],"summary":"THREADED SLEEP CHECKS: 26 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"widescreen_test","rendered":true,"exit":0,"errors":[],"summary":"WIDESCREEN / SLEEP / ART CHECKS: 74 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"world_events_test","rendered":false,"exit":0,"errors":[],"summary":"World events: 151 checks, 0 failures","project_mode":"LEGACY"}
+{"suite":"world_test","rendered":false,"exit":0,"errors":[],"summary":"WORLD CHECKS: 51 FAILURES: 0","project_mode":"LEGACY"}
+{"suite":"neighbourhood_comparison","rendered":false,"exit":0,"errors":[],"summary":"240 observations, five paired cohorts within bounds","project_mode":"LEGACY"}
+{"suite":"simulation_test","rendered":false,"exit":0,"errors":[],"summary":"CHECKS: 240  FAILURES: 0","project_mode":"HYBRID","initial_run":{"exit":1,"summary":"CHECKS: 235  FAILURES: 1","errors":["ERROR: FAIL: Equidistant revive points resolve in the same order"]}}
+{"suite":"barricade_test","rendered":false,"exit":0,"errors":[],"summary":"BARRICADE CHECKS: 236 FAILURES: 0","project_mode":"HYBRID"}
+{"suite":"dna_medical_test","rendered":false,"exit":0,"errors":[],"summary":"DNA MEDICAL CHECKS: 43 FAILURES: 0","project_mode":"HYBRID","initial_run":{"exit":1,"summary":"DNA MEDICAL CHECKS: 40 FAILURES: 5","errors":["ERROR: The former survivor stands as a zombie and walks to a nearby seeded exterior marker.","ERROR: The patient waits outdoors at the marker across NPC turns.","ERROR: A trained medic approaches an unscanned zombie at a marked square.","ERROR: The medic scans for human training and revives the patient at the marker.","ERROR: The revived NPC stands up as a human after the normal recovery delay."]}}
+{"suite":"encumbrance_test","rendered":false,"exit":0,"errors":[],"summary":"ENCUMBRANCE/DOORS CHECKS: 38 FAILURES: 0","project_mode":"HYBRID"}
+{"suite":"environment_rules_test","rendered":false,"exit":0,"errors":[],"summary":"ENVIRONMENT RULE CHECKS: 430 FAILURES: 0","project_mode":"HYBRID"}
+{"suite":"fort_rules_test","rendered":false,"exit":0,"errors":[],"summary":"FORT RULE CHECKS: 108 FAILURES: 0","project_mode":"HYBRID"}
+{"suite":"free_running_test","rendered":false,"exit":0,"errors":[],"summary":"FREE RUNNING CHECKS: 39 FAILURES: 0","project_mode":"HYBRID"}
+{"suite":"loot_and_trust_test","rendered":false,"exit":0,"errors":[],"summary":"LOOT/TRUST CHECKS: 39 FAILURES: 0","project_mode":"HYBRID"}
+{"suite":"new_world_rules_test","rendered":false,"exit":0,"errors":[],"summary":"New rules failures: 0","project_mode":"HYBRID"}
+{"suite":"ruin_debt_test","rendered":false,"exit":0,"errors":[],"summary":"RUIN / AP DEBT CHECKS: 126 FAILURES: 0","project_mode":"HYBRID"}
+{"suite":"search_test","rendered":false,"exit":0,"errors":[],"summary":"SEARCH CHECKS: 358 FAILURES: 0","project_mode":"HYBRID"}
+{"suite":"sleep_test","rendered":false,"exit":0,"errors":[],"summary":"SLEEP CHECKS: 15 FAILURES: 0","project_mode":"HYBRID"}
+{"suite":"survival_test","rendered":false,"exit":0,"errors":[],"summary":"SURVIVAL CHECKS: 65 FAILURES: 0","project_mode":"HYBRID","initial_run":{"exit":1,"summary":"SURVIVAL CHECKS: 65 FAILURES: 3","errors":["ERROR: FAIL: Engineer plans a generator supply trip and leaves shelter","ERROR: FAIL: Survivor travels toward a resource site","ERROR: FAIL: Engineer searches, returns home and installs a found generator"]}}
+{"suite":"world_test","rendered":false,"exit":0,"errors":[],"summary":"WORLD CHECKS: 51 FAILURES: 0","project_mode":"HYBRID"}
+{"suite":"content_expansion_test","rendered":false,"exit":0,"errors":[],"summary":"CONTENT CHECKS: 279 FAILURES: 0","project_mode":"HYBRID","initial_run":{"exit":0,"summary":"CONTENT CHECKS: 279 FAILURES: 0","errors":["SCRIPT ERROR: Out of bounds get index '178' (on base: 'PackedInt32Array')","SCRIPT ERROR: Out of bounds get index '178' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '178' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '136' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '136' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '134' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '134' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '179' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '179' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '132' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '132' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '185' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '185' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '178' (on base: 'PackedInt32Array')","SCRIPT ERROR: Out of bounds get index '178' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '136' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '134' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '179' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '132' (on base: 'PackedByteArray')","SCRIPT ERROR: Out of bounds get index '185' (on base: 'PackedByteArray')"]}}
+{"suite":"npc_starting_skills_test","rendered":false,"exit":0,"errors":[],"summary":"NPC STARTING SKILLS CHECKS: 128 FAILURES: 0","project_mode":"HYBRID"}
+{"suite":"save_slots_test","rendered":false,"exit":0,"errors":[],"summary":"Save slot tests passed","project_mode":"HYBRID"}
+{"suite":"classic_interface_test","rendered":false,"exit":0,"errors":[],"summary":"CLASSIC INTERFACE CHECKS: 64 FAILURES: 0","project_mode":"HYBRID"}
+{"suite":"interface_parity_test","rendered":false,"exit":0,"errors":[],"summary":"INTERFACE PARITY CHECKS: 205 FAILURES: 0","project_mode":"HYBRID"}
+{"suite":"world_simulation_validation_test","project_mode":"LEGACY","rendered":false,"exit":0,"errors":[],"summary":"Stage 10: 835 checks, 0 failures","details":["Active horde hybrid=false us=304505 turns=296 actions=296","res://test-loot-trust-save.json schema=1 hybrid=false renamed=22","res://test-loot-trust-save.json schema=2 hybrid=false renamed=22","res://test-loot-trust-save.json schema=3 hybrid=false renamed=22","res://test-survival-save.json schema=1 hybrid=false renamed=22","res://test-survival-save.json schema=2 hybrid=false renamed=22","res://test-survival-save.json schema=3 hybrid=false renamed=22","Active horde hybrid=true us=319671 turns=296 actions=296","res://test-loot-trust-save.json schema=1 hybrid=true renamed=22","res://test-loot-trust-save.json schema=2 hybrid=true renamed=22","res://test-loot-trust-save.json schema=3 hybrid=true renamed=22","res://test-survival-save.json schema=1 hybrid=true renamed=22","res://test-survival-save.json schema=2 hybrid=true renamed=22","res://test-survival-save.json schema=3 hybrid=true renamed=22"]}

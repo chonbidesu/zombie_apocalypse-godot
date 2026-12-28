@@ -479,7 +479,10 @@ func scent_rules() -> void:
 
 func call_hearing_rules() -> void:
  var s = Sim.new()
- s.start(912)
+ # Build the full hearing range up front so spatial, level and suburb
+ # indexes all describe the same map, including the eleventh block.
+ s.start(912,"Private",{"mode":"random","width":22,"height":10,"counts":{},
+  "malls":0,"forts":0,"zoos":0,"survivors":4,"zombies":0})
  for actor in s.actors:
   actor.down = true
  var p = s.player()
@@ -512,14 +515,6 @@ func call_hearing_rules() -> void:
   responder.supply_goal = -1; responder.route.clear(); responder.route_goal = -1
   s.reindex()
   check(s.npc_planner._respond_to_call(s,responder,s.current_block(responder),0,0),job+" can investigate calls")
- var template: Dictionary = s.blocks[0].duplicate(true)
- s.blocks.clear()
- s.width = 22
- for y in range(10):
-  for x in range(22):
-   var block = template.duplicate(true)
-   block.id = y*22+x; block.x = x; block.y = y
-   s.blocks.append(block)
  caller.x = 0; caller.y = 0
  p.x = 10; p.y = 0; p.human = false
  zombie.x = 10; zombie.y = 1; zombie.memory = -1

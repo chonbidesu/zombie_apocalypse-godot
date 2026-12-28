@@ -193,6 +193,9 @@ func _initialize() -> void:
  engineer.y = 4
  engineer.inside = true
  engineer.down = false
+ # Undo the isolation fixture's downed deadline and any parked think time.
+ engineer.ready_at = s.minute
+ engineer.next_think = s.now()+1.0
  engineer.next_trip = s.minute
  b = s.blocks[44]
  b.barricade = 4

@@ -2,6 +2,8 @@
 
 27 December 2026 · Stage 7 handoff · [Progress](world-simulation-progress.md) · [Design](world-simulation-design.md) · [Measurements](world-simulation-baseline.md#stage-7-measurements)
 
+**Stage 10 update.** Start with the [current diagnosis and staged plan](world-simulation-survivors.md). It adds matched city replays and task controls, including the risk of fighting after a DNA sample. The original evidence and experiment checklist below remain useful. None of the proposed gameplay changes has been adopted.
+
 **Goal.** In an ordinary city, either side should be able to gain ground, hold it and lose it again. A survivor far from the player should be able to find and use a weapon, earn and spend XP, maintain a shelter or complete a revival. Zombies should be able to gather, breach, occupy and ruin a defended area, then disperse when leads disappear. These opportunities must exist even if the player never visits the suburb.
 
 **Status.** Stage 7 implements local actions and condition reporting. The work below is proposed for later overhaul stages or post-overhaul tuning. LEGACY remains the default and the detailed comparison. All experimental openings and behaviour changes remain in headless trials. No balance policy should set population ratios, impose colours, create supplies or residents, or guarantee recovery. A stubborn stronghold, lasting ruin or failed rescue is a valid outcome.

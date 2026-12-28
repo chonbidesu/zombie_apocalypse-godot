@@ -9,6 +9,7 @@ func _initialize() -> void:
 	_daily_scans()
 	_medical_progression()
 	_marked_revival()
+	_marked_revival(true)
 	_healing()
 	print("DNA MEDICAL CHECKS: %d FAILURES: %d" % [checks, failures])
 	quit(0 if failures == 0 else 1)
@@ -180,8 +181,9 @@ func _medical_progression() -> void:
 	sim.npc_planner._medical_choices(sim, scientist, sim.blocks[44], [undead], {"enemies":0})
 	_check(sim.npc_planner._command != "revive", "A hidden revival flag cannot replace evidence of human training.")
 
-func _marked_revival() -> void:
+func _marked_revival(strategic := false) -> void:
 	var sim := Sim.new()
+	if strategic: sim.configure_simulation_levels(Sim.SimulationLevels.Mode.HYBRID, Vector3i.ZERO)
 	sim.start(42, "Private", {"mode":"malton", "survivors":2, "zombies":1})
 	var survivors: Array = sim.actors.filter(func(actor): return actor.id > 0 and actor.original_human)
 	var medic: Dictionary = survivors[0]
@@ -202,14 +204,21 @@ func _marked_revival() -> void:
 	patient.xp = 0
 	sim.reindex()
 	sim._reset_npc_runtime()
+	# Preserve the short individual-turn deadlines and test the same workers
+	# separately on distant suburb rounds with no player visit.
+	if not strategic:
+		sim.retain_simulation_detail(approach.id, 1200)
+		sim.retain_simulation_detail(marker.id, 1200)
 	sim.die(patient)
 	_check(patient.wants_revive, "A killed survivor wants to return to life.")
 	sim.advance_steps((patient.ready_at-sim.minute)*10+80)
-	_check(not patient.down and not patient.human and not patient.inside and sim.current_block(patient) == marker,
-		"The former survivor stands as a zombie and walks to a nearby seeded exterior marker.")
+	if not strategic:
+		_check(not patient.down and not patient.human and not patient.inside and sim.current_block(patient) == marker,
+			"The former survivor stands as a zombie and walks to a nearby seeded exterior marker.")
 	sim.advance_steps(60)
-	_check(sim.current_block(patient) == marker and not patient.inside and patient.wants_revive,
-		"The patient waits outdoors at the marker across NPC turns.")
+	if not strategic:
+		_check(sim.current_block(patient) == marker and not patient.inside and patient.wants_revive,
+			"The patient waits outdoors at the marker across NPC turns.")
 
 	medic.x = approach.x
 	medic.y = approach.y
@@ -228,6 +237,19 @@ func _marked_revival() -> void:
 	sim.give_item(medic, "syringe")
 	sim.reindex()
 	sim._schedule_npc(medic, sim.clock_step+1)
+	if strategic:
+		var distant := true
+		var interval := sim.strategic.interval_minutes
+		for i in range(3 * interval):
+			sim.advance(1)
+			distant = distant and not sim.npc_in_detail(patient) and not sim.npc_in_detail(medic)
+			if patient.human and not patient.down: break
+		_check(distant and sim.population_errors().is_empty(), "Distant treatment needs no active intervention")
+		_check(sim.dna_human_training(patient) and patient.human and not patient.down
+			and sim.metrics.revivals == 1 and sim.item_kind(medic, "syringe").is_empty(),
+			"Strategic treatment consumes the syringe once and the patient stands within three intervals")
+		print("Strategic return at minute ", sim.now(), ", actions ", sim.metrics.npc_actions)
+		return
 	sim.advance_steps(1)
 	_check(medic.last_action == "move" and sim.current_block(medic) == marker and not medic.inside,
 		"A trained medic approaches an unscanned zombie at a marked square.")

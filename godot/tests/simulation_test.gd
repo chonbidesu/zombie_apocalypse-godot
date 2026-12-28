@@ -26,7 +26,7 @@ func isolated():
  s.reindex()
  return s
 
-func check_revival_replay() -> void:
+func check_revival_replay(collective := false) -> void:
  var s := Sim.new()
  s.start(991)
  var patient: Dictionary = s.actors.filter(func(actor): return not actor.human).front()
@@ -42,18 +42,33 @@ func check_revival_replay() -> void:
  s.set_graffiti(s.blocks[54],"Revive point",true)
  s.set_graffiti(s.blocks[34],"Revive point",true)
  s.reindex()
+ # Individual wake tickets require an active origin. Also replay the same
+ # marker tie under the neighbourhood schedule without promoting the site.
+ if collective:
+  s.configure_simulation_levels(Sim.SimulationLevels.Mode.HYBRID,Vector3i(0,0,10))
+ else:
+  s.retain_simulation_detail(44,100)
  s.npc_schedule.clear()
  s._schedule_npc(patient,s.clock_step+5)
  s.wake_npc(patient)
  check(s.save_to(REPLAY_SAVE) == OK,"Save with a rescheduled NPC succeeds")
  var loaded := Sim.new()
+ if collective: loaded.configure_simulation_levels(Sim.SimulationLevels.Mode.HYBRID,Vector3i(0,0,10))
  var error := loaded.load_from(REPLAY_SAVE)
  check(error.is_empty(),"Save with a rescheduled NPC loads")
  if not error.is_empty(): return
  for i in range(5):
   s._clock_step()
   loaded._clock_step()
- check(patient.memory == 34 and loaded.actors[patient.id].memory == 34,"Equidistant revive points resolve in the same order")
+ if collective:
+  check(not s.npc_in_detail(patient) and s.metrics.npc_actions == 0 and loaded.metrics.npc_actions == 0,"No early individual turn for a parked seeker")
+  s.advance(15)
+  loaded.advance(15)
+  check(s.current_block(patient).id == 34 and loaded.current_block(loaded.actors[patient.id]).id == 34
+   and s.metrics.npc_actions == 1 and s.metrics == loaded.metrics and patient.ap == loaded.actors[patient.id].ap,
+   "Neighbourhood seekers resolve the same tie with one paid walk after reload")
+ else:
+  check(patient.memory == 34 and loaded.actors[patient.id].memory == 34,"Equidistant revive points resolve in the same order")
  check(s.npc_cursor == loaded.npc_cursor,"A superseded wake-up does not alter turn order")
 
 func _initialize() -> void:
@@ -253,6 +268,7 @@ func _initialize() -> void:
  check(loaded.rng.state == s.rng.state and loaded.npc_cursor == s.npc_cursor,"RNG and turn order match after replay")
  check(loaded.messages == s.messages and loaded.metrics == s.metrics,"Replay generates the same events and metrics")
  check_revival_replay()
+ check_revival_replay(true)
  DirAccess.remove_absolute(REPLAY_SAVE)
  check(not loaded.load_from("res://does-not-exist.json").is_empty(),"Missing save fails gracefully")
 

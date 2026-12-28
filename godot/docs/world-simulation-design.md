@@ -2,7 +2,7 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed at Stage 9 · 27 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed after the Stage 10 survivor investigation · 27 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
@@ -311,6 +311,24 @@ The overhaul excludes UI and art redesign, unrelated survival mechanics, environ
 * **Separate CPU cost from elapsed time.** NPC turns and their nested actions accounted for 91.7–92.3% of measured advance time across six day runs. AP sweeps accounted for 0.45–0.51%. Profile the work inside turns before choosing an optimization. Compare uncapped throughput and paced play independently.
 * **Preserve existing identity and ordering assumptions.** Actor IDs currently index the roster. Ordered occupancy, targeting, scheduler rotation, planner memory, saves and managed mirrors depend on that mapping. Keep it intact until a later stage explicitly addresses those dependencies.
 * **Treat derived state as rebuildable.** The spatial index, schedule, navigation cache, managed mirrors and UI copies depend on authoritative records. Any later change in membership must account for invalidation and reconstruction on load.
+
+## Stage 10 · Validation and default decision
+
+[Comparison report](world-simulation-comparison.md) · [Measurements](world-simulation-baseline.md#stage-10-measurements) · [Checkpoint tables](../reports/world-simulation-stage-10-checkpoints.md)
+
+**Retain LEGACY, the deadline-aware clock and 32× sleep.** HYBRID materially reduces uncapped opening-day work. Sustained supply, medical recovery and territorial reversals remain unresolved, and the rendered samples include longer stalls. Switching the project mode back to LEGACY restores citywide individual turns and releases HYBRID assignments as before. The fixed clock remains selectable. No runtime, default, rule, data format or save migration changed at this stage.
+
+The [campaign harness](../tests/world_simulation_campaign.gd) extends the existing cohort ledger on an isolated simulation. Each process owns one world. Movement and lifecycle hooks observe authoritative actions. At daily checkpoints a separate [suburb index](../scripts/suburb_index.gd) computes the existing diagnostics for both modes, including LEGACY where gameplay has no strategic index. A per-suburb history in the harness measures losses and recoveries. Neither that history nor the aggregate census enters planning, player knowledge or saves. The [summary tool](../tools/summarize_world_simulation.mjs) inspects the final saves offline and checks paired openings, accounting, workload parity against the benchmark and the Stage 0 and 9 controls. Process CPU, frame intervals and sleep pacing use the separate original benchmark.
+
+The [adversarial tests](../tests/world_simulation_validation_test.gd) include direct loads of both v3 fixtures, older-schema variants, v10 reload and split continuation in each mode. The pre-existing upgrade for records lacking sex can replace NPC names while retaining IDs. This historical identity issue and the absence of original v1/v2 captures limit the compatibility claim. No migration policy was changed.
+
+Future default reviews should require repeatable roster, reward, observation and save checks, acceptable rendered stalls on more than one workload, and viable progression, medical service and reversals for both sides across longer full-size campaigns. Exact RNG and action equality apply to repeats and equivalent presentations within a mode. Different scheduling across modes requires controlled rules checks and per-seed outcomes. A low iteration count or a favourable individual census cannot establish balance.
+
+## Stage 10 follow-up · Survivor decisions
+
+The [survivor investigation](world-simulation-survivors.md) separates the opportunity to act from the action itself. Active HYBRID uses the individual utility planner. Neighbourhood and strategic work share the collective survivor routine. A shorter interval can advance an existing fight or medical trip, but cannot select a missing task. The shared purchase, building and injection transactions succeeded in controlled trials. Keep those rules and the single clock owner. Keep LEGACY as the default and comparison.
+
+Only the headless harness changed. The optional diagnostic city observes commands and purchases and checks its saves against Stage 10. A separate fixture varies distance, equipment, threat, funding and schedule. These counters never enter NPC knowledge, play or saves. There is no new configuration, saved field or migration. The proposed work on safety, supplies, contact, shelter and service remains unimplemented.
 
 ## Questions reserved for later stages
 

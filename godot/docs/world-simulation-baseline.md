@@ -24,6 +24,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | 7 · Changing suburb conditions | 26 December 2026 | [Measurements](#stage-7-measurements), [city runs](../reports/world-simulation-stage-7.jsonl) and [controlled scenarios](../reports/world-simulation-stage-7-scenarios.jsonl) | HYBRID uses local shelter and hunting decisions. Colours are derived on demand. Both 4,000-NPC first days used about half of Stage 0 CPU time. |
 | 8 · Coordinated world events | 27 December 2026 | [Measurements](#stage-8-measurements) and [11 raw cases](../reports/world-simulation-stage-8.jsonl) | Both 4,000-NPC HYBRID repeats reproduced each seed's full save. The LEGACY control reproduced Stage 7 after removing v10 metadata. Host timings varied considerably. |
 | 9 · Deadline-aware advancement | 27 December 2026 | [Matched clocks and recovery](#stage-9-measurements), [raw runs](../reports/world-simulation-stage-9.jsonl) and [polling trials](../reports/world-simulation-stage-9-polling.jsonl) | HYBRID skipped 82–84% of uncapped sleep steps at 4,000 NPCs. Standard rendered sleep still took about 47 seconds. The optional 64× target took 23.52 seconds with the same final save. |
+| 10 · Validation | 27 December 2026 | [Stage 10 measurements](#stage-10-measurements) · [Final comparison](world-simulation-comparison.md) | HYBRID cut first-day process CPU by 52–68% against paired LEGACY runs. Rendered sleeps took 47.00–47.06 seconds except for a 66.56-second LEGACY repeat. Balance and stall results do not support a default change. |
 
 ## Stage 1 measurements
 
@@ -752,3 +753,37 @@ foreach ($suite in 'deadline_clock_test','threaded_sleep_test','recovery_budget_
 ```
 
 The 44 earlier regression scripts and [106 new checks](../tests/deadline_clock_test.gd) passed. The [threaded test](../tests/threaded_sleep_test.gd) matched 11,053 ordered actions between fixed foreground and deadline worker with all 3,600 steps accounted for. The [240 neighbourhood observations](../tests/neighbourhood_comparison.gd) matched the retained Stage 8 run after excluding wall time. Controlled comparisons include interruption, local combat, AP debt, standing, death speed changes, manual wake, repeated sleep, midnight and timed demotion, work and event deadlines and saved fractions. Synthetic interrupt fixtures explicitly declare their injected deadlines. Per-tick profiling and injected stress turns use the fixed clock.
+
+## Stage 10 measurements
+
+27 December 2026 · [Comparison and reproduction](world-simulation-comparison.md) · [Benchmark JSONL](../reports/world-simulation-stage-10.jsonl) · [Daily JSONL](../reports/world-simulation-stage-10-campaigns.jsonl) · [Tables](../reports/world-simulation-stage-10-checkpoints.md) · [Test results](../reports/world-simulation-stage-10-regression.jsonl)
+
+Revision `c4fdbd326eaed1d149036806b09d3595fa79caaf`, project 0.2.4 Debug, Godot 4.7.2 stable .NET ed1daf0bf on Windows, i5-13400F with 16 logical CPUs and RTX 4060. Rendered runs used the modern interface, OpenGL compatibility, 1536×864, VSync off and a 60 fps limit. The original runner isolated each case. Benchmark processes ran sequentially before the long campaigns. Short development checks and variable desktop load limit timing attribution. The [four rendered repeats](../reports/world-simulation-stage-10-repeats.jsonl) ran after the campaigns and regression tests. Uncapped cases have one observation each.
+
+Original Malton, 4,000 NPCs, natural dormancy, seed 4815 except where marked. The workload is unchanged from Stage 0. The deadline-aware clock is now enabled. The LEGACY results reproduce Stage 0 actions, planner and route counts and final RNG for all six cases. HYBRID reproduces the Stage 9 day and sleep save hashes. CPU and wall time are seconds.
+
+| Workload | Stage 0 CPU | LEGACY CPU | HYBRID CPU | LEGACY wall | HYBRID wall |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Day 4815 | 29.66 | 31.03 | 14.80 | 31.38 | 15.40 |
+| Day 23 | 29.17 | 45.19 | 14.30 | 46.49 | 14.68 |
+| Uncapped sleep | 32.19 | 33.97 | 17.02 | 34.27 | 17.44 |
+| Rendered sleep | 39.06 | 40.28 | 45.03 | 47.04 | 47.00 |
+
+Stage 0 uncapped and rendered sleeps took 32.82 and 46.96 wall seconds. Stage 10's slowest sleep frame was the last in every case. The first pair peaked at 41.50 ms LEGACY and 102.84 ms HYBRID. The repeats took 66.56 and 47.06 wall seconds and peaked at 60.87 and 113.92 ms respectively. Across both rounds play peaked at 76.04 and 87.86 ms. [Frame percentiles, saves, memory and load times](world-simulation-comparison.md#frame-intervals-and-storage) distinguish process private memory from engine static usage.
+
+The longer campaign matrix uses additional audit hooks and concurrent Godot processes. Use those timings only to estimate diagnostic cost. Each day records an uninterrupted advance followed by a census. Only the last checkpoint saves and reloads. Smaller, rectangular generated maps extend the study to days 30 and 60. Direct comparison to Stage 0 is limited to the common Malton first-day and pacing cases.
+
+### Stage 10 survivor follow-up
+
+27 December 2026 · [Findings and reproduction](world-simulation-survivors.md) · [Campaign counters](../reports/world-simulation-stage-10-survivors.jsonl) · [Controlled trials](../reports/world-simulation-stage-10-opportunities.jsonl)
+
+Same Windows machine and Godot 4.7.2 .NET Debug import as Stage 10. Two matched 4,000-NPC Malton seeds through day seven and two 30×20 Medium pairs through day 60. The optional observer separates human XP from zombie XP. The original campaign XP column combines both forms. The runs used concurrent workers and extra checks, so the Stage 10 CPU and frame measurements above remain the performance reference.
+
+| Six-hour opportunity, seeds 23, 307 and 4815 | LEGACY | HYBRID active | Neighbourhood | Strategic 120 min | Strategic 60 min |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Survivor XP against stationary hostile in same room, sum | 180 | 180 | 180 | 57 | 129 |
+| Survivor XP with same enemy outside, sum | 180 | 180 | 0 | 0 | 0 |
+| Funded skill purchases, sum | 6 | 6 | 6 | 6 | 6 |
+| Time to injection at adjacent marker, game minutes | 13.8–14.7 | 13.8–14.7 | 33 | 243 | 123 |
+
+The alternate strategic interval applied only to these controls. All controls held the original action rules fixed. A move can delay the next task by most of a strategic interval. A faster assessment still left some opportunities unused. No runtime change or new timing baseline was introduced.

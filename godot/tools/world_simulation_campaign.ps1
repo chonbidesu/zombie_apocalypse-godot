@@ -1,0 +1,56 @@
+# Balance diagnostics only. Use world_simulation_baseline.ps1 alone for timings.
+param(
+    [Parameter(Mandatory)][string]$GodotPath,
+    [ValidateRange(1,16)][int]$Workers = 1,
+    [switch]$SurvivorDiagnostics,
+    [string[]]$Cases
+)
+$ErrorActionPreference = 'Stop'
+$engine = (Resolve-Path -LiteralPath $GodotPath).Path
+$project = Split-Path $PSScriptRoot
+if (!$Cases) {
+    $Cases = foreach ($mode in 'LEGACY','HYBRID') {
+        foreach ($seed in 4815,23) {
+            "$mode $seed malton 4000 7"
+        }
+        foreach ($seed in 307,4815) {
+            foreach ($preset in 'medium','easy','hard') {
+                "$mode $seed random $preset 60"
+            }
+        }
+    }
+}
+$scriptName = if ($SurvivorDiagnostics) { 'survivor_diagnostic' } else { 'world_simulation_campaign' }
+$batch = 'campaign_' + [guid]::NewGuid().ToString('N')
+$results = Join-Path $project ".runtime/$batch.jsonl"
+Write-Output "Results in $results"
+$files = 0..($Cases.Count-1) | ForEach-Object -ThrottleLimit $Workers -Parallel {
+    $ErrorActionPreference = 'Stop'
+    $case = ($using:Cases)[$_]
+    if ($case -notmatch '^(LEGACY|HYBRID) \d+ (malton|random) (4000|easy|medium|hard) [1-9]\d*$') {
+        throw "Invalid campaign $case"
+    }
+    $id = "${using:batch}_$_"
+    $dir = (New-Item -ItemType Directory -Path "$using:project/.runtime/$id").FullName
+    # Each child has a private environment even when the workers share a process.
+    $info = [Diagnostics.ProcessStartInfo]::new($using:engine)
+    $info.WorkingDirectory = $using:project
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.Environment['APPDATA'] = $dir
+    $info.Environment['LOCALAPPDATA'] = Join-Path $dir 'local'
+    $info.Arguments = "--headless --audio-driver Dummy --log-file .runtime/$id/engine.log --script res://tests/$using:scriptName.gd -- $case $id"
+    $process = [Diagnostics.Process]::Start($info)
+    $process.WaitForExit()
+    $path = Join-Path $dir 'daily.jsonl'
+    if ($process.ExitCode -ne 0 -or (Select-String -Path "$dir/engine.log" -Pattern 'SCRIPT ERROR|^ERROR:') -or
+        !(Test-Path $path) -or (Get-Content $path).Count -ne 1 + [int]$case.Split(' ')[4]) {
+        throw "Campaign failed for $case, see $dir"
+    }
+    Write-Host "Verified $case"
+    $path
+}
+if ($files.Count -ne $Cases.Count) { throw 'Incomplete campaign batch' }
+foreach ($file in ($files | Sort-Object)) {
+    Get-Content $file | Add-Content -Encoding utf8 $results
+}
