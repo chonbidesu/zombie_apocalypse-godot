@@ -27,6 +27,9 @@ const SAVE_VERSION := 10
 # ORIGINAL retains Stage 10 decisions independently of simulation level.
 enum BehaviourPolicy { ORIGINAL, REVISED }
 var whack_n_fak := bool(ProjectSettings.get_setting("simulation/npc/whack_n_fak", true))
+var syringe_minimum := int(ProjectSettings.get_setting("simulation/npc/syringe_minimum", 3))
+var syringe_desired_min := int(ProjectSettings.get_setting("simulation/npc/syringe_desired_min", 8))
+var syringe_desired_max := int(ProjectSettings.get_setting("simulation/npc/syringe_desired_max", 12))
 var behaviour_policy := BehaviourPolicy.REVISED if ProjectSettings.get_setting(
  "simulation/npc/behaviour_policy", "ORIGINAL") == "REVISED" else BehaviourPolicy.ORIGINAL:
  set(value):
@@ -2772,6 +2775,7 @@ func supply_needed_by(a: Dictionary, kind: String) -> bool:
 func npc_can_spare(a: Dictionary, item: Dictionary) -> bool:
  if behaviour_policy != BehaviourPolicy.REVISED or a.id == 0: return true
  if item.uid == a.equipped: return false
+ if item.kind == "syringe" and has_skill(a,"lab_experience") and NpcPlanner.Supplies.syringes(a) <= syringe_minimum: return false
  var needed := supply_needed_by(a,item.kind)
  var weapon: bool = C.ITEMS[item.kind].get("damage",0) > 0
  if not needed and not weapon: return true
@@ -2787,7 +2791,10 @@ func npc_can_spare(a: Dictionary, item: Dictionary) -> bool:
 
 func wanted_supply(a: Dictionary) -> String:
  if (a.hp < 43 or a.infected or a.job in ["Doctor","Medic"]) and item_kind(a,"first_aid_kit").is_empty(): return "first_aid_kit"
- if has_skill(a,"lab_experience") and item_kind(a,"syringe").is_empty(): return "syringe"
+ if has_skill(a,"lab_experience"):
+  if behaviour_policy == BehaviourPolicy.REVISED and a.id != 0:
+   if NpcPlanner.Supplies.syringes(a) < syringe_minimum: return "syringe"
+  elif item_kind(a,"syringe").is_empty(): return "syringe"
  if behaviour_policy == BehaviourPolicy.REVISED and a.id != 0 and NpcPlanner.Aid.trained(a) and NpcPlanner.Aid.kits(a) < NpcPlanner.Aid.STOCK: return "first_aid_kit"
  var home = blocks[a.home]
  var home_visible: bool = not npc_local_awareness or a.id == 0 or npc_site_visible(a, home)

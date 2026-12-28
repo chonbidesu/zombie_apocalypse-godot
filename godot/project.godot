@@ -47,6 +47,9 @@ environment/defaults/default_clear_color=Color(0.055, 0.075, 0.065, 1)
 
 npc/behaviour_policy="ORIGINAL"
 npc/whack_n_fak=true
+npc/syringe_minimum=3
+npc/syringe_desired_min=8
+npc/syringe_desired_max=12
 clock/deadline_aware=true
 clock/accelerated_sleep=false
 levels/mode="LEGACY"

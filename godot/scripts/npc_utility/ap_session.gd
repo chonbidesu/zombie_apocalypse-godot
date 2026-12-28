@@ -158,6 +158,12 @@ func committed(s, a: Dictionary, command: String, price: int) -> void:
 				if a.supply_goal == job.goal and a.supply_kind.is_empty():
 					a.supply_goal = -1
 					a.next_trip = s.minute + 30 + int(a.id) % 20
+				# A funded sampler can spend a remaining invitation on
+				# training once indoors. Never renew the outing's allowance.
+				if a.has("field_site") and a.get("npc_necro_start", false) and not s.npc_in_detail(a) \
+						and s.skill_reason(a, "lab_experience").is_empty():
+					park(s, a)
+					if job.due: return
 				finish(a)
 				return
 		"attack":
@@ -165,11 +171,11 @@ func committed(s, a: Dictionary, command: String, price: int) -> void:
 				finish(a)
 				return
 			job.strikes += 1
-		"search", "drop":
+		"search", "manufacture", "drop":
 			if job.primary != "supply":
 				finish(a)
 				return
-			if command == "search": job.searches = mini(job.searches + 1, MAX_SEARCHES)
+			if command != "drop": job.searches = mini(job.searches + 1, MAX_SEARCHES)
 		"extract", "revive", "heal":
 			if command == "heal" and job.primary == "sortie":
 				job.secondary = "return"

@@ -2,7 +2,7 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed after NPC behaviour B4 · 28 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed after NPC behaviour B5 · 28 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
@@ -355,6 +355,10 @@ The optional v10 job now permits a combat objective and a count of up to five at
 ## Phase II · B4 proactive first aid
 
 The [B4 decisions](npc-behaviour-design.md#b4--proactive-first-aid-under-revised) share local triage, kit stocking and short treatment outings across all three owners. A separate `simulation/npc/whack_n_fak` switch controls the single attack and conditional heal experiment within REVISED. Ordinary first aid, infection, combat and progression remain resolver transactions. The optional v10 sortie admits three additional phases with checked strike counts. No migration, extra dispatch pass, population change or new clock. LEGACY and ORIGINAL remain the defaults. See the [paired results](world-simulation-baseline.md#b4-measurements).
+
+## Phase II · B5 NecroTech progression and supplies
+
+Under REVISED, [shared professional decisions](npc-behaviour-design.md#b5--necrotech-under-revised) use visible sampling opportunities, sheltered training, clinic memory and repeated supply attempts. An assistant can spend a remaining collective invitation on training after returning. The three runtime stock settings and bounded initial lab deadline change decisions on ordinary turns. They add no city sweep, RNG stream or inventory writer. Search, manufacture, equipment disposal, skill costs and patient eligibility use the existing transactions. Reuse the v10 objectives and deadlines with no migration. LEGACY and ORIGINAL remain the defaults. [Measurements](world-simulation-baseline.md#b5-measurements) cover progression, shortages and CPU. Proactive revive-point travel remains deferred.
 
 ## Questions reserved for later stages
 

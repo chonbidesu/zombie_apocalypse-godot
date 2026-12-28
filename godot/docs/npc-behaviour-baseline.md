@@ -1,10 +1,10 @@
-# NPC behaviour baseline · B0 through B4
+# NPC behaviour baseline · B0 through B5
 
 28 December 2026 · [Definitions](npc-behaviour-design.md) · [Progress](npc-behaviour-progress.md) · [Stage 10 comparison](world-simulation-comparison.md)
 
 **HYBRID survivors earned more XP per AP spent and much less XP per day alive.** They spent 74% of their standing time idle at the AP cap and made far fewer armed contacts. A useful change must be judged against exposure, income, survival and treatment together. B0 introduces no gameplay improvement or regression.
 
-See [B1 measurements](#b1-measurements), [B2 measurements](#b2-measurements), [B3 measurements](#b3-measurements) and [B4 measurements](#b4-measurements) for REVISED results. Earlier sections describe the frozen B0 reference.
+See [B1 measurements](#b1-measurements), [B2 measurements](#b2-measurements), [B3 measurements](#b3-measurements), [B4 measurements](#b4-measurements) and [B5 measurements](#b5-measurements) for REVISED results. Earlier sections describe the frozen B0 reference.
 
 ## Performance
 
@@ -387,3 +387,59 @@ node godot/tools/verify_npc_behaviour_b4.mjs $b3Path $carePath $b4Path
 ```
 
 For the [timing comparison](world-simulation-baseline.md#b4-measurements), run the B0 timing loop for REVISED and seed 4815 only, once with `-DisableWhack` and once without in each mode. Diagnostics are excluded from the sampled process. Time comparisons are limited by host contention and one sample per cell. No rendered, holdout or longer-run conclusions.
+
+## B5 measurements
+
+28 December 2026 · [Decisions](npc-behaviour-design.md#b5--necrotech-under-revised) · [Daily counters](../reports/npc-behaviour-b5-campaigns.jsonl) · [Opportunity trials](../reports/npc-behaviour-b5-opportunities.jsonl) · [Regression](../reports/npc-behaviour-b5-regression.jsonl) · [CPU](world-simulation-baseline.md#b5-measurements)
+
+**More assistants qualified and carried more supplies on average. Most technicians still had no syringe at day seven.** Compare REVISED B4 and B5 within each mode. The two-day B4 results above had no Lab Experience purchases. These fresh runs therefore use seven days, pooling Original Malton seeds 4815 and 23. Each city started at 08:00 with 2,000 human NPCs, 2,000 zombie NPCs, natural dormancy, a stationary Private, default intervals and Whack n' FAK enabled. All 64 daily observations passed population, identity, item, AP and XP audits. All eight final saves reloaded.
+
+| Measure across two cities | LEGACY B4 | LEGACY B5 | HYBRID B4 | HYBRID B5 |
+| --- | ---: | ---: | ---: | ---: |
+| Starting assistants | 560 | 560 | 560 | 560 |
+| Reached first skill budget in human XP | 96 | 106 | 7 | 68 |
+| Lab Experience purchases | 95 | 106 | 7 | 64 |
+| Qualified before first death / starters | 17.0% | 18.9% | 1.3% | 11.4% |
+| Mean funded wait to purchase, game minutes | 11.9 | 5.7 | 185.9 | 35.2 |
+| Starting assistants standing as humans | 505 | 491 | 551 | 542 |
+| Starting assistants retaining an extractor, all forms | 560 | 560 | 560 | 560 |
+| DNA XP, all humans | 22,744 | 23,252 | 9,292 | 20,984 |
+| Standing technicians / with a known lab | 90 / 46 | 96 / 50 | 7 / 3 | 64 / 21 |
+| With any syringe / at least three / at least eight | 20 / 0 / 0 | 20 / 11 / 2 | 1 / 0 / 0 | 7 / 5 / 0 |
+| Syringes held / per standing technician | 24 / 0.27 | 66 / 0.69 | 1 / 0.14 | 23 / 0.36 |
+| Technician lab search AP / syringes found | 346 / 38 | 690 / 91 | 1 / 1 | 177 / 23 |
+| Search AP per syringe found | 9.11 | 7.58 | 1.00 | 7.70 |
+| Manufactured | 0 | 0 | 0 | 0 |
+| Zero-stock technician hours / standing technician hours | 2,181.6 / 2,709.8 | 2,121.4 / 2,679.0 | 153.4 / 159.4 | 1,388.9 / 1,553.7 |
+| Standing technician time at zero stock | 80.5% | 79.2% | 96.2% | 89.4% |
+| Injections / human stands after injection | 14 / 14 | 24 / 24 | 0 / 0 | 0 / 0 |
+| Human XP earned / human deaths | 162,402 / 355 | 164,891 / 403 | 90,843 / 103 | 105,287 / 120 |
+
+The [observer](../tests/npc_behaviour_diagnostic.gd) tracks assistants by original job and ID. All purchases in these runs were by starting assistants before their first death. The budget row uses cumulative human earnings. Qualification requires the actual purchase. Mean wait includes only completed purchases. Death after purchase, revival and unfinished waits affect the other measures differently. Extractor retention counts identities with a scanner, including deceased assistants. Technicians are standing humans with Lab Experience. Inventory means include empty packs. Endpoint knowledge counts remembered clinic IDs and establishes no current access or safety.
+
+Stockout exposure includes sleep and other waiting while a standing technician. It starts at qualification or a human stand and is settled at inventory changes, death and checkpoints. Divide simulation steps by 600 for game hours. The HYBRID share fell while absolute empty hours grew with the larger trained population. Search AP includes failed indoor lab searches and incidental loot while trained. The denominator counts actual syringes added by those searches. Travel, manufacture and gifts are separate. HYBRID B4's single successful roll provides no useful estimate of expected cost. The live loot probabilities are unchanged.
+
+**Limits.** In LEGACY the same number of technicians carried more stock. In HYBRID 43 of 64 standing technicians remembered no clinic. Only five met the minimum and none reached eight. Sampling, travel, changed RNG consumption and contact all affect deaths. These paired runs cannot isolate a single cause. The higher losses in both modes and lack of HYBRID injections argue for keeping REVISED experimental. No proactive revive-point travel was added.
+
+### B5 verification and reproduction
+
+[Tests](../tests/npc_necrotech_test.gd) cover ID 2,000, a nearly full pack, capacity cleanup, essential equipment, acquisition limits, known and stale leads, damaged and unpowered labs, tag rejection, low AP, training, real repeated searches, manufacture eligibility, target attainment and split continuation. In the six-hour deferred-lab trials all 15 workers searched 9–18 times despite a future departure deadline. The ordinary strategic worker on seed 307 found no syringe. All 15 adjacent sample controls returned inside with four XP. No remembered-only patient led to a departure. The 42 ACTIVE cases matched LEGACY, and ORIGINAL reproduced 210 B0 trials after excluding the additive kit-shortage counter.
+
+Run `node godot/tools/verify_npc_behaviour_b5.mjs` for the retained comparison. For fresh runs use the [B0 engine path](world-simulation-baseline.md#reproduction), PowerShell 7 and Node 24. Run the following from the root of each imported project. For B4 use revision `0fc5fba` with only the B5 observer changes in `tests/npc_behaviour_diagnostic.gd`. Keep the campaign directories beside the corresponding summary for the [verifier](../tools/verify_npc_behaviour_b5.mjs) to check save hashes, inventories and clinic memory.
+
+```powershell
+foreach ($mode in 'LEGACY','HYBRID') {
+    ./godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -SimulationMode $mode -BehaviourPolicy REVISED -Populations 4000 -Seeds 4815 -Cases day
+}
+$cases = foreach ($mode in 'LEGACY','HYBRID') {
+    foreach ($seed in 4815,23) { "$mode $seed malton 4000 7" }
+}
+./godot/tools/world_simulation_campaign.ps1 -GodotPath $engine -Workers 4 -BehaviourDiagnostics -BehaviourPolicy REVISED -Cases $cases
+```
+
+On B5 run the B0 opportunity loop with a fresh log directory and the B5 suite. Supply summary paths in the order below to regenerate the daily counters, controls and timings.
+
+```powershell
+& $console --headless --path godot --audio-driver Dummy --script res://tests/npc_necrotech_test.gd
+node godot/tools/verify_npc_behaviour_b5.mjs $b4Week $b5Week $originalLog $revisedLog $b4Legacy $b4Hybrid $b5Legacy $b5Hybrid
+```

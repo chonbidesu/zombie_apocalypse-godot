@@ -2,7 +2,7 @@
 
 [Design and constraints](world-simulation-design.md) · [Benchmark baseline](world-simulation-baseline.md) · [Raw Stage 0 measurements](../reports/world-simulation-baseline.jsonl)
 
-**Phase II status · B4 proactive first aid complete.** [NPC progress](npc-behaviour-progress.md) · [Survivor diagnosis and staged plan](world-simulation-survivors.md) · [Earlier balance experiments](world-simulation-balance.md). REVISED is experimental. ORIGINAL retains the reference decisions. No default change is recommended.
+**Phase II status · B5 NecroTech progression and supplies complete.** [NPC progress](npc-behaviour-progress.md) · [Survivor diagnosis and staged plan](world-simulation-survivors.md) · [Earlier balance experiments](world-simulation-balance.md). REVISED is experimental. ORIGINAL retains the reference decisions. No default change is recommended.
 
 **Current status · Stage 10 validation complete.** The [comparison report](world-simulation-comparison.md) recommends retaining LEGACY. Balance, wake stalls and original v1/v2 save verification remain open. Both modes use the [deadline-aware clock](world-simulation-design.md#stage-9--deadline-aware-advancement) by default. Sleep still targets 32× with an optional 64× setting. LEGACY remains the default and runs utility AI citywide. HYBRID coordinates persistent world events across active utility AI, neighbourhood work and strategic suburb assessments. Every NPC remains indexed at a real block. Saves use v10 and load v1–v9. Suburb classifications remain internal diagnostics. The [starting XP](starting-xp-balance.md) and [staggered experience](experienced-city-balance.md) investigations remain separate from new-game settings and skill priorities.
 
@@ -206,6 +206,12 @@ Completed 27 December 2026.
 * Added [shared first aid decisions](npc-behaviour-design.md#b4--proactive-first-aid-under-revised) for kit searches, local triage, observed street patients and safe zombie treatment. A switch isolates the bounded attack and heal sequence. The v10 sortie uses additional validated phases. No migration, new clock, change to action resolution or change to defaults.
 * [Regression and paired campaigns](npc-behaviour-baseline.md#b4-measurements) covered 7,300 checks including 442 B4 checks, 210 paired controls, 36 Malton checkpoints and eight B4 reloads. Healing XP rose from B3's 1,455 / 1,260 to 2,595 / 1,985 over two days in LEGACY / HYBRID. Deaths changed from 65 / 29 to 59 / 36. Direct care and the optional sequence compete for supplies. Human XP fell in both modes relative to care alone.
 * [Opening-day CPU](world-simulation-baseline.md#b4-measurements) compares the technique on and off within REVISED. One sample per setting, concurrent host activity and short campaigns limit inference. Defer holdouts, long-term exposure, coordination and rendered timing.
+
+## Phase II · B5 NecroTech progression and supplies · 28 December 2026
+
+* [REVISED](npc-behaviour-design.md#b5--necrotech-under-revised) shares local DNA outings, prompt training and bounded laboratory restocking across detailed and collective decisions. Configurable stock targets and a bounded first departure use existing observations, verified actions and v10 intentions. No new scheduler, migration, default, player rule or zombie change.
+* [Regression and replay](npc-behaviour-baseline.md#b5-measurements) passed 10,995 checks, 210 paired opportunities, 64 daily observations and eight final reloads. LEGACY / HYBRID Lab Experience purchases rose from 95 / 7 to 106 / 64. Both modes retained all 560 starting scanners by carrier. Empty time still exceeded 79% in both modes. Deaths rose, and HYBRID again had no injections.
+* [Paired CPU](world-simulation-baseline.md#b5-measurements) was 37.08 / 16.33 seconds for a B5 opening day in LEGACY / HYBRID. The short timing workload predates qualification. Keep the reference defaults. Later-city CPU, independent validation, mortality and medical coverage remain open. Leave proactive revive-point travel to B6.
 
 ## After every stage
 

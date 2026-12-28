@@ -209,6 +209,7 @@ func _treat(s, b: Dictionary, pool: Pool) -> bool:
 				pool.technicians.erase(a)
 				pool.medics.erase(a)
 				continue
+			if a.xp >= 75 and not a.has("field_site") and s.npc_planner.qualify(s, a, pool.people): continue
 			if Field.turn(s, a, b, pool.people) or Combat.care(s, a, b, pool.people):
 				if s.simulation_levels.level_at(b.id) != _level: return false
 	for worker in pool.technicians:
@@ -296,6 +297,7 @@ func _maintain(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 		if s.barricade_strength(b) < target and s._try(a, "barricade"): return
 	if s.has_doors(b) and not s.doors_closed(b) and s._try(a, "close"): return
 	if _dump(s, a, pool): return
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and Field.seek_sample(s, a, b): return
 	if a in pool.technicians and outside.attackers.size() <= 1:
 		for z in outside.undead:
 			if s.behaviour_policy == s.BehaviourPolicy.REVISED:
@@ -304,10 +306,13 @@ func _maintain(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 				continue
 			if s.dna_human_training(z) or (not z.down and z.tagged_until <= s.minute and not s.item_kind(a, "dna_extractor").is_empty()):
 				if s._try(a, "leave"): return
-	if s.behaviour_policy == s.BehaviourPolicy.REVISED and Combat.quiet(s, a, b): return
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED:
+		if a in pool.technicians and s.npc_planner._service_revive_point(s, a, b): return
+		if s.npc_planner.supplies.lab_trip(s, a, b): return
+		if Combat.quiet(s, a, b): return
 	if outside.threats.is_empty() and a.ap > 8:
 		s.observe_npc_landmarks(a)
-		if a in pool.technicians and s.npc_planner._service_revive_point(s, a, b): return
+		if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and a in pool.technicians and s.npc_planner._service_revive_point(s, a, b): return
 		if b.ruin == 0 and pool.builders.has(a.id) and ShelterWork.maintain_entry(s, a, b): return
 		if a.supply_goal >= 0 and s.npc_planner.supplies.run_trip(s, a, b): return
 		if b.ruin == 0:
@@ -324,6 +329,7 @@ func _maintain(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 func _resupply(s, a: Dictionary, b: Dictionary) -> bool:
 	if a.ap < 13 or s.minute < a.next_trip: return false
 	var kind: String = s.wanted_supply(a)
+	if kind == "syringe" and s.behaviour_policy == s.BehaviourPolicy.REVISED: return false
 	if kind.is_empty(): return false
 	if not s.acquisition_reason(a).is_empty():
 		if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL or Planner.Supplies.cleanup_item(s, a).is_empty(): return false

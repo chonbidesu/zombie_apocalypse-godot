@@ -83,6 +83,7 @@ func treatment(hybrid: bool) -> void:
 	s.advance(1)
 	check(s._try(a, "revive", 2), "Legal Brain Rot injection")
 	var before := s.sample()
+	check(before.necrotech.tech_steps == 20 and before.necrotech.empty_steps == 0, "Stock held until injection")
 	var g: Dictionary = before.behaviour[s.records[1].key]
 	check(g.ap_manufacture == 20 and g.ap_revive == 10 and g.spent_ap == 30, "Actual variable prices")
 	check(g.made_syringe == 1 and g.syringes_consumed == 1 and not g.has("retained_syringe"), "Syringe lifecycle")
@@ -92,6 +93,7 @@ func treatment(hybrid: bool) -> void:
 	s.advance(5)
 	check(s._try(z, "stand"), "Stand after treatment")
 	var after := s.sample()
+	check(after.necrotech.tech_steps == 70 and after.necrotech.empty_steps == 50, "Count stockout time from injection")
 	var patient: Dictionary = after.behaviour[s.records[2].key]
 	check(patient.patient_stands == 1 and patient.patient_safe == 1, "Single safe return")
 	check(after.returns == 1 and after.revivifying == 0 and not s.illegal, "Lifecycle audit")

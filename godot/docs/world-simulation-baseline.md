@@ -30,6 +30,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | B2 · AP sessions | 28 December 2026 | [B2 measurements](#b2-measurements) | Bounded arrival work accelerated the adjacent treatment control. HYBRID survivor AP use and XP per living day fell. |
 | B3 · Survivor combat | 28 December 2026 | [B3 measurements](#b3-measurements) | More combat XP and first purchases in both modes. HYBRID mortality rose relative to B2. |
 | B4 · Proactive first aid | 28 December 2026 | [B4 measurements](#b4-measurements) | Better observed coverage than B3. The intentional attack and heal sequence reduced other-survivor treatments relative to care alone. |
+| B5 · NecroTech | 28 December 2026 | [B5 measurements](#b5-measurements) | More qualifications and stock. Human deaths increased in both modes. |
 
 ## Stage 1 measurements
 
@@ -863,3 +864,20 @@ Windows, i5-13400F, 16 logical CPUs, imported Godot 4.7.2 stable .NET ed1daf0bf 
 Under B4, HYBRID used 52.8% less process CPU than LEGACY. [Archived B3](../reports/npc-behaviour-b3-performance.jsonl) used 68.34 / 26.84 CPU seconds for 98,128 / 81,419 actions on the same seed. The additional actions and higher HYBRID cost merit investigation. These timings ran sequentially while other campaign and regression processes finished. Uneven contention and a single observation per setting preclude attributing a speed gain to the switch. No fresh rendered, sleep, late-city or holdout measurements.
 
 The two-seed 48-hour comparison found 84 completed follow-ups from 534 deliberate attacks. Relative to care alone, healing XP rose by 160 across both modes and combat XP fell by 2,812. Coverage improved against B3 in both modes, while HYBRID deaths increased. Preserve the original defaults.
+
+## B5 measurements
+
+28 December 2026 · [Definitions and reproduction](npc-behaviour-baseline.md#b5-measurements) · [Raw timings](../reports/npc-behaviour-b5-performance.jsonl) · [Campaign counters](../reports/npc-behaviour-b5-campaigns.jsonl) · [Trials](../reports/npc-behaviour-b5-opportunities.jsonl) · [Regression](../reports/npc-behaviour-b5-regression.jsonl)
+
+Fresh paired opening days on Windows, Core i5-13400F, 16 logical CPUs, Godot 4.7.2 stable .NET ed1daf0bf, imported Debug project. Each headless process advanced 14,400 steps on Original Malton, seed 4815, 2,000 survivors and 2,000 zombies, stationary Private, 08:00, natural dormancy, deadline clock, REVISED and Whack n' FAK enabled. Process CPU excludes setup, campaign instrumentation, saving and reloading. Use the new B4 samples for comparison. Both matched the archived B4 save hashes despite substantial differences in host timing.
+
+| Mode and stage | CPU seconds | Wall seconds | Actions | Detailed decisions | Route queries | Invited workers |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY B4 | 37.45 | 37.88 | 110,904 | 276,298 | 42,891 | 0 |
+| LEGACY B5 | 37.08 | 37.48 | 110,904 | 276,298 | 42,891 | 0 |
+| HYBRID B4 | 16.41 | 16.52 | 94,123 | 1,166 | 28,845 | 39,261 |
+| HYBRID B5 | 16.33 | 16.61 | 95,426 | 1,138 | 29,637 | 39,885 |
+
+B5 HYBRID used 56.0% less process CPU than B5 LEGACY. The two LEGACY opening saves were identical. All four workloads reproduced the corresponding campaign's first-day actions, planner calls, route counts and RNG. Neither mode produced a technician on this opening day. This measures the opening decision cost and sampling activity. Later restocking costs remain unisolated. One sample per setting cannot establish a speedup. No new rendered, sleep, late-city or holdout timings.
+
+The two seven-day seed pairs per stage increased Lab Experience purchases from 95 to 106 in LEGACY and 7 to 64 in HYBRID. Human deaths rose from 355 to 403 and 103 to 120 respectively. All eight endpoints passed reload. See the [stockout analysis](npc-behaviour-baseline.md#b5-measurements) before drawing conclusions about medical coverage.

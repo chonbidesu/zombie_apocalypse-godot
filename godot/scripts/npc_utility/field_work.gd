@@ -12,6 +12,25 @@ static func can_sample(s, a: Dictionary, z: Dictionary) -> bool:
 		and s.has_skill(a, "necro_employment") and not s.item_kind(a, "dna_extractor").is_empty()
 
 
+# Starting assistants can use the same short, observed sampling outing
+# at every level. No route to a remembered marker or unseen patient.
+static func seek_sample(s, a: Dictionary, here: Dictionary) -> bool:
+	if not a.get("npc_necro_start", false) or "lab_experience" in a.human_skills: return false
+	if not a.inside or here.ruin != 0 or a.hp < 30 or a.infected or a.ap < RESERVE + 3: return false
+	if a.has("ap_session") or a.supply_goal >= 0 or not s.sessions.can_depart(): return false
+	if s.item_kind(a, "dna_extractor").is_empty(): return false
+	if depart(s, a, here): return true
+	if street_danger(s, here) > 0: return false
+	for site in s.npc_local_sites(a):
+		if site.id == here.id: continue
+		for id in s.spatial.get(site.id, []):
+			var z: Dictionary = s.actors[id]
+			if not z.inside and can_sample(s, a, z):
+				if depart(s, a, site): return true
+				break
+	return false
+
+
 static func street_danger(s, site: Dictionary) -> int:
 	var count := 0
 	for id in s.spatial.get(site.id, []):
@@ -174,6 +193,8 @@ static func turn(s, a: Dictionary, here: Dictionary, people: Array) -> bool:
 		return not a.inside and withdraw(s, a, here)
 
 	var working: bool = a.has("field_site") or a.last_action in ["extract", "heal", "revive", "tag"]
+	if working and a.last_action == "extract" and a.get("npc_necro_start", false) and s.skill_reason(a, "lab_experience").is_empty():
+		return withdraw(s, a, here)
 	# Finish an existing, locally confirmed treatment before leaving.
 	if working and s.has_skill(a, "lab_experience") and not s.item_kind(a, "syringe").is_empty():
 		var plan: Dictionary = a.get("ap_session", {})

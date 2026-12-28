@@ -22,6 +22,7 @@ class Observer extends Diagnostic:
 	var groups := {}
 	var patients := {}
 	var treated := {}
+	var lab := {}
 	var opening_step: int
 
 	func _init() -> void:
@@ -39,6 +40,23 @@ class Observer extends Diagnostic:
 			select_group(a)
 			bump(r.group, "opening_ap", a.ap)
 			funding(a)
+			stock_change(a)
+
+	# Settle the previous interval at qualification, inventory and lifecycle
+	# transitions. Count only standing human time, including recovery.
+	func stock_change(a: Dictionary) -> void:
+		if not a.id: return
+		var r := records[a.id]
+		if r.has("tech_since"):
+			var steps: int = clock_step - r.tech_since
+			bump(lab, "tech_steps", steps)
+			if not r.doses: bump(lab, "empty_steps", steps)
+			r.erase("tech_since")
+		if not a.human or a.down or not has_skill(a, "lab_experience"): return
+		r.tech_since = clock_step
+		r.doses = 0
+		for item in a.inventory:
+			if item.kind == "syringe": r.doses += 1
 
 	func form(a: Dictionary) -> String:
 		if a.dormant: return "dormant"
@@ -216,6 +234,12 @@ class Observer extends Diagnostic:
 			settle(r, clock_step)
 			r.working_until = NpcGate.ready_after_action(clock_step)
 			bump(r.group, "purchases")
+			if skill == "lab_experience":
+				stock_change(a)
+				if r.cohort == "human" and a.job == "NecroTech Lab Assistant":
+					bump(lab, "qualified")
+					if not r.deaths: bump(lab, "qualified_before_death")
+					if r.funded == skill: bump(lab, "purchase_delay_steps", clock_step - r.funded_at)
 			if r.funded == skill:
 				var delay: int = clock_step - r.funded_at
 				bump(r.group, "funded_bought")
@@ -239,10 +263,12 @@ class Observer extends Diagnostic:
 			end_session(a, "death")
 		super.die(a, penalty)
 		if a.id: select_group(a)
+		stock_change(a)
 
 	func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictionary = {}) -> void:
 		if not a.id:
 			super.execute(a, command, target_id, data)
+			if command in ["give", "request"]: stock_change(actors[target_id])
 			return
 		var r := records[a.id]
 		var g: Dictionary = r.group
@@ -269,6 +295,13 @@ class Observer extends Diagnostic:
 		bump(g, "spent_ap", price)
 		bump(g, "ap_" + SPEND.get(command, "other"), price)
 		super.execute(a, command, target_id, data)
+		if command in ["search", "manufacture", "stand", "revive", "give", "request", "drop"]:
+			stock_change(a)
+			if command in ["give", "request"]: stock_change(target)
+		if command == "search" and tech and inside and here.type == "necrotech_lab":
+			bump(lab, "search_ap", price)
+			bump(lab, "searches")
+			if a.inventory.size() > size and a.inventory.back().kind == "syringe": bump(lab, "found")
 		if a.ap != r.balance: push_error("AP mismatch at action %d" % a.id)
 		var earned: int = a.xp - xp
 		if earned:
@@ -369,9 +402,20 @@ class Observer extends Diagnostic:
 	func sample() -> Dictionary:
 		var row := super.sample()
 		if row.has("error"): return row
+		var stock := {}
 		for a in actors:
 			if not a.id: continue
 			var r := records[a.id]
+			if r.cohort == "human" and a.job == "NecroTech Lab Assistant":
+				bump(stock, "starters")
+				if not item_kind(a, "dna_extractor").is_empty(): bump(stock, "scanner_carriers")
+				if a.human and not a.down: bump(stock, "standing_assistants")
+			if r.has("tech_since"):
+				stock_change(a)
+				bump(stock, "standing_techs")
+				bump(stock, "syringes", r.doses)
+				if r.doses >= 3: bump(stock, "at_least_three")
+				if r.doses >= 8: bump(stock, "at_least_eight")
 			if a.ap != r.balance: return {"error":"AP ledger mismatch %d" % a.id}
 			settle(r, clock_step)
 		var snapshot := groups.duplicate(true)
@@ -387,6 +431,8 @@ class Observer extends Diagnostic:
 				g.xp_per_survivor_day = float(g.get("xp", 0)) * DAY_STEPS / steps
 		if elapsed != (actors.size() - 1) * (clock_step - opening_step): return {"error":"Exposure mismatch"}
 		row.behaviour = snapshot
+		stock.merge(lab)
+		row.necrotech = stock
 		row.observed_patients = patients.size()
 		row.treated_patients = treated.size()
 		return row

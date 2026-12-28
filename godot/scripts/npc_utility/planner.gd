@@ -186,7 +186,7 @@ func _human_choices(s, a: Dictionary, here: Dictionary, present: Array, context:
 		if enemies == 0 and a.ap >= 10 and _score < 0.55 and s.behaviour_policy == s.BehaviourPolicy.ORIGINAL:
 			_ready_weapon(s, a)
 		if s.has_skill(a, "lab_experience") and (here.type == "necrotech_lab" or here.id == a.home or here.revive_point) and enemies == 0:
-			if here.type == "necrotech_lab" and a.ap > 8:
+			if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and here.type == "necrotech_lab" and a.ap > 8:
 				var needles: int = 0
 				for item in a.inventory:
 					if item.kind == "syringe": needles += 1
@@ -200,6 +200,7 @@ func _human_choices(s, a: Dictionary, here: Dictionary, present: Array, context:
 						s.behaviour_policy == s.BehaviourPolicy.ORIGINAL or Field.can_sample(s, a, other) and Field.budget(s, a, here, "extract")):
 					_offer(s, a, 0.89, "leave")
 				if s.item_kind(a, "syringe").is_empty():
+					if s.behaviour_policy == s.BehaviourPolicy.REVISED: break
 					if outside == 0 and a.ap >= 25 and s.item_search_chance(here, "syringe", a) <= 0.075:
 						_offer(s, a, 0.78, "manufacture")
 					if a.ap >= 5 and here.type == "necrotech_lab": _offer(s, a, 0.76, "search")
@@ -207,7 +208,9 @@ func _human_choices(s, a: Dictionary, here: Dictionary, present: Array, context:
 					_offer(s, a, 0.89, "leave")
 				break
 	else:
-		if enemies == 0 and here.type == "necrotech_lab" and s.has_skill(a, "lab_experience") and s.item_kind(a, "syringe").is_empty():
+		if enemies == 0 and here.type == "necrotech_lab" and s.has_skill(a, "lab_experience") and (
+				s.item_kind(a, "syringe").is_empty() if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL else
+				here.ruin == 0 and Supplies.syringes(a) < Supplies.syringe_target(s, a) and a.supply_goal < 0):
 			_offer(s, a, 0.84, "enter")
 		if here.type in MARKERS and here.graffiti.is_empty() and not s.item_kind(a, "spray_can").is_empty() and s.has_skill(a, "lab_experience"):
 			_offer(s, a, 0.56, "tag", -1, {"text": "Revive point"})
@@ -296,6 +299,15 @@ func train(s, a: Dictionary) -> bool:
 	return _purchase(s, a, _target_skill(s, a))
 
 
+# Take the first sheltered turn after funding, even at the rest threshold.
+func qualify(s, a: Dictionary, people: Array) -> bool:
+	if not a.inside or not a.get("npc_necro_start", false) or "lab_experience" in a.human_skills: return false
+	if not s.skill_reason(a, "lab_experience").is_empty(): return false
+	for other in people:
+		if not other.human and not other.down: return false
+	return _purchase(s, a, "lab_experience")
+
+
 static func _clinician(s, a: Dictionary) -> bool:
 	return a.job in ["Scientist", "NecroTech Lab Assistant"] or (a.human and (s.has_skill(a, "lab_experience") or s.blocks[a.home].type == "necrotech_lab"))
 
@@ -305,6 +317,7 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 	if a.prefers_undead and AI.return_to_undeath(s, a):
 		return 0
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and Field.turn(s, a, here, present): return 0
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and skill == "lab_experience" and qualify(s, a, present): return 0
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and Combat.care(s, a, here, present): return 0
 	# Seek a nearby entrance while there is still AP to reach and enter it.
 	if s.npc_full_recovery and a.ap <= 8:
@@ -347,6 +360,8 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 	# Contact, triage and urgent retreat above can still interrupt it.
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not emergency and enemies == 0 and danger < 0.55:
 		if s.sessions.resume_trip(s, a, here): return 0
+		if Field.seek_sample(s, a, here): return 0
+		if supplies.lab_trip(s, a, here): return 0
 	if _context.is_empty():
 		_human_choices(s, a, here, present, context)
 	else:
@@ -428,6 +443,7 @@ func _seek_medical_target(s, a: Dictionary, here: Dictionary) -> bool:
 	if a.ap < 16 or a.hp < 35: return false
 	var trained: bool = s.has_skill(a, "lab_experience")
 	if not a.get("npc_necro_start", false) and not trained: return false
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and a.inside and not trained: return false
 	if trained and s.item_kind(a, "syringe").is_empty(): return false
 	var extractor: bool = not s.item_kind(a, "dna_extractor").is_empty()
 	var best: Dictionary = {}
@@ -674,6 +690,7 @@ func _supply_turn(s, a: Dictionary, here: Dictionary, danger: float, competing: 
 	if a.ap < 13 or s.minute < a.next_trip:
 		return false
 	var kind: String = s.wanted_supply(a)
+	if kind == "syringe" and s.behaviour_policy == s.BehaviourPolicy.REVISED: return false
 	if not kind.is_empty():
 		var candidate: Vector2 = supplies.choose_site(s, a, here, kind, danger)
 		if candidate.x >= 0 and candidate.y + 0.19 > competing:
