@@ -2,7 +2,7 @@
 
 [Design and constraints](world-simulation-design.md) · [Benchmark baseline](world-simulation-baseline.md) · [Raw Stage 0 measurements](../reports/world-simulation-baseline.jsonl)
 
-**Open work after Stage 10** · [Survivor diagnosis and staged plan](world-simulation-survivors.md) · [Earlier balance experiments](world-simulation-balance.md). Start with staff safety and supply access. Test each change separately before combining them. No default change is recommended.
+**Phase II status · B0 diagnostics complete.** [NPC progress](npc-behaviour-progress.md) · [Survivor diagnosis and staged plan](world-simulation-survivors.md) · [Earlier balance experiments](world-simulation-balance.md). ORIGINAL and REVISED are equivalent. Staff safety and supply access remain open. No default change is recommended.
 
 **Current status · Stage 10 validation complete.** The [comparison report](world-simulation-comparison.md) recommends retaining LEGACY. Balance, wake stalls and original v1/v2 save verification remain open. Both modes use the [deadline-aware clock](world-simulation-design.md#stage-9--deadline-aware-advancement) by default. Sleep still targets 32× with an optional 64× setting. LEGACY remains the default and runs utility AI citywide. HYBRID coordinates persistent world events across active utility AI, neighbourhood work and strategic suburb assessments. Every NPC remains indexed at a real block. Saves use v10 and load v1–v9. Suburb classifications remain internal diagnostics. The [starting XP](starting-xp-balance.md) and [staggered experience](experienced-city-balance.md) investigations remain separate from new-game settings and skill priorities.
 
@@ -175,6 +175,13 @@ Completed 27 December 2026.
 * Replayed both 4,000-NPC Malton weeks and both 60-day Medium custom-map pairs. All eight saves and 276 observations matched the original campaigns on gameplay state. Both modes also reproduced the normal runner's save in a one-day Easy smoke test. The 210 trials matched active HYBRID to LEGACY on all recorded worker outcomes. Eleven suites passed 3,408 checks covering cohort metrics, DNA medicine, neighbourhood, strategic work, starting XP, experienced cities, world events, Stage 10 validation, barricades, NPC recovery and starting skills.
 * HYBRID earned 59,034 human XP across the two Malton weeks. Only one survivor earned the full Construction budget. Of 570 barricade starts, 559 were lost. Just 200 of 560 assistants survived as humans. Six standing technicians remained, all without syringes. On Medium, HYBRID bought no Lab Experience and returned no patients, versus 12 purchases and six returns in LEGACY.
 * Test post-sample retreat and supply access before increasing exposure. Then measure safe XP, reinforcement, service and long-term outcomes. The short trials demonstrate mechanisms but cannot apportion all city deaths. Verify on independent seeds, moving players and longer Malton runs. Prior performance, wake and historical-save risks remain open.
+
+## Phase II · B0 diagnostics · 28 December 2026
+
+* Added the independent ORIGINAL / REVISED policy setting and [headless AP and opportunity measurements](npc-behaviour-design.md). Defaults, decisions, clocks, rewards and saves are unchanged.
+* [B0 results](npc-behaviour-baseline.md) reproduced 276 Stage 10 checkpoints and eight campaign saves. Both policies matched in 210 paired opportunities, 32 Medium observations and eight timed days. Seventeen suites passed 9,433 checks.
+* LEGACY / HYBRID used about 31 / 7.5 CPU seconds per opening day. Malton survivors spent 51% / 74% of standing time idle at cap. Mean completed skill waits were 11.7 / 287.7 minutes. HYBRID lost 27 funded opportunities to death.
+* Independent holdouts remain unused. Defer decisions, moving-player and later-city comparisons. Historical identity and wake risks remain open.
 
 ## After every stage
 

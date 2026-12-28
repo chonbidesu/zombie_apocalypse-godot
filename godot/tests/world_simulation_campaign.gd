@@ -122,15 +122,18 @@ func create_city() -> City:
 
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() != 6 or args[0] not in ["LEGACY", "HYBRID"] or not args[1].is_valid_int() \
+	if args.size() not in [6, 7] or args[0] not in ["LEGACY", "HYBRID"] or not args[1].is_valid_int() \
 			or args[2] not in ["malton", "random"] or args[3] not in ["easy", "medium", "hard", "4000"] \
 			or int(args[4]) < 1 or not args[5].is_valid_identifier():
-		return _fail("Expected MODE SEED MAP PRESET DAYS RUN_ID")
+		return _fail("Expected MODE SEED MAP PRESET DAYS RUN_ID [POLICY]")
 	var config := {"mode":args[2], "difficulty":args[3]}
 	if args[2] == "random":
 		config.merge({"width":30, "height":20, "malls":1, "forts":0, "zoos":0})
 	if args[3] == "4000": config.merge({"survivors":2000, "zombies":2000})
 	var city := create_city()
+	if args.size() == 7:
+		if not Cohort.Sim.BehaviourPolicy.has(args[6]): return _fail("Invalid behaviour policy")
+		city.behaviour_policy = Cohort.Sim.BehaviourPolicy[args[6]]
 	var mode := Levels.Mode.HYBRID if args[0] == "HYBRID" else Levels.Mode.LEGACY
 	city.configure_simulation_levels(mode)
 	var error := city.start(int(args[1]), "Private", config)
@@ -151,6 +154,7 @@ func _initialize() -> void:
 				or city.clock_step != first + day * city.DAY_STEPS:
 			return _fail("Population or clock mismatch " + str(row))
 		row.merge({"day":day, "mode":args[0], "seed":int(args[1]), "map":args[2], "preset":args[3],
+			"policy":Cohort.Sim.BehaviourPolicy.find_key(city.behaviour_policy),
 			"advance_us":elapsed if day else 0, "static_bytes":OS.get_static_memory_usage()})
 		if day == int(args[4]):
 			var path := "user://campaign.json"
@@ -158,6 +162,7 @@ func _initialize() -> void:
 			row.save_bytes = FileAccess.open(path, FileAccess.READ).get_length()
 			row.save_sha256 = FileAccess.get_sha256(path)
 			var loaded := Cohort.Sim.new()
+			loaded.behaviour_policy = city.behaviour_policy
 			loaded.configure_simulation_levels(mode)
 			started = Time.get_ticks_usec()
 			error = loaded.load_from(path)

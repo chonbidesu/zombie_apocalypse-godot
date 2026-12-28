@@ -16,31 +16,39 @@ func _npc_turn(a: Dictionary) -> int:
 
 
 func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictionary = {}) -> void:
-	var before := current_block(a)
-	var price := cost(a, command, target_id, data)
-	illegal = illegal or not reason(a, command, target_id, data).is_empty() or a.ap < price
-	illegal = illegal or last_commit.get(a.id, -10) + 10 > clock_step
-	last_commit[a.id] = clock_step
-	trace.append([clock_step, a.id, command, target_id, before.id, a.inside,
-		barricade_strength(before), doors_closed(before), price])
-	spent += price
-	commands[command] = commands.get(command, 0) + 1
+	record_action(self, a, command, target_id, data)
 	super.execute(a, command, target_id, data)
 
 
+static func record_action(city, a: Dictionary, command: String, target_id: int, data: Dictionary) -> void:
+	var before: Dictionary = city.current_block(a)
+	var price: int = city.cost(a, command, target_id, data)
+	city.illegal = city.illegal or not city.reason(a, command, target_id, data).is_empty() or a.ap < price
+	city.illegal = city.illegal or city.last_commit.get(a.id, -10) + 10 > city.clock_step
+	city.last_commit[a.id] = city.clock_step
+	city.trace.append([city.clock_step, a.id, command, target_id, before.id, a.inside,
+		city.barricade_strength(before), city.doors_closed(before), price])
+	city.spent += price
+	city.commands[command] = city.commands.get(command, 0) + 1
+
+
 func setup(seed_value: int, jobs: Array, zombies: int, kind: String) -> void:
-	configure_simulation_levels(SimulationLevels.Mode.LEGACY)
-	var error := start(seed_value, "Private", {"mode":"random", "width":16, "height":16,
+	setup_city(self, seed_value, jobs, zombies, kind)
+
+
+static func setup_city(city, seed_value: int, jobs: Array, zombies: int, kind: String) -> void:
+	city.configure_simulation_levels(SimulationLevels.Mode.LEGACY)
+	var error: String = city.start(seed_value, "Private", {"mode":"random", "width":16, "height":16,
 		"counts":{}, "malls":0, "forts":0, "zoos":0, "survivors":jobs.size(), "zombies":zombies})
 	assert(error.is_empty())
-	var b: Dictionary = blocks[SITE]
+	var b: Dictionary = city.blocks[SITE]
 	b.type = kind
-	b.doors = has_doors(b)
-	initialize_block(b)
-	for a: Dictionary in actors:
+	b.doors = city.has_doors(b)
+	city.initialize_block(b)
+	for a: Dictionary in city.actors:
 		a.x = 0 if a.id == 0 else b.x
 		a.y = 0 if a.id == 0 else b.y
-		a.inside = a.id != 0 and a.human and is_building(b)
+		a.inside = a.id != 0 and a.human and city.is_building(b)
 		if a.id == 0: continue
 		a.home = SITE
 		a.down = false
@@ -50,16 +58,20 @@ func setup(seed_value: int, jobs: Array, zombies: int, kind: String) -> void:
 		a.equipped = -1
 		if a.human:
 			a.job = jobs[a.id - 1]
-			_setup_player(a, a.job)
+			city._setup_player(a, a.job)
 		else:
-			a.next_think = now() + rng.randf_range(1.0, 8.0)
+			a.next_think = city.now() + city.rng.randf_range(1.0, 8.0)
 			a.zombie_skills = ["vigour_mortis", "memories", "ransack", "death_grip"]
-	rebuild_geography_index()
-	reindex()
-	_reset_npc_runtime()
+	city.rebuild_geography_index()
+	city.reindex()
+	city._reset_npc_runtime()
 
 
 func begin(hybrid := true, radii := RADII) -> void:
-	reindex()
-	_reset_npc_runtime()
-	if hybrid: configure_simulation_levels(SimulationLevels.Mode.HYBRID, radii)
+	begin_city(self, hybrid, radii)
+
+
+static func begin_city(city, hybrid: bool, radii: Vector3i) -> void:
+	city.reindex()
+	city._reset_npc_runtime()
+	if hybrid: city.configure_simulation_levels(SimulationLevels.Mode.HYBRID, radii)

@@ -3,24 +3,33 @@ param(
     [Parameter(Mandatory)][string]$GodotPath,
     [ValidateRange(1,16)][int]$Workers = 1,
     [switch]$SurvivorDiagnostics,
-    [string[]]$Cases
+    [string[]]$Cases,
+    [switch]$BehaviourDiagnostics,
+    [switch]$Holdout,
+    [ValidateSet('ORIGINAL','REVISED')][string]$BehaviourPolicy = 'ORIGINAL'
 )
 $ErrorActionPreference = 'Stop'
 $engine = (Resolve-Path -LiteralPath $GodotPath).Path
 $project = Split-Path $PSScriptRoot
+if ($Holdout -and $Cases) { throw 'Choose either the reserved holdout matrix or explicit cases.' }
+if ($Holdout) { $BehaviourDiagnostics = $true }
 if (!$Cases) {
+    # Keep validation seeds out of ordinary replays and tuning.
+    $malton = if ($Holdout) { 10973,84239 } else { 4815,23 }
+    $custom = if ($Holdout) { 10973,84239 } else { 307,4815 }
+    $presets = if ($BehaviourDiagnostics -and !$Holdout) { 'medium' } else { 'medium','easy','hard' }
     $Cases = foreach ($mode in 'LEGACY','HYBRID') {
-        foreach ($seed in 4815,23) {
+        foreach ($seed in $malton) {
             "$mode $seed malton 4000 7"
         }
-        foreach ($seed in 307,4815) {
-            foreach ($preset in 'medium','easy','hard') {
+        foreach ($seed in $custom) {
+            foreach ($preset in $presets) {
                 "$mode $seed random $preset 60"
             }
         }
     }
 }
-$scriptName = if ($SurvivorDiagnostics) { 'survivor_diagnostic' } else { 'world_simulation_campaign' }
+$scriptName = if ($BehaviourDiagnostics) { 'npc_behaviour_diagnostic' } elseif ($SurvivorDiagnostics) { 'survivor_diagnostic' } else { 'world_simulation_campaign' }
 $batch = 'campaign_' + [guid]::NewGuid().ToString('N')
 $results = Join-Path $project ".runtime/$batch.jsonl"
 Write-Output "Results in $results"
@@ -39,7 +48,7 @@ $files = 0..($Cases.Count-1) | ForEach-Object -ThrottleLimit $Workers -Parallel 
     $info.CreateNoWindow = $true
     $info.Environment['APPDATA'] = $dir
     $info.Environment['LOCALAPPDATA'] = Join-Path $dir 'local'
-    $info.Arguments = "--headless --audio-driver Dummy --log-file .runtime/$id/engine.log --script res://tests/$using:scriptName.gd -- $case $id"
+    $info.Arguments = "--headless --audio-driver Dummy --log-file .runtime/$id/engine.log --script res://tests/$using:scriptName.gd -- $case $id $using:BehaviourPolicy"
     $process = [Diagnostics.Process]::Start($info)
     $process.WaitForExit()
     $path = Join-Path $dir 'daily.jsonl'

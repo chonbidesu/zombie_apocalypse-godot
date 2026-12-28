@@ -26,8 +26,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
-	if args.size() < 4 or args.size() > 7 or not args[0].is_valid_identifier():
-		return _fail("Expected run ID, case, population, seed, optional simulation, clock and sleep modes.")
+	if args.size() < 4 or args.size() > 8 or not args[0].is_valid_identifier():
+		return _fail("Expected run ID, case, population, seed, optional simulation, clock, sleep and behaviour modes.")
 	folder = "res://.runtime/" + args[0] + "/"
 	mode = args[1]
 	npcs = int(args[2])
@@ -37,11 +37,14 @@ func _run() -> void:
 	var clock_mode := args[5] if args.size() >= 6 else "PROJECT"
 	if clock_mode not in ["PROJECT", "FIXED", "DEADLINE"]: return _fail("Invalid clock mode.")
 	if clock_mode != "PROJECT": sim.deadline_aware = clock_mode == "DEADLINE"
-	if args.size() == 7:
+	if args.size() >= 7:
 		if args[6] not in ["PROJECT", "STANDARD", "ACCELERATED"]: return _fail("Invalid sleep mode.")
 		if args[6] != "PROJECT": sim.accelerated_sleep = args[6] == "ACCELERATED"
 	var level_mode := Levels.Mode.HYBRID if simulation_mode == "HYBRID" else Levels.Mode.LEGACY
 	sim.configure_simulation_levels(level_mode)
+	if args.size() == 8:
+		if not Sim.BehaviourPolicy.has(args[7]): return _fail("Invalid behaviour policy.")
+		sim.behaviour_policy = Sim.BehaviourPolicy[args[7]]
 	var rendered := DisplayServer.get_name() != "headless"
 	if mode not in ["day", "sleep", "rest", "play"] or (rendered and mode == "day"):
 		return _fail("Invalid mode.")
@@ -56,6 +59,7 @@ func _run() -> void:
 	var steps := minutes * C.CLOCK_STEPS_PER_MINUTE
 	var first := sim.clock_step
 	report = {"mode":mode, "simulation_mode":simulation_mode, "npcs":npcs, "seed":world_seed, "rendered":rendered,
+		"policy":Sim.BehaviourPolicy.find_key(sim.behaviour_policy),
 		"clock_mode":"DEADLINE" if sim.deadline_aware else "FIXED",
 		"engine":Engine.get_version_info().string, "cpu":OS.get_processor_name(),
 		"threads":OS.get_processor_count(), "site":sim.current_block(sim.player()).id,
@@ -144,6 +148,7 @@ func _run() -> void:
 		report.save_sha256 = FileAccess.get_sha256(SAVE)
 	if mode == "day":
 		var loaded := Sim.new()
+		loaded.behaviour_policy = sim.behaviour_policy
 		loaded.configure_simulation_levels(level_mode)
 		var load_start := Time.get_ticks_usec()
 		error = loaded.load_from(SAVE)

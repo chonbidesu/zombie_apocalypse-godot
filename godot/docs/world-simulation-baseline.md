@@ -25,6 +25,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | 8 · Coordinated world events | 27 December 2026 | [Measurements](#stage-8-measurements) and [11 raw cases](../reports/world-simulation-stage-8.jsonl) | Both 4,000-NPC HYBRID repeats reproduced each seed's full save. The LEGACY control reproduced Stage 7 after removing v10 metadata. Host timings varied considerably. |
 | 9 · Deadline-aware advancement | 27 December 2026 | [Matched clocks and recovery](#stage-9-measurements), [raw runs](../reports/world-simulation-stage-9.jsonl) and [polling trials](../reports/world-simulation-stage-9-polling.jsonl) | HYBRID skipped 82–84% of uncapped sleep steps at 4,000 NPCs. Standard rendered sleep still took about 47 seconds. The optional 64× target took 23.52 seconds with the same final save. |
 | 10 · Validation | 27 December 2026 | [Stage 10 measurements](#stage-10-measurements) · [Final comparison](world-simulation-comparison.md) | HYBRID cut first-day process CPU by 52–68% against paired LEGACY runs. Rendered sleeps took 47.00–47.06 seconds except for a 66.56-second LEGACY repeat. Balance and stall results do not support a default change. |
+| B0 · NPC behaviour | 28 December 2026 | [B0 measurements](#b0-measurements) · [Behaviour reference](npc-behaviour-baseline.md) | Both policies reproduce Stage 10 actions and day saves. New counters run only in headless diagnostics. |
 
 ## Stage 1 measurements
 
@@ -787,3 +788,16 @@ Same Windows machine and Godot 4.7.2 .NET Debug import as Stage 10. Two matched 
 | Time to injection at adjacent marker, game minutes | 13.8–14.7 | 13.8–14.7 | 33 | 243 | 123 |
 
 The alternate strategic interval applied only to these controls. All controls held the original action rules fixed. A move can delay the next task by most of a strategic interval. A faster assessment still left some opportunities unused. No runtime change or new timing baseline was introduced.
+
+## B0 measurements
+
+28 December 2026 · [Reproduction and interpretation](npc-behaviour-baseline.md) · [Process timings](../reports/npc-behaviour-b0-performance.jsonl) · [Campaign checkpoints](../reports/npc-behaviour-b0-campaigns.jsonl) · [Opportunities](../reports/npc-behaviour-b0-opportunities.jsonl) · [Regression](../reports/npc-behaviour-b0-regression.jsonl)
+
+Same Windows i5-13400F and imported Godot 4.7.2 .NET Debug project. Sequential uncapped headless days on 4,000-NPC Original Malton with the Stage 10 deadline clock and stationary Private. Cells give CPU seconds on 4815 / 23. One sample per combination.
+
+| Mode | Stage 10 | B0 ORIGINAL | B0 REVISED |
+| --- | ---: | ---: | ---: |
+| LEGACY | 31.03 / 45.19 | 30.86 / 30.81 | 30.52 / 30.70 |
+| HYBRID | 14.80 / 14.30 | 7.48 / 7.44 | 7.55 / 7.50 |
+
+The eight day hashes matched Stage 10. Both policies share the same implementation. Host variability limits timing comparisons. No new rendered or sleep measurements were taken. Concurrent diagnostic replays retained 156,171 / 59,034 human XP across the matched LEGACY / HYBRID Malton weeks, equivalent to 5.88 / 2.38 XP per standing survivor-day. All eight final campaign hashes matched.

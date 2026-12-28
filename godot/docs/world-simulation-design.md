@@ -2,7 +2,7 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed after the Stage 10 survivor investigation · 27 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed after NPC behaviour B0 · 28 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
@@ -329,6 +329,12 @@ Future default reviews should require repeatable roster, reward, observation and
 The [survivor investigation](world-simulation-survivors.md) separates the opportunity to act from the action itself. Active HYBRID uses the individual utility planner. Neighbourhood and strategic work share the collective survivor routine. A shorter interval can advance an existing fight or medical trip, but cannot select a missing task. The shared purchase, building and injection transactions succeeded in controlled trials. Keep those rules and the single clock owner. Keep LEGACY as the default and comparison.
 
 Only the headless harness changed. The optional diagnostic city observes commands and purchases and checks its saves against Stage 10. A separate fixture varies distance, equipment, threat, funding and schedule. These counters never enter NPC knowledge, play or saves. There is no new configuration, saved field or migration. The proposed work on safety, supplies, contact, shelter and service remains unimplemented.
+
+## Phase II · B0 behaviour reference
+
+[Behaviour design](npc-behaviour-design.md) · [Measurements](npc-behaviour-baseline.md)
+
+The simulation instance reads `simulation/npc/behaviour_policy` independently of `simulation/levels/mode`. ORIGINAL remains the fallback. REVISED currently executes the identical Stage 10 path. Keep LEGACY for citywide individual turns. Policy is a runtime setting with no v10 migration. The [headless observer](../tests/npc_behaviour_diagnostic.gd) reads eligible workers, authoritative transactions and recovery boundaries on the owner. Its per-ID records and per-group counters are absent from the game, memory and saves. The ordinary timing harness selects policy without installing the observer. Revised planning and scheduling are deferred.
 
 ## Questions reserved for later stages
 

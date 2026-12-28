@@ -7,7 +7,8 @@ param(
     [string[]]$Cases = @('day','play','rest','sleep','ui-play','ui-rest','ui-sleep'),
     [ValidateSet('LEGACY','HYBRID')][string]$SimulationMode = 'LEGACY',
     [ValidateSet('PROJECT','FIXED','DEADLINE')][string]$ClockMode = 'PROJECT',
-    [ValidateSet('PROJECT','STANDARD','ACCELERATED')][string]$SleepMode = 'PROJECT'
+    [ValidateSet('PROJECT','STANDARD','ACCELERATED')][string]$SleepMode = 'PROJECT',
+    [ValidateSet('ORIGINAL','REVISED')][string]$BehaviourPolicy = 'ORIGINAL'
 )
 $ErrorActionPreference = 'Stop'
 $engine = (Resolve-Path -LiteralPath $GodotPath).Path
@@ -29,7 +30,7 @@ try {
                 $env:APPDATA = $dir
                 $env:LOCALAPPDATA = Join-Path $dir 'local'
                 $flags = if ($case -like 'ui-*') { '--disable-vsync --max-fps 60 --resolution 1536x864' } else { '--headless' }
-                $arguments = "$flags --audio-driver Dummy --log-file .runtime/$run/engine.log --script res://tests/world_simulation_baseline.gd -- $run $mode $count $seed $SimulationMode $ClockMode $SleepMode"
+                $arguments = "$flags --audio-driver Dummy --log-file .runtime/$run/engine.log --script res://tests/world_simulation_baseline.gd -- $run $mode $count $seed $SimulationMode $ClockMode $SleepMode $BehaviourPolicy"
                 $engineProcess = Start-Process -FilePath $engine -WorkingDirectory $project -WindowStyle Hidden -ArgumentList $arguments -PassThru
                 $timer = [Diagnostics.Stopwatch]::StartNew()
                 $ready = Join-Path $dir 'ready'

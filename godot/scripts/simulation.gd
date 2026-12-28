@@ -22,6 +22,11 @@ const WorldEventManager = preload("res://scripts/world_event_manager.gd")
 const PopulationRegistry = preload("res://scripts/population_registry.gd")
 const Significance = preload("res://scripts/npc_significance.gd")
 const SAVE_VERSION := 10
+# Runtime experiment selector, independent of world ownership and save data.
+# Both policies intentionally use the Stage 10 decisions in B0.
+enum BehaviourPolicy { ORIGINAL, REVISED }
+var behaviour_policy := BehaviourPolicy.REVISED if ProjectSettings.get_setting(
+ "simulation/npc/behaviour_policy", "ORIGINAL") == "REVISED" else BehaviourPolicy.ORIGINAL
 const SUBURB_EVENTS := ["last_secured", "last_breach", "last_repaired"]
 const DAY_STEPS := 1440 * C.CLOCK_STEPS_PER_MINUTE
 const SAVE_PATH = "user://prototype-save.json"

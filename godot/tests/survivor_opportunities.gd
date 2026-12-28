@@ -24,8 +24,12 @@ func _initialize() -> void:
 	quit(0)
 
 
+func create_fixture():
+	return Fixture.new()
+
+
 func trial(scenario: String, seed_value: int, schedule: String) -> Dictionary:
-	var s := Fixture.new()
+	var s = create_fixture()
 	var live := scenario.begins_with("live_")
 	var medical := live or scenario in ["sample", "lab_due", "lab_deferred"] or scenario.ends_with("patient")
 	var opponent := live or scenario in ["contact", "street", "sample"] or scenario.ends_with("patient")
@@ -63,13 +67,13 @@ func trial(scenario: String, seed_value: int, schedule: String) -> Dictionary:
 			z.x += distance
 			if scenario != "sample":
 				s.give_item(a, "syringe")
-				var marker := s.current_block(z)
+				var marker: Dictionary = s.current_block(z)
 				s.set_graffiti(marker, "Revive point", true)
 				a.npc_known_markers = [marker.id]
 				if distance == 0: a.inside = false
 	s.begin(schedule != "LEGACY", SCHEDULES[schedule])
 	if schedule == "STRATEGIC_60": s.strategic.interval_minutes = 60
-	var start := s.clock_step
+	var start: int = s.clock_step
 	s.advance(MINUTES)
 	if s.illegal or not s.population_errors().is_empty() or (not live and not a.human): return {}
 	var first := {}
