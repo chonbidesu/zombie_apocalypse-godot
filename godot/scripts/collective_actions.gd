@@ -5,6 +5,7 @@ extends RefCounted
 const C = preload("res://scripts/catalog.gd")
 const AI = preload("res://scripts/npc_ai.gd")
 const Field = preload("res://scripts/npc_utility/field_work.gd")
+const Combat = preload("res://scripts/npc_utility/combat_expedition.gd")
 const Levels = preload("res://scripts/simulation_levels.gd")
 const Planner = preload("res://scripts/npc_utility/planner.gd")
 const ShelterWork = preload("res://scripts/shelter_work.gd")
@@ -76,18 +77,19 @@ class Pool:
 	var mechanics: Dictionary[int, bool] = {}
 	var attackers: Array[int] = []
 
-	func include(s, a: Dictionary) -> void:
+	func include(s, a: Dictionary, invited := true) -> void:
 		people.append(a)
 		if a.human:
 			if not a.down: humans.append(a)
 		else:
 			undead.append(a)
 			if not a.down and not a.wants_revive: threats.append(a)
-		if a.dormant or s._npc_due(a) > s.clock_step or a.busy_until > s.now(): return
+		if not invited or a.dormant or s._npc_due(a) > s.clock_step or a.busy_until > s.now(): return
 		if s.npc_is_offline(a):
 			if a.get("recovery_mode", "") == "": s._begin_npc_recovery(a)
 			return
 		if a.get("recovery_mode", "") != "": a.recovery_mode = ""
+		if a.has("ap_session") and s.behaviour_policy == s.BehaviourPolicy.REVISED: s.sessions.begin(s, a)
 		available.append(a)
 		if a.down: return
 		if not a.human:
@@ -123,14 +125,14 @@ class Pool:
 
 ## Both inactive levels settle exactly the same actors and actions. The
 ## scheduler decides whether the returned delay warrants a follow-up.
-func resolve_block(s, site: int) -> int:
+func resolve_block(s, site: int, invited: Dictionary = {}) -> int:
 	if s.simulation_levels.level_at(site) != _level: return 0
 	s.advance_inactive_block(site, s.clock_step)
 	var inside := Pool.new()
 	var outside := Pool.new()
 	for id: int in s.spatial.get(site, []):
 		var a: Dictionary = s.actors[id]
-		if id != 0: (inside if a.inside else outside).include(s, a)
+		if id != 0: (inside if a.inside else outside).include(s, a, invited.is_empty() or invited.has(id))
 	if inside.available.is_empty() and outside.available.is_empty(): return 0
 	# The resolver owns every roll. Scope its stream to this site and step.
 	var detailed_rng: RandomNumberGenerator = s.rng
@@ -142,7 +144,7 @@ func resolve_block(s, site: int) -> int:
 	s.rng = detailed_rng
 	rounds += 1
 	actions += s.metrics.npc_actions - before
-	if s.simulation_levels.level_at(site) != _level: return 0
+	if not invited.is_empty() or s.simulation_levels.level_at(site) != _level: return 0
 	var delay := mini(_continuation(s, inside), _continuation(s, outside))
 	if _under_pressure(inside, outside) and delay == WORK_STEPS:
 		return CONTACT_STEPS
@@ -202,6 +204,11 @@ func _treat(s, b: Dictionary, pool: Pool) -> bool:
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED:
 		for a in pool.available:
 			if not a.human or a.down or a.busy_until > s.now(): continue
+			if Combat.active(a):
+				# Keep attack initiative in the ordinary rotating order.
+				pool.technicians.erase(a)
+				pool.medics.erase(a)
+				continue
 			if Field.turn(s, a, b, pool.people) and s.simulation_levels.level_at(b.id) != _level: return false
 	for worker in pool.technicians:
 		if worker.busy_until > s.now(): continue
@@ -231,6 +238,7 @@ func _treat(s, b: Dictionary, pool: Pool) -> bool:
 
 
 func _survivor(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> void:
+	if Combat.active(a) and Combat.resume(s, a, b): return
 	var enemy := pool.focus(s, a)
 	if not enemy.is_empty() and s.behaviour_policy == s.BehaviourPolicy.REVISED and Field.avoid_fight(s, a, b): return
 	var low: bool = s.npc_full_recovery and a.ap <= 8
@@ -250,6 +258,8 @@ func _survivor(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 	if a.xp >= 75 and s.npc_planner.train(s, a): return
 	if a.prefers_undead and AI.return_to_undeath(s, a): return
 	if s.world_events.guide(s, a, b): return
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not siege and outside.threats.is_empty():
+		if s.sessions.resume_trip(s, a, b): return
 	if a.inside:
 		_maintain(s, a, b, pool, outside)
 		return
@@ -290,6 +300,7 @@ func _maintain(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 				continue
 			if s.dna_human_training(z) or (not z.down and z.tagged_until <= s.minute and not s.item_kind(a, "dna_extractor").is_empty()):
 				if s._try(a, "leave"): return
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and Combat.quiet(s, a, b): return
 	if outside.threats.is_empty() and a.ap > 8:
 		s.observe_npc_landmarks(a)
 		if a in pool.technicians and s.npc_planner._service_revive_point(s, a, b): return
@@ -339,7 +350,7 @@ func _seek_treatment(s, a: Dictionary, b: Dictionary) -> void:
 	if goal.is_empty():
 		s._wander(a, true)
 	elif b.id != goal.id:
-		AI.go(s, a, goal)
+		AI.go(s, a, goal, "treatment")
 	elif a.inside and not rot:
 		s._try(a, "leave")
 	elif rot and not a.inside:
@@ -387,7 +398,7 @@ func _hunt(s, a: Dictionary, b: Dictionary) -> void:
 		goal = s.nearby_light(a)
 		if goal.get("id", -1) == a.avoid_site and a.avoid_until > s.minute:
 			goal = {}
-	if not goal.is_empty() and b.id != goal.id and AI.go(s, a, goal): return
+	if not goal.is_empty() and b.id != goal.id and AI.go(s, a, goal, "hunt", sight.get("id", -1)): return
 	_investigate(s, a, b, sight, goal)
 
 
@@ -419,5 +430,5 @@ func _investigate(s, a: Dictionary, b: Dictionary, sight: Dictionary, goal: Dict
 			if value > score:
 				score = value
 				best = site
-		if not best.is_empty() and AI.go(s, a, best): return
+		if not best.is_empty() and AI.go(s, a, best, "hunt"): return
 	if not _travel(s, a, b): s._wander(a, true)

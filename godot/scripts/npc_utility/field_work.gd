@@ -38,7 +38,7 @@ static func _cover(s, a: Dictionary, site: Dictionary) -> Dictionary:
 	return best
 
 
-static func budget(s, a: Dictionary, site: Dictionary, command: String) -> bool:
+static func budget(s, a: Dictionary, site: Dictionary, command: String, target := -1, commit := false) -> bool:
 	if a.hp < 30 or a.infected or not s.npc_site_visible(a, site): return false
 	var here: Dictionary = s.current_block(a)
 	var travel := 0
@@ -64,16 +64,41 @@ static func budget(s, a: Dictionary, site: Dictionary, command: String) -> bool:
 	if a.inside:
 		street = a.duplicate()
 		street.inside = false
-	if shelter.id != site.id: travel += s.cost(street, "move")
-	return a.ap >= travel + s.cost(street, command) + s.cost(street, "enter") + RESERVE
+	var back: int = s.cost(street, "enter")
+	if shelter.id != site.id: back += s.cost(street, "move")
+	# A legal street treatment is the ordinary injection. Don't inspect an
+	# unconfirmed patient's skills for the powered indoor exception.
+	var price: int = s.cost(street, command)
+	if not s.ApSessions.funded(a, price, travel, back, RESERVE): return false
+	if commit:
+		var follow := "return"
+		if command == "extract" and s.has_skill(a, "lab_experience") and not s.item_kind(a, "syringe").is_empty() \
+				and s.ApSessions.funded(a, price + s.cost(street, "revive"), travel, back, RESERVE):
+			follow = "revive"
+		s.sessions.plan(s, a, "field", site.id, follow, shelter.id, price, travel, back, RESERVE, target)
+	return true
 
 
 static func depart(s, a: Dictionary, site: Dictionary) -> bool:
 	var here: Dictionary = s.current_block(a)
 	if not a.inside and here.id == site.id: return false
-	if not budget(s, a, site, "extract"): return false
+	if not s.npc_site_visible(a, site) or (a.avoid_site == site.id and a.avoid_until > s.minute): return false
+	var target := -1
+	var command := "extract"
+	for z in s.occupants(site, false):
+		if z.human: continue
+		if (z.id == 0 or s.dna_human_training(z)) and s.has_skill(a, "lab_experience") and not s.item_kind(a, "syringe").is_empty():
+			target = z.id
+			command = "revive"
+			break
+		if target < 0 and can_sample(s, a, z): target = z.id
+	if target < 0 or not budget(s, a, site, command, target, true): return false
 	var started: bool = s._try(a, "leave") if here.id == site.id else AI.go(s, a, site)
-	if started: a.field_site = site.id
+	if started and not a.down: a.field_site = site.id
+	else:
+		s.sessions.finish(a)
+		a.avoid_site = site.id
+		a.avoid_until = s.minute + 150
 	return started
 
 
@@ -102,6 +127,8 @@ static func withdraw(s, a: Dictionary, here: Dictionary) -> bool:
 	a.field_site = -1
 	var shelter := _cover(s, a, here)
 	if not shelter.is_empty():
+		var travel: int = 0 if here.id == shelter.id else s.cost(a, "move")
+		s.sessions.plan(s, a, "return", shelter.id, "", shelter.id, s.cost(a, "enter"), travel, 0, RESERVE)
 		var moved: bool = s._try(a, "enter") if here.id == shelter.id else AI.go(s, a, shelter)
 		if moved:
 			if a.inside: a.erase("field_site")
@@ -109,6 +136,7 @@ static func withdraw(s, a: Dictionary, here: Dictionary) -> bool:
 	# No confirmed entrance. Break contact if a quiet street is reachable.
 	if street_danger(s, here) > 0 and _break_contact(s, a, here): return true
 	a.erase("field_site")
+	s.sessions.finish(a)
 	return false
 
 
@@ -132,6 +160,7 @@ static func turn(s, a: Dictionary, here: Dictionary, people: Array) -> bool:
 	if a.inside or job != here.id:
 		if a.inside and people.any(func(t): return not t.human and not t.down):
 			a.erase("field_site")
+			s.sessions.finish(a)
 			return false
 		if job >= 0:
 			var site: Dictionary = s.blocks[job]
@@ -141,18 +170,27 @@ static func turn(s, a: Dictionary, here: Dictionary, people: Array) -> bool:
 						if depart(s, a, site): return true
 						break
 		a.erase("field_site")
+		if a.inside: s.sessions.finish(a)
 		return not a.inside and withdraw(s, a, here)
 
 	var working: bool = a.has("field_site") or a.last_action in ["extract", "heal", "revive", "tag"]
 	# Finish an existing, locally confirmed treatment before leaving.
 	if working and s.has_skill(a, "lab_experience") and not s.item_kind(a, "syringe").is_empty():
+		var plan: Dictionary = a.get("ap_session", {})
+		# Re-identify the sampled patient among people still present. Never
+		# follow a moved actor by reading a remote roster position.
+		if a.last_action == "extract" and plan.get("secondary") == "revive":
+			for z in people:
+				if z.id == plan.target and not z.human and s.dna_human_training(z):
+					if budget(s, a, here, "revive", z.id, true) and s._try(a, "revive", z.id): return true
+					return withdraw(s, a, here)
 		for z in people:
-			if not z.human and s.dna_human_training(z) and s._try(a, "revive", z.id): return true
+			if not z.human and s.dna_human_training(z) and budget(s, a, here, "revive", z.id, true) and s._try(a, "revive", z.id): return true
 	if s.has_skill(a, "necro_employment") and not s.item_kind(a, "dna_extractor").is_empty():
 		for z in people:
 			if not can_sample(s, a, z): continue
 			working = true
-			if not budget(s, a, here, "extract"): break
+			if not budget(s, a, here, "extract", z.id, true): break
 			if s._try(a, "extract", z.id): return true
 			# A rejected sample (e.g. Brain Rot) is not an action or XP.
 			# Remember the failed lead instead of repeatedly leaving for it.

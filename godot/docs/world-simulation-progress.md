@@ -2,7 +2,7 @@
 
 [Design and constraints](world-simulation-design.md) · [Benchmark baseline](world-simulation-baseline.md) · [Raw Stage 0 measurements](../reports/world-simulation-baseline.jsonl)
 
-**Phase II status · B1 equipment and field safety complete.** [NPC progress](npc-behaviour-progress.md) · [Survivor diagnosis and staged plan](world-simulation-survivors.md) · [Earlier balance experiments](world-simulation-balance.md). REVISED is experimental. ORIGINAL retains the reference decisions. No default change is recommended.
+**Phase II status · B3 survivor combat complete.** [NPC progress](npc-behaviour-progress.md) · [Survivor diagnosis and staged plan](world-simulation-survivors.md) · [Earlier balance experiments](world-simulation-balance.md). REVISED is experimental. ORIGINAL retains the reference decisions. No default change is recommended.
 
 **Current status · Stage 10 validation complete.** The [comparison report](world-simulation-comparison.md) recommends retaining LEGACY. Balance, wake stalls and original v1/v2 save verification remain open. Both modes use the [deadline-aware clock](world-simulation-design.md#stage-9--deadline-aware-advancement) by default. Sleep still targets 32× with an optional 64× setting. LEGACY remains the default and runs utility AI citywide. HYBRID coordinates persistent world events across active utility AI, neighbourhood work and strategic suburb assessments. Every NPC remains indexed at a real block. Saves use v10 and load v1–v9. Suburb classifications remain internal diagnostics. The [starting XP](starting-xp-balance.md) and [staggered experience](experienced-city-balance.md) investigations remain separate from new-game settings and skill priorities.
 
@@ -188,6 +188,18 @@ Completed 27 December 2026.
 * [REVISED](npc-behaviour-design.md#b1--revised-only) protects role equipment across automatic cleanup and transfers. Detailed and collective medical work budget outdoor tasks, use normal actions and reconsider cover each turn. One optional actor objective persists in v10. ORIGINAL, LEGACY and the player rules remain unchanged.
 * [Regression and campaign evidence](npc-behaviour-baseline.md#b1-measurements) covers 9,942 checks across 22 suites, 210 paired opportunities, four Malton weeks against B0 and [eight timed opening days](world-simulation-baseline.md#b1-measurements). All REVISED assistants retained scanners. Seven-day standing counts improved by 30 LEGACY and 354 HYBRID. DNA XP rose by 11,556 LEGACY and fell by 6,588 HYBRID.
 * Lower overall survivor income and fewer HYBRID purchases limit the balance claim. Returns can still be interrupted or delayed. Leave timing policy, syringe acquisition, service expeditions and independent validation to later work.
+
+## Phase II · B2 AP sessions · 28 December 2026
+
+* [REVISED intentions](npc-behaviour-design.md#b2--ap-sessions-under-revised) store a short job and its AP budget on the existing actor. A sparse deadline index schedules only eligible travellers in the current collective owner. Ordinary assessments, individual scheduling, treatment, player actions and cooldowns retain their original clocks and prices. Optional v10 actor data requires no migration. LEGACY and ORIGINAL remain the defaults.
+* [Regression and replay](npc-behaviour-baseline.md#b2-measurements) covered 11,861 checks in 30 suites plus 55 REVISED repeat checks, 210 paired opportunities, four Malton weeks and eight timed days. ORIGINAL reproduced the four B0 hashes. Strategic adjacent treatment went from 243 to 129 minutes. A five-block supply test now checks that reserving return time still allows an affordable first search.
+* [Timings](world-simulation-baseline.md#b2-measurements) averaged 30.30 / 8.58 CPU seconds in REVISED LEGACY / HYBRID. HYBRID took 15.0% more CPU than B0 and recorded 88.30% of standing survivor time idle at cap. Survival rose, but weaker progression, less contact and no natural HYBRID injections leave balance unresolved. Revisit useful work, route costs, crowds, longer campaigns and rendered pacing in later stages.
+
+## Phase II · B3 survivor combat · 28 December 2026
+
+* Under REVISED, all levels share [combat preparation and short outings](npc-behaviour-design.md#b3--survivor-combat-expeditions-under-revised). Workers reuse the B2 sparse queue, stock searches and owner transactions. The optional v10 job records a bounded attack count. No migration, new clock, player action or zombie rule change. LEGACY and ORIGINAL remain the defaults.
+* [Regression and replay](npc-behaviour-baseline.md#b3-measurements) covered 12,231 checks across 31 suites, 55 additional REVISED repeat checks, 210 paired opportunities and 12 Malton weeks. All eight reference campaigns matched their published endpoint hashes. The combat XP gap narrowed from 91,431 in ORIGINAL to 57,500 in B3. Against B2, first buyers rose in both modes while deaths fell in LEGACY and rose in HYBRID. Most of the additional HYBRID losses were Doctors and Medics.
+* [CPU measurements](world-simulation-baseline.md#b3-measurements) showed a 14.4% LEGACY and 82.4% HYBRID increase against the fresh ORIGINAL controls. All four ORIGINAL day hashes matched B0. The 60.7% HYBRID saving within REVISED warrants further profiling of extra rounds and stock checks. Medical exposure, independent seeds, longer runs and rendered timings remain open.
 
 ## After every stage
 

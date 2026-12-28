@@ -2,6 +2,7 @@ extends RefCounted
 
 const AI = preload("res://scripts/npc_ai.gd")
 const Field = preload("res://scripts/npc_utility/field_work.gd")
+const Combat = preload("res://scripts/npc_utility/combat_expedition.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Desire = preload("res://scripts/npc_utility/desire.gd")
 const Progression = preload("res://scripts/npc_utility/progression.gd")
@@ -68,6 +69,7 @@ func _turn(s, a: Dictionary) -> int:
 	if a.down:
 		s._try(a, "stand")
 		return 0
+	if a.has("ap_session") and s.behaviour_policy == s.BehaviourPolicy.REVISED: s.sessions.begin(s, a)
 	var player: Dictionary = s.player()
 	if s.hostile_survivor(a) and not player.down and s.nearby(a,player):
 		if s.weapon_for_action(a).get("kind","") != "newspaper" and s._try(a,"attack",player.id): return 0
@@ -176,7 +178,7 @@ func _human_choices(s, a: Dictionary, here: Dictionary, present: Array, context:
 	_primary_choices(s, a, here, present, context)
 	if a.inside:
 		_indoor_work(s, a, here, present, outside, allies, breach)
-		if enemies == 0 and a.ap >= 10 and _score < 0.55:
+		if enemies == 0 and a.ap >= 10 and _score < 0.55 and s.behaviour_policy == s.BehaviourPolicy.ORIGINAL:
 			_ready_weapon(s, a)
 		if s.has_skill(a, "lab_experience") and (here.type == "necrotech_lab" or here.id == a.home or here.revive_point) and enemies == 0:
 			if here.type == "necrotech_lab" and a.ap > 8:
@@ -273,6 +275,7 @@ func _purchase(s, a: Dictionary, skill: String) -> bool:
 	if not s.learn(skill, a.id).is_empty():
 		return false
 	a.last_action = "learn"
+	if a.has("ap_session"): s.sessions.finish(a)
 	a.busy_until = float(Gate.ready_after_action(s.clock_step)) / Catalog.CLOCK_STEPS_PER_MINUTE
 	a.npc_purchases += 1
 	s.metrics.npc_actions += 1
@@ -295,6 +298,7 @@ static func _clinician(s, a: Dictionary) -> bool:
 
 
 func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -> int:
+	if Combat.active(a) and Combat.resume(s, a, here): return 0
 	if a.prefers_undead and AI.return_to_undeath(s, a):
 		return 0
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and Field.turn(s, a, here, present): return 0
@@ -332,6 +336,10 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 		# A failed route can still change the actor's shelter or route goal.
 		if s.managed_queries.planning_active: s.managed_queries.dirty(here, a.id)
 		_context = {}
+	# Finish a budgeted trip before scoring a fresh quiet-room activity.
+	# Contact, triage and urgent retreat above can still interrupt it.
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not emergency and enemies == 0 and danger < 0.55:
+		if s.sessions.resume_trip(s, a, here): return 0
 	if _context.is_empty():
 		_human_choices(s, a, here, present, context)
 	else:
@@ -344,7 +352,7 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 		here.npc_entry = _shelter_entry
 		s.blocks[_shelter_entry].npc_ingress = true
 		if s.planning_batch.active: s.planning_batch.dirty(s.blocks[_shelter_entry])
-	if not opponent.is_empty() and _score < 0.73 and a.ap >= 1 and AI.equip_best(s, a, opponent):
+	if not opponent.is_empty() and (_score < 0.73 or (s.behaviour_policy == s.BehaviourPolicy.REVISED and _command == "attack")) and a.ap >= 1 and AI.equip_best(s, a, opponent):
 		return 0
 	if flee > _score and a.ap > 0 and AI.retreat(s, a, true):
 		a.next_trip = s.minute + 60
@@ -364,7 +372,9 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 	var rest: float = Desire.rest(a.ap, (0.56 + wall / 50.0) if a.inside and enemies == 0 and here.ruin == 0 else 0.0, danger)
 	if danger < 0.55 and _score < 0.66:
 		# Well-rested armed survivors seek isolated nearby zombies for experience.
-		if a.ap >= 30 and a.hp >= 35 and a.supply_goal < 0 and not s.item_by_uid(a, a.equipped).is_empty():
+		if s.behaviour_policy == s.BehaviourPolicy.REVISED:
+			if enemies == 0 and Combat.quiet(s, a, here): return 0
+		elif a.ap >= 30 and a.hp >= 35 and a.supply_goal < 0 and not s.item_by_uid(a, a.equipped).is_empty():
 			if a.inside and outside == 1 and wall <= 4 and s._try(a, "leave"): return 0
 			if not a.inside and enemies == 0:
 				for y in range(maxi(0, a.y - 1), mini(s.height, a.y + 2)):
@@ -376,7 +386,7 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 		if a.inside and a.ap >= 20 and a.supply_goal < 0 and here.id == a.home and here.npc_entry >= 0 and s.has_skill(a, "construction"):
 			var entry: Dictionary = s.blocks[here.npc_entry]
 			if entry.ruin == 0 and s.barricade_strength(entry) < 10 and _outside_hostiles(s, entry) == 0 and s.can_free_run_between(a, here, entry):
-				if AI.go(s, a, entry):
+				if AI.go(s, a, entry, "reinforce"):
 					a.supply_goal = a.home
 					return 0
 		if allies == 1 and a.supply_goal < 0 and a.ap >= 16 and not _clinician(s, a) and (not a.inside or wall < 8):
@@ -437,7 +447,7 @@ func _seek_medical_target(s, a: Dictionary, here: Dictionary) -> bool:
 ## Retain the actual path of an active chase or response, never an entire
 ## speculative route. Ordinary travel can cross into a frozen block.
 func _pursue(s, a: Dictionary, goal: Dictionary) -> bool:
-	if not AI.go(s, a, goal): return false
+	if not AI.go(s, a, goal, "hunt"): return false
 	if s.simulation_levels != null:
 		s.retain_simulation_detail(s.current_block(a).id, s.COMBAT_DETAIL_STEPS)
 	return true
@@ -482,7 +492,7 @@ func _respond_to_radio(s, a: Dictionary, here: Dictionary, enemies: int, outside
 
 func _join_group(s, a: Dictionary, here: Dictionary) -> bool:
 	var best: Dictionary = _context.group if _context.has("group") else _group_target(s, a, here)
-	if best.is_empty() or not AI.go(s, a, best): return false
+	if best.is_empty() or not AI.go(s, a, best, "return"): return false
 	a.home = best.id
 	a.supply_goal = best.id
 	a.supply_kind = ""
@@ -715,7 +725,7 @@ func _seek_revival(s, a: Dictionary, here: Dictionary) -> int:
 	if best.is_empty():
 		AI.seek_revival(s, a)
 	elif here.id != best.id:
-		if not AI.go(s, a, best):
+		if not AI.go(s, a, best, "treatment"):
 			a.avoid_site = best.id
 			a.avoid_until = s.minute + 90
 			a.memory = -1
@@ -939,7 +949,7 @@ func _zombie(s, a: Dictionary, here: Dictionary, present: Array, skill: String) 
 	if not goal.is_empty() and goal.id != here.id and hunt > maxf(_score, wander):
 		if not prey.is_empty() or (goal.id == a.memory and s.minute <= a.memory_until):
 			if _pursue(s, a, goal): return 0
-		elif AI.go(s, a, goal): return 0
+		elif AI.go(s, a, goal, "hunt"): return 0
 	if _score > wander and s._try(a, _command, _target, _data): return 0
 	if a.ap < s.cost(a, "move") and not a.inside: return s.cost(a, "move")
 	if a.inside and goal.get("id", -1) == here.id: a.memory = -1

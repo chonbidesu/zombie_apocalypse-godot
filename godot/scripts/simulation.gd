@@ -10,6 +10,7 @@ const World = preload("res://scripts/world_builder.gd")
 const AI = preload("res://scripts/npc_ai.gd")
 const NpcGate = preload("res://scripts/npc_utility/action_gate.gd")
 const NpcSchedule = preload("res://scripts/npc_utility/scheduler.gd")
+const ApSessions = preload("res://scripts/npc_utility/ap_session.gd")
 const NpcPlanner = preload("res://scripts/npc_utility/planner.gd")
 const PlanningBatch = preload("res://scripts/npc_utility/planning_batch.gd")
 const ManagedQueries = preload("res://scripts/npc_utility/managed_queries.gd")
@@ -26,7 +27,13 @@ const SAVE_VERSION := 10
 # ORIGINAL retains Stage 10 decisions independently of simulation level.
 enum BehaviourPolicy { ORIGINAL, REVISED }
 var behaviour_policy := BehaviourPolicy.REVISED if ProjectSettings.get_setting(
- "simulation/npc/behaviour_policy", "ORIGINAL") == "REVISED" else BehaviourPolicy.ORIGINAL
+ "simulation/npc/behaviour_policy", "ORIGINAL") == "REVISED" else BehaviourPolicy.ORIGINAL:
+ set(value):
+  # A live fallback must not strand overdue invitations in a later save.
+  if value == BehaviourPolicy.ORIGINAL and behaviour_policy == BehaviourPolicy.REVISED:
+   sessions.reset()
+   for a in actors: a.erase("ap_session")
+  behaviour_policy = value
 const SUBURB_EVENTS := ["last_secured", "last_breach", "last_repaired"]
 const DAY_STEPS := 1440 * C.CLOCK_STEPS_PER_MINUTE
 const SAVE_PATH = "user://prototype-save.json"
@@ -37,6 +44,7 @@ const ACTIVATIONS_PER_STEP := 8
 var navigation: AStar2D
 var performance_counters: PerformanceCounters
 var neighbourhood := Neighbourhood.new()
+var sessions := ApSessions.new()
 var strategic := Strategic.new()
 var world_events := WorldEventManager.new()
 var simulation_levels: SimulationLevels:
@@ -577,7 +585,9 @@ func _on_active_changed(site: int, active: bool) -> void:
   materialize_encounter(site)
  else:
   blocks[site].last_simulated_step = clock_step
-  for id in population_registry.block_ids(site): npc_schedule.cancel(id)
+  for id in population_registry.block_ids(site):
+   npc_schedule.cancel(id)
+   if behaviour_policy == BehaviourPolicy.REVISED: sessions.handoff(self,actors[id])
  world_events.detail_changed(self,site)
 
 ## Resolve an active block's conserved population to live actor IDs. All actors
@@ -586,7 +596,9 @@ func materialize_encounter(site: int) -> Array[int]:
  if site < 0 or site >= blocks.size(): return []
  if simulation_levels != null and simulation_levels.level_at(site) != SimulationLevels.Level.ACTIVE: return []
  var ids := population_registry.block_ids(site)
- for id in ids: _resume_npc(actors[id])
+ for id in ids:
+  _resume_npc(actors[id])
+  if behaviour_policy == BehaviourPolicy.REVISED: sessions.handoff(self,actors[id])
  return ids
 
 ## Only a full reindex or live mode change requires a roster pass.
@@ -595,6 +607,7 @@ func _reconcile_npc_schedule() -> void:
   var a: Dictionary = actors[id]
   if a.dormant or not npc_in_detail(a): npc_schedule.cancel(id)
   else: _resume_npc(a)
+  if behaviour_policy == BehaviourPolicy.REVISED: sessions.handoff(self,a)
 
 func _resume_npc(a: Dictionary) -> void:
  if a.dormant or npc_schedule.due_step(a.id) != -1: return
@@ -618,8 +631,13 @@ func _reset_npc_runtime(saved_memory: Variant = [], from_hybrid: bool = false) -
  for b in blocks:
   if b.revive_point: revive_sites[b.id] = true
  npc_schedule.clear()
+ sessions.reset()
  for a in actors:
   if a.id > 0 and not a.dormant:
+   if a.has("ap_session"):
+    if behaviour_policy == BehaviourPolicy.ORIGINAL or a.down: sessions.finish(a)
+    elif npc_in_detail(a): a.ap_session.due = 0
+    elif a.ap_session.due: sessions.arrivals.add(a.id,a.ap_session.due)
    if not from_hybrid and npc_is_offline(a):
     _begin_npc_recovery(a)
    elif npc_in_detail(a):
@@ -674,6 +692,7 @@ func _npc_recovery_target(a: Dictionary) -> int:
 
 func _begin_npc_recovery(a: Dictionary) -> void:
  if a.id == 0 or a.dormant: return
+ if a.has("ap_session"): sessions.finish(a)
  if str(a.get("recovery_mode", "")).is_empty():
   var safe: bool = a.human and a.inside and not a.down
   if safe:
@@ -1326,6 +1345,7 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
    t.down = true
    population_registry.refresh(t)
    world_events.release(self,t.id,"revived")
+   if t.has("ap_session"): sessions.finish(t)
    t.hp = 0
    t.ready_at = minute + 5
    t.equipped = -1
@@ -1597,6 +1617,7 @@ func _dirty_planner_inputs(a: Dictionary, mirror: bool = true) -> void:
  if mirror and managed_queries.is_ready(): managed_queries.dirty(current_block(a),a.id)
 
 func die(a: Dictionary, penalty: int = 0) -> void:
+ if a.has("ap_session"): sessions.finish(a)
  if not sleeping and (a.id == 0 or nearby(a,player())): sound_requested.emit("human_death" if a.human else "zombie_death")
  if a.human and a.id > 0:
   a.wants_revive = a.original_human
@@ -1842,6 +1863,9 @@ func _next_clock_step(limit: int) -> int:
   var next_minute := (minute+1)*C.CLOCK_STEPS_PER_MINUTE
   if limit > next_minute: limit = mini(limit,strategic.next_step(minute))
   if limit > next_minute: limit = mini(limit,neighbourhood.next_step(minute))
+  if limit > next_minute and behaviour_policy == BehaviourPolicy.REVISED:
+   var arrival := sessions.arrivals.next_after(clock_step)
+   if arrival > 0: limit = mini(limit,arrival)
   if limit > next_minute:
    var event_step := world_events.next_step()
    if event_step != -1: limit = mini(limit,event_step)
@@ -1933,6 +1957,7 @@ func _clock_step() -> void:
   if a.down and _npc_due(a) > clock_step: continue
   if a.busy_until > now():
    _schedule_npc(a,NpcGate.ready_after_action(clock_step)+10+(id+clock_step)%17)
+   if a.has("ap_session") and not npc_in_detail(a): sessions.park(self,a)
   elif a.ap < rest_ap:
    var afford = (clock_step/NpcGate.AP_INTERVAL_STEPS+rest_ap-int(a.ap))*NpcGate.AP_INTERVAL_STEPS
    _schedule_npc(a,afford+id%19)
@@ -1954,6 +1979,8 @@ func _rest_complete() -> bool:
 func _collective_work() -> void:
  strategic.tick(self)
  neighbourhood.tick(self)
+ if behaviour_policy == BehaviourPolicy.REVISED and clock_step % C.CLOCK_STEPS_PER_MINUTE == 0:
+  sessions.tick(self)
 
 func _try(a: Dictionary, command: String, target_id: int = -1, data: Dictionary = {}) -> bool:
  if command == "break" and not a.human: data = {"unarmed":true}
@@ -1965,6 +1992,8 @@ func _try(a: Dictionary, command: String, target_id: int = -1, data: Dictionary 
   if rejection == BRAIN_ROT_REVIVAL_BLOCKED: start_scent_trail(actors[target_id],a)
   return false
  execute(a, command, target_id, data)
+ if a.has("ap_session") and behaviour_policy == BehaviourPolicy.REVISED:
+  sessions.committed(self,a,command,action_cost)
  metrics.npc_actions += 1
  return true
 
@@ -2121,6 +2150,7 @@ func _visible_human(a: Dictionary) -> Dictionary:
  return {}
 
 func _wander(a: Dictionary, ground_move: bool = false) -> void:
+ if a.has("ap_session"): sessions.finish(a)
  if a.inside and not ground_move:
   _try(a, "leave")
   return
@@ -2289,6 +2319,8 @@ func load_from(path: String) -> String:
    if not a.has(key): return "Incomplete character record."
   if not PopulationRegistry.valid_location(a,Vector2i(loaded_width,loaded_height)) or a.ap > 50: return "Invalid character bounds."
   if a.id != id: return "Invalid character identity."
+  if a.has("ap_session") and (version < 10 or id == 0 or not ApSessions.valid(a.ap_session,parsed)):
+   return "Invalid NPC session."
   if a.has("field_site"):
    if typeof(a.field_site) not in [TYPE_INT,TYPE_FLOAT] or a.field_site != int(a.field_site) or a.field_site < -1 or a.field_site >= parsed.blocks.size(): return "Invalid outdoor objective."
    a.field_site = int(a.field_site)

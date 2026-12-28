@@ -2,7 +2,7 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed after NPC behaviour B1 · 28 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed after NPC behaviour B3 · 28 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
@@ -339,6 +339,18 @@ The simulation instance reads `simulation/npc/behaviour_policy` independently of
 ## Phase II · B1 field safety
 
 Under REVISED, [shared field decisions](npc-behaviour-design.md#b1--revised-only) budget a local outing and withdrawal in both planners. NPC gifts, requests and capacity cleanup consult the donor's equipment needs. The same owner still commits each movement, extraction, treatment and item transfer. Levels, clock, deadlines, random streams and player controls retain their existing rules. An optional validated actor field carries a job block or pending retreat through v10 saves and level changes. Older records start without a job. No migration is required. Use ORIGINAL for the B0 decisions and LEGACY for the default detailed simulation.
+
+## Phase II · B2 session continuation
+
+Under REVISED the [AP planner](npc-behaviour-design.md#b2--ap-sessions-under-revised) keeps bounded work intentions across individual and collective turns. A productive walk can now request work for that actor at the destination, even beyond the strategic 15-minute window. The single deadline clock checks a sparse queue. After regular collective work it groups outstanding invitees by current block and calls the current owner's resolver with restricted worker eligibility. Ordinary rounds, cooldowns, promotion, death and recovery can supersede the invitation. Existing assessment intervals, action gates, RNG scopes and player rules remain in place.
+
+The new optional v10 actor record includes the absolute continuation deadline. Reload validates the record and rebuilds the index. No mandatory migration or second queue in the save. ORIGINAL discards the extension on load and retains Stage 10 dispatch. LEGACY remains the default. The [measurements](world-simulation-baseline.md#b2-measurements) compare both policies independently in each mode.
+
+## Phase II · B3 survivor combat
+
+Under REVISED, [survivor expeditions](npc-behaviour-design.md#b3--survivor-combat-expeditions-under-revised) use the same readiness, local observation, AP and withdrawal checks across all three owners. Shelter preparation and equipment searches use real inventory. A single observed zombie can prompt a short trip from an intact shelter. A marker, crowd or lost lead rules it out. The owner rechecks each turn. Only the existing resolver can equip, reload, move, spend AP, roll an attack or award XP. Collective continuations use B2's restricted invitations and site RNG. No extra global pass or change to zombie behaviour.
+
+The optional v10 job now permits a combat objective and a count of up to five attacks. Earlier jobs need no migration. ORIGINAL still drops the optional job. Simulation level and behaviour policy remain independent. Keep LEGACY and ORIGINAL as defaults. See the [B3 measurements](world-simulation-baseline.md#b3-measurements) for the cost and survival trade-offs.
 
 ## Questions reserved for later stages
 

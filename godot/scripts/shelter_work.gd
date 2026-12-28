@@ -21,7 +21,7 @@ static func maintain_entry(s, a: Dictionary, here: Dictionary) -> bool:
 	if not entry.npc_ingress or entry.ruin != 0 or s.scent_distance(here, entry) != 1: return false
 	if s.barricade_strength(entry) >= VSB or Planner._outside_hostiles(s, entry) > 0: return false
 	if not s.can_free_run_between(a, here, entry) or not s.can_free_run_between(a, entry, here): return false
-	if not AI.go(s, a, entry): return false
+	if not AI.go(s, a, entry, "reinforce"): return false
 	# Use the normal return trip after the entry's own maintenance pass.
 	a.home = here.id
 	a.supply_goal = here.id
@@ -32,7 +32,7 @@ static func maintain_entry(s, a: Dictionary, here: Dictionary) -> bool:
 static func reclaim(s, a: Dictionary, here: Dictionary, services_only := false) -> bool:
 	var best := reclaim_target(s, a, here, services_only)
 	if best.is_empty(): return false
-	if here.id != best.id: return AI.go(s, a, best)
+	if here.id != best.id: return AI.go(s, a, best, "repair")
 	if not s._try(a, "enter"): return false
 	a.home = here.id
 	return true

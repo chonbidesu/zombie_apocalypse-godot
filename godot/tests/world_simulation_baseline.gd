@@ -116,6 +116,12 @@ func _run() -> void:
 	report.static_bytes = OS.get_static_memory_usage()
 	report.steps = sim.clock_step - first
 	report.skipped_steps = counters.skipped_steps
+	report.session_plans = sim.sessions.plans
+	report.session_estimates = sim.sessions.estimates
+	report.session_requests = sim.sessions.requests
+	report.session_rounds = sim.sessions.dispatches
+	report.session_workers = sim.sessions.workers
+	report.session_actions = sim.sessions.actions
 	report.ap_grants = counters.ap_grants
 	report.achieved_speed = minutes * 1000000.0 / report.wall_us
 	report.player_end_ap = sim.player().ap

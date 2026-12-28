@@ -183,12 +183,112 @@ static func _public_source(s, a: Dictionary, origin: Vector2i, kind: String, rad
 	return best
 
 
+## Count directed walking edges only for a selected destination. The common
+## same-block and adjacent cases need no route query.
+static func _walk(s, origin: int, goal: int) -> int:
+	if origin == goal: return 0
+	if s.navigation.are_points_connected(origin, goal, false): return 1
+	return s.query_route(origin, goal).size() - 1
+
+
+static func _stocked(s, a: Dictionary, kind: String) -> bool:
+	if kind in ["pistol_clip", "shotgun_shell"]:
+		var count := 0
+		for item in a.inventory:
+			if item.kind == kind: count += 1
+		return count >= 2
+	return not s.item_kind(a, kind).is_empty()
+
+
+# A safe worker can search the current shelter without a travel invitation.
+# For a trip use B2's observed sources, shortlist, trip deadline and budget.
+func combat_trip(s, a: Dictionary, here: Dictionary, best: Dictionary, effective: bool) -> bool:
+	if a.ap < 13 or here.id != a.home or (here.id == a.avoid_site and a.avoid_until > s.minute): return false
+	var wants := []
+	if not best.is_empty() and Catalog.ITEMS[best.kind].has("capacity"):
+		var ammo: String = Catalog.ITEMS[best.kind].ammo_kind
+		if not _stocked(s, a, ammo): wants.append(ammo)
+	elif not effective:
+		for kind in ["pistol", "shotgun"]:
+			if not s.item_kind(a, kind).is_empty(): wants.append(Catalog.ITEMS[kind].ammo_kind)
+		if s.has_skill(a, "axe_proficiency"): wants.append("fire_axe")
+		wants.append("pistol")
+		if "fire_axe" not in wants: wants.append("fire_axe")
+	if wants.is_empty() or _hostile_street(s, here): return false
+	if not s.acquisition_reason(a).is_empty() and cleanup_item(s, a).is_empty(): return false
+	for kind in wants:
+		if _stocked(s, a, kind): continue
+		var store := store_for(s, a, here, kind)
+		if store.is_empty() and not s.search_tables.get(here.type, {}).has(kind): continue
+		if s.item_search_chance(here, kind, a, store) <= 0: continue
+		a.supply_kind = kind
+		a.supply_goal = here.id
+		return run_trip(s, a, here)
+	if s.minute < a.next_trip or here.barricade > 4 or a.ap < 18: return false
+	var normal: String = s.wanted_supply(a)
+	if normal in ["syringe", "first_aid_kit", "toolbox"]: return false
+	observe(s, a, here, 0)
+	for kind in wants:
+		if _stocked(s, a, kind): continue
+		var choice := choose_site(s, a, here, kind, 0.0)
+		if choice.x < 0: continue
+		a.supply_kind = kind
+		a.supply_goal = int(choice.x)
+		return run_trip(s, a, here)
+	if normal.is_empty() or normal in wants: a.next_trip = s.minute + 30 + int(a.id) % 20
+	return false
+
+
+func _plan_search(s, a: Dictionary, here: Dictionary, site: Dictionary, home: Dictionary) -> void:
+	var old: Dictionary = a.get("ap_session", {})
+	var attempts: int = old.get("searches", 0) if old.get("goal") == site.id else 0
+	var found := _stocked(s, a, a.supply_kind)
+	if not found and attempts > 0 and a.supply_kind in ["pistol", "fire_axe", "baseball_bat", "crowbar"]:
+		var weapon := AI.best_weapon(s, a, {})
+		found = AI.expedition_weapon(s, a, weapon)
+	var visible: bool = s.npc_site_visible(a, site)
+	var blocked: bool = visible and (site.ruin >= 3 or _hostile_street(s, site) or (
+		site.barricade > 4 and not (a.inside and (site.id == here.id or s.can_free_run_between(a, here, site)))))
+	var out := _walk(s, here.id, site.id)
+	var back := _walk(s, site.id, home.id)
+	# Allow a ground exit and re-entry on each leg unless already inside.
+	# A roof hop can leave spare AP. Never project today's Scout discount
+	# onto another building or onto a later visit.
+	var there: bool = here.id == site.id and a.inside
+	var travel := out + int(not there) + int(a.inside and not there)
+	var reserve := back + (2 if back > 0 else 0)
+	var price: int = s.cost(a, "search") if there else 1
+	var exhausted: bool = attempts >= s.ApSessions.MAX_SEARCHES or old.get("free", 0) >= s.ApSessions.MAX_FREE
+	# Reserve the last invitations for withdrawal after a productive attempt.
+	# Running out of invitations is neither a failed lead nor a lack of AP.
+	var turn_back: bool = attempts > 0 and back > 0 and not s.npc_in_detail(a) and old.remaining < reserve
+	if not (found or blocked or exhausted or turn_back or a.infected or a.hp <= 22 or out < 0 or back < 0) \
+			and s.ApSessions.funded(a, price, travel, reserve, TRIP_RESERVE):
+		s.sessions.plan(s, a, "supply", site.id, "return", home.id, price, travel, reserve, TRIP_RESERVE)
+		return
+	if not found and (blocked or exhausted or out < 0 or back < 0):
+		a.avoid_site = site.id
+		a.avoid_until = s.minute + 150
+	a.supply_kind = ""
+	a.supply_goal = home.id
+
+
 func run_trip(s, a: Dictionary, here: Dictionary) -> bool:
 	if a.supply_goal < 0:
 		return false
 	var home: Dictionary = s.blocks[a.home]
 	var site: Dictionary = s.blocks[a.supply_goal]
-	if not a.supply_kind.is_empty():
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED:
+		if not a.supply_kind.is_empty():
+			_plan_search(s, a, here, site, home)
+			site = s.blocks[a.supply_goal]
+		if a.supply_kind.is_empty():
+			var travel := _walk(s, here.id, site.id)
+			if travel < 0: return abandon(s, a, site.id)
+			if s.npc_site_visible(a, site) and site.id != here.id and (site.ruin >= 3 or _hostile_street(s, site)):
+				return abandon(s, a, site.id)
+			s.sessions.plan(s, a, "return", site.id, "", site.id, 1, travel, 0, TRIP_RESERVE)
+	elif not a.supply_kind.is_empty():
 		var found: bool = not s.item_kind(a, a.supply_kind).is_empty()
 		var return_path: PackedInt64Array = s.query_route(here.id, home.id)
 		var reserve: int = return_path.size() + TRIP_RESERVE + 2
@@ -216,6 +316,7 @@ func run_trip(s, a: Dictionary, here: Dictionary) -> bool:
 	if not a.inside:
 		return s._try(a, "enter") or abandon(s, a, site.id)
 	if a.supply_kind.is_empty():
+		if a.has("ap_session"): s.sessions.finish(a)
 		a.supply_goal = -1
 		a.next_trip = s.minute + 30 + int(a.id) % 20
 		return false
@@ -241,6 +342,7 @@ static func cleanup_item(s, a: Dictionary) -> Dictionary:
 
 
 static func abandon(s, a: Dictionary, id: int) -> bool:
+	if a.has("ap_session"): s.sessions.finish(a)
 	a.avoid_site = id
 	a.avoid_until = s.minute + 150
 	a.supply_goal = -1

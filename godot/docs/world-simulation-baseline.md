@@ -26,6 +26,9 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | 9 · Deadline-aware advancement | 27 December 2026 | [Matched clocks and recovery](#stage-9-measurements), [raw runs](../reports/world-simulation-stage-9.jsonl) and [polling trials](../reports/world-simulation-stage-9-polling.jsonl) | HYBRID skipped 82–84% of uncapped sleep steps at 4,000 NPCs. Standard rendered sleep still took about 47 seconds. The optional 64× target took 23.52 seconds with the same final save. |
 | 10 · Validation | 27 December 2026 | [Stage 10 measurements](#stage-10-measurements) · [Final comparison](world-simulation-comparison.md) | HYBRID cut first-day process CPU by 52–68% against paired LEGACY runs. Rendered sleeps took 47.00–47.06 seconds except for a 66.56-second LEGACY repeat. Balance and stall results do not support a default change. |
 | B0 · NPC behaviour | 28 December 2026 | [B0 measurements](#b0-measurements) · [Behaviour reference](npc-behaviour-baseline.md) | Both policies reproduce Stage 10 actions and day saves. New counters run only in headless diagnostics. |
+| B1 · Equipment and field work | 28 December 2026 | [B1 measurements](#b1-measurements) | REVISED retained scanners and returned workers to cover. HYBRID DNA income fell. |
+| B2 · AP sessions | 28 December 2026 | [B2 measurements](#b2-measurements) | Bounded arrival work accelerated the adjacent treatment control. HYBRID survivor AP use and XP per living day fell. |
+| B3 · Survivor combat | 28 December 2026 | [B3 measurements](#b3-measurements) | More combat XP and first purchases in both modes. HYBRID mortality rose relative to B2. |
 
 ## Stage 1 measurements
 
@@ -814,3 +817,31 @@ Same Windows i5-13400F, imported Godot 4.7.2 .NET Debug project and default dead
 | HYBRID | 7.48 / 7.44 | 7.50 / 7.36 | 7.23 / 7.17 |
 
 All four ORIGINAL save hashes matched B0. REVISED executed fewer actions in every timing, with day-one counts and RNG matching the diagnostic campaigns. Seven-day assistant survival rose from 469 to 499 in LEGACY and 200 to 554 in HYBRID out of 560 per mode. Extractions changed from 3,659 to 6,548 and 3,678 to 2,031 respectively. Overall human XP per standing day fell in both modes. These results do not measure rendered pacing, sleep or later campaigns.
+
+## B2 measurements
+
+28 December 2026 · [Definitions and reproduction](npc-behaviour-baseline.md#b2-measurements) · [Timings](../reports/npc-behaviour-b2-performance.jsonl) · [Campaigns](../reports/npc-behaviour-b2-campaigns.jsonl) · [Trials](../reports/npc-behaviour-b2-opportunities.jsonl) · [Tests](../reports/npc-behaviour-b2-regression.jsonl)
+
+Same Windows i5-13400F, Godot 4.7.2 .NET Debug import and stationary 4,000-NPC Original Malton opening as B0. One headless run per cell and seed with the default deadline clock, no campaign observer. Cells give process CPU seconds for 4815 / 23.
+
+| Mode | B0 ORIGINAL | B2 ORIGINAL | B2 REVISED |
+| --- | ---: | ---: | ---: |
+| LEGACY | 30.86 / 30.81 | 31.34 / 30.83 | 30.02 / 30.58 |
+| HYBRID | 7.48 / 7.44 | 7.66 / 7.55 | 8.80 / 8.36 |
+
+All four ORIGINAL hashes matched B0. Across both HYBRID days REVISED increased collective rounds from 110,988 to 120,244, detailed planner calls from 2,261 to 2,362 and A* searches from 14,586 to 19,911. Collective actions fell from 108,769 to 99,902. Mean CPU rose 15.0% against archived B0. Strategic assessments stayed at 1,200 per day. The adjacent injection control took 129 minutes against 243. Across both weeks HYBRID survivor AP spent fell from 390,807 to 252,876 and standing humans rose from 2,852 to 3,920. No new rendered or late-city performance measurements.
+
+## B3 measurements
+
+28 December 2026 · [Definitions and reproduction](npc-behaviour-baseline.md#b3-measurements) · [Timings](../reports/npc-behaviour-b3-performance.jsonl) · [Campaigns](../reports/npc-behaviour-b3-campaigns.jsonl) · [Daily ledger](../reports/npc-behaviour-b3-combat.jsonl) · [Controls](../reports/npc-behaviour-b3-opportunities.jsonl) · [Regression](../reports/npc-behaviour-b3-regression.jsonl)
+
+Windows, i5-13400F with 16 logical CPUs, Godot 4.7.2 stable .NET ed1daf0bf, imported Debug project. Same 4,000-NPC Original Malton opening, stationary Private, 08:00 start, natural dormancy and deadline clock. Each headless run advanced one day without campaign observers. Use the new ORIGINAL controls to compare CPU because the identical reference workloads ran considerably slower than in B2.
+
+The three paired campaign batches covered 96 observations and 12 final reloads. ORIGINAL and B2 reproduced all eight archived endpoint hashes. Relative to B2, combat XP for starting survivors still standing at day seven rose from 102,358 to 124,156 in LEGACY and from 21,855 to 75,236 in HYBRID. Human deaths changed from 395 to 350 and 80 to 107 respectively. No new rendered, sleep or late-city timing was measured.
+
+| Mode | ORIGINAL CPU seconds 4815 / 23 | REVISED CPU seconds 4815 / 23 | Mean change |
+| --- | ---: | ---: | ---: |
+| LEGACY | 59.88 / 59.66 | 68.34 / 68.44 | +14.4% |
+| HYBRID | 14.67 / 14.81 | 26.84 / 26.92 | +82.4% |
+
+All four ORIGINAL day saves matched B0. REVISED reproduced the diagnostic opening-day counts and RNG. HYBRID actions rose from 109,210 to 163,115 across both days and collective rounds from 110,988 to 159,555. REVISED HYBRID used 60.7% less CPU than REVISED LEGACY. The [work breakdown](npc-behaviour-baseline.md#b3-opening-day-processing-cost) includes restricted turns and uncached routes. One sample per setting and seed limits timing claims.

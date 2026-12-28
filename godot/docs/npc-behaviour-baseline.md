@@ -1,10 +1,10 @@
-# NPC behaviour baseline · B0 and B1
+# NPC behaviour baseline · B0 through B3
 
 28 December 2026 · [Definitions](npc-behaviour-design.md) · [Progress](npc-behaviour-progress.md) · [Stage 10 comparison](world-simulation-comparison.md)
 
 **HYBRID survivors earned more XP per AP spent and much less XP per day alive.** They spent 74% of their standing time idle at the AP cap and made far fewer armed contacts. A useful change must be judged against exposure, income, survival and treatment together. B0 introduces no gameplay improvement or regression.
 
-See [B1 measurements](#b1-measurements) for REVISED results. Earlier sections describe the frozen B0 reference.
+See [B1 measurements](#b1-measurements), [B2 measurements](#b2-measurements) and [B3 measurements](#b3-measurements) for REVISED results. Earlier sections describe the frozen B0 reference.
 
 ## Performance
 
@@ -167,3 +167,172 @@ node godot/tools/verify_npc_behaviour_b1.mjs
 ```
 
 The optional fourth input is the complete B0 campaign batch path to recount the old saves. Otherwise the verifier retains the published B0 carrier rows. With no inputs it checks the archived results. Daily audits covered all 32 B1 observations and four final reloads. Published checkpoints retain days 0, 1 and 7. These development seeds do not establish general balance. No holdout, moving-player, long custom-map or rendered timing runs were added.
+
+## B2 measurements
+
+28 December 2026 · [Session design](npc-behaviour-design.md#b2--ap-sessions-under-revised) · [Controlled trials](../reports/npc-behaviour-b2-opportunities.jsonl) · [Campaigns](../reports/npc-behaviour-b2-campaigns.jsonl) · [Timings](../reports/npc-behaviour-b2-performance.jsonl) · [Regression results](../reports/npc-behaviour-b2-regression.jsonl)
+
+**Travellers reached productive work sooner. More humans survived, but HYBRID survivors spent 88.30% of their standing time idle at 50 AP.** Keep REVISED experimental. These comparisons include B1's equipment and field safety decisions.
+
+### Treatment after walking
+
+The same adjacent, stationary patient on seeds 23, 307 and 4815 received one injection per trial. The worker used one AP each for departure, movement, extraction and ordinary injection. Elapsed game minutes below are relative to fixture start. All 210 ORIGINAL rows matched [B0](../reports/npc-behaviour-b0-opportunities.jsonl). All 42 REVISED active HYBRID controls matched LEGACY. Distant remembered patients still received no service.
+
+| Schedule | B0 injection | B2 leave | Walk | Sample | Injection | Back inside |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Neighbourhood | 33 | 15 | 18 | 21 | 24 | 30 |
+| Strategic 120 | 243 | 120 | 123 | 126 | 129 | 135 |
+| Strategic 60 | 123 | 60 | 63 | 66 | 69 | 75 |
+
+The [B2 suite](../tests/npc_ap_session_test.gd) exercises partial budgets, both recovery thresholds, danger, lost scanners, changed targets, inaccessible entrances, cooldowns, death, revival, repeated misses, free actions, promotion, demotion and walking between levels. Eleven concurrent travellers all searched without advancing an unrelated resident's turn. A five-block test exposed an early return before the first search. The final policy reserves follow-up turns for withdrawal after an affordable attempt and allows four more invitations for distant supply outings. The reported HYBRID weeks were rerun after that change. LEGACY has no collective invitations.
+
+Fixed-step reloads matched deadline-driven action traces and RNG in all four schedules and on a generated Medium city across midnight. A parked actor's random opening minute rounded slightly through JSON. Tests require the same integer deadline and a difference below 10⁻⁹ minutes. The older inventory UI suite ran its 91 assertions with the two screenshot callbacks reduced to a frame wait under headless rendering.
+
+### Paired Original Malton weeks
+
+Each row combines two stationary-player campaigns, seeds 4815 and 23. Original Malton with 2,000 survivors and 2,000 zombies per seed, natural dormancy, 08:00 Private, default radii, clock and intervals. The player is excluded. Survivor spending and income are attributed at execution. Per-day rates use standing time. [B0](../reports/npc-behaviour-b0-campaigns.jsonl) and [B1](../reports/npc-behaviour-b1-campaigns.jsonl) are archived comparisons. The four B2 weeks passed 32 daily audits including initial conditions, AP accounting, identity, population and four final reloads. Published rows retain days 0, 1 and 7.
+
+| Mode and policy | Standing | AP spent | AP per survivor-day | Idle at cap | XP per survivor-day | Purchases | Injections / stands |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY B0 | 3,523 | 1,254,963 | 47.21 | 51.11% | 5.88 | 484 | 0 / 0 |
+| LEGACY B1 | 3,573 | 1,210,333 | 45.30 | 52.77% | 5.50 | 486 | 2 / 2 |
+| LEGACY B2 | 3,611 | 1,202,302 | 44.70 | 49.70% | 5.56 | 494 | 6 / 6 |
+| HYBRID B0 | 2,852 | 390,807 | 15.76 | 73.75% | 2.38 | 42 | 0 / 0 |
+| HYBRID B1 | 3,493 | 372,084 | 13.97 | 76.33% | 1.44 | 11 | 0 / 0 |
+| HYBRID B2 | 3,920 | 252,876 | 9.13 | 88.30% | 1.26 | 22 | 0 / 0 |
+
+* **LEGACY.** On 4815 / 23, 1,788 / 1,823 humans stood at day seven. Survivor AP spent travelling rose from 581,171 to 626,293 across both seeds. Search AP fell from 439,160 to 388,563 and combat AP from 203,282 to 155,538. Survivors earned 1,174,183 AP and lost 695,615 to the cap. XP fell from 156,171 to 149,576.
+* **HYBRID.** On 4815 / 23, 1,958 / 1,962 humans stood at day seven. Outside human deaths fell from 1,082 to 27. Travel AP rose from 62,454 to 81,955, search AP fell from 221,280 to 117,177 and combat AP from 92,370 to 44,264. Survivors earned 249,060 AP and lost 1,221,244 to the cap. XP fell from 59,034 to 34,905. Five standing technicians remained. The controlled latency improvement did not produce a city injection.
+* **Other forms.** Standing non-seeker zombie spending changed from 797,945 to 801,408 in LEGACY and 785,693 to 783,398 in HYBRID. HYBRID zombie combat AP fell from 153,934 to 58,780 and XP from 118,903 to 41,738. Total spending across all NPC forms changed from 2,098,420 to 2,045,299 in LEGACY and 1,225,969 to 1,065,261 in HYBRID.
+
+The short job limits, earlier returns and different exposure all matter to interpreting these results. Faster arrival does not identify new work once a safe worker has exhausted known leads. The campaigns cannot isolate each cause. They leave questions about underused AP, progression, longer sieges, moving players and late medical service. The independent holdouts remain unused.
+
+### Opening-day scheduler and CPU
+
+Windows i5-13400F, 16 logical CPUs, imported Godot 4.7.2 stable .NET ed1daf0bf, project 0.2.4 Debug. One sequential headless day of 14,400 steps per setting and seed without campaign observers. Setup, loading and saves excluded. [B0](../reports/npc-behaviour-b0-performance.jsonl) and [B2](../reports/npc-behaviour-b2-performance.jsonl) workloads match. CPU and wall times are means in seconds per day. Counts sum both days. Planner calls count detailed turns. Collective rounds include restricted arrivals.
+
+| Mode and policy | CPU / wall | Planner calls | Collective actions | Collective rounds | All actions | Clock steps skipped | A* searches |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY B0 | 30.84 / 31.18 | 583,606 | 0 | 0 | 180,308 | 45 | 14,858 |
+| LEGACY ORIGINAL rerun | 31.09 / 31.45 | 583,606 | 0 | 0 | 180,308 | 45 | 14,858 |
+| LEGACY REVISED | 30.30 / 30.66 | 577,788 | 0 | 0 | 157,691 | 73 | 11,358 |
+| HYBRID B0 | 7.46 / 7.54 | 2,261 | 108,769 | 110,988 | 109,210 | 23,964 | 14,586 |
+| HYBRID ORIGINAL rerun | 7.60 / 7.64 | 2,261 | 108,769 | 110,988 | 109,210 | 23,964 | 14,586 |
+| HYBRID REVISED | 8.58 / 8.63 | 2,362 | 99,902 | 120,244 | 100,507 | 23,978 | 19,911 |
+
+* All four ORIGINAL save hashes reproduced B0. REVISED matched day-one actions, detailed calls, route counts and RNG from the diagnostic runs. The day benchmark reports new or changed objectives as `session_plans` and all saved budget updates as `session_estimates`. LEGACY recorded 28,611 objectives and 78,892 updates. HYBRID recorded 19,619 and 47,017.
+* HYBRID still assessed 1,200 suburbs per simulated day. Neighbourhood / strategic actions changed from 3,716 / 105,053 to 2,601 / 97,301. The two days generated 47,310 requests. Ordinary work, replacement, promotion and interruptions can consume or cancel requests. 38,506 invitees in 34,997 additional rounds made 37,290 actions, already included in the totals. LEGACY issued zero requests.
+* HYBRID CPU rose 15.0% against archived B0 and 12.8% against the fresh ORIGINAL control. Fewer actions did not offset more dispatches and more uncached route searches. Total route queries fell from 50,832 to 43,360. LEGACY CPU fell 1.7% against B0 with fewer actions. REVISED HYBRID took 71.7% less CPU than REVISED LEGACY. One sample per cell cannot establish an efficiency trend. No rendered or recovery timing changes were measured.
+
+### Reproduce B2
+
+Use the B0 timing loop above with the output filename changed to `npc-behaviour-b2-performance.jsonl`. Keep the original files intact. Use the B1 four-case campaign command and the B0 opportunity commands for both policies in a fresh log directory. The following checks all daily rows before publishing the matched subset. With no arguments the [verifier](../tools/verify_npc_behaviour_b2.mjs) checks the archived subset and paired timings.
+
+```powershell
+& $console --headless --path godot --audio-driver Dummy --log-file "$dir/b2.log" --script res://tests/npc_ap_session_test.gd
+node godot/tools/verify_npc_behaviour_b2.mjs $batch "$dir/ORIGINAL.log" "$dir/REVISED.log"
+node godot/tools/verify_npc_behaviour_b2.mjs
+```
+
+## B3 measurements
+
+28 December 2026 · [Combat decisions](npc-behaviour-design.md#b3--survivor-combat-expeditions-under-revised) · [Daily combat ledger](../reports/npc-behaviour-b3-combat.jsonl) · [B3 checkpoints](../reports/npc-behaviour-b3-campaigns.jsonl) · [Opportunity trials](../reports/npc-behaviour-b3-opportunities.jsonl) · [Regression results](../reports/npc-behaviour-b3-regression.jsonl) · [CPU](../reports/npc-behaviour-b3-performance.jsonl)
+
+### Matched opportunities
+
+Three seeds, six hours each. The Firefighter starts indoors and sees a stationary zombie on the street outside. Attack counts sum the three trials. Times are game minutes from fixture start to first re-entry. The last column counts successful reloads in a separate quiet-room control with an empty pistol and one spare magazine.
+
+| Schedule | Attacks ORIGINAL → B3 | First B3 return | Reloads ORIGINAL → B3 |
+| --- | ---: | ---: | ---: |
+| LEGACY | 117 → 95 | 22.2–22.7 | 3 → 3 |
+| HYBRID ACTIVE | 117 → 95 | 22.2–22.7 | 3 → 3 |
+| Neighbourhood | 0 → 99 | 33 | 0 → 3 |
+| Strategic 120 | 0 → 30 | 138 | 0 → 3 |
+| Strategic 60 | 0 → 75 | 78 | 0 → 3 |
+
+The shorter outings cost the detailed fighters some swings. Their ORIGINAL first returns took 102.8–133.5 minutes. B3 strategic workers first returned 18 minutes after departure. All six started another outing at the minute-360 cutoff and ended the observation outside. A held target tests access and timing. It cannot establish safety under retaliation. In the separate live untagged assistant trials, no B3 worker attacked after sampling. All 210 ORIGINAL results matched B0. Active HYBRID matched LEGACY in all 42 REVISED comparisons.
+
+The [B3 suite](../tests/npc_combat_expedition_test.gd) checks AP, ammo, alternate cover, replacement targets, live retaliation, handoff and fixed-step reload during a fight. Equipment controls specify a find with a positive local search chance. The campaigns below use normal loot rolls. A strategic worker returned with an axe at minute 138 and equipped on the next assessment at minute 240. Entry completed the trip and closed its B2 invitation chain.
+
+### Malton comparison method
+
+Three batches of four uninterrupted seven-day campaigns each. Same Original Malton opening as B2, with seeds 4815 and 23, 2,000 survivors and 2,000 zombies per city, ordinary dormancy, a stationary Private and default simulation settings. B0 denotes ORIGINAL. B2 and B3 use REVISED. Both reference batches ran with the extended passive ledger before B3 gameplay changes. The comparison checks their published checkpoints and endpoint hashes. Concurrent runs are used for behaviour only.
+
+All flows exclude the player and follow the form when acting. Armed share is one minus unarmed attempts divided by all human attacks. Pistol and shotgun counts are rounds actually fired, including misses. Reloads consume a magazine or a shell. First buyers count starting human identities buying at least one human skill. Mortality counts human death events, including repeat deaths. Rates use summed standing-human steps divided by 14,400. **Standing XP** sums cumulative human earnings, including XP already spent, of starting humans standing as humans at day seven. The same filter gives standing combat XP. People lost by the endpoint contribute zero to these subtotals. People who died and returned can contribute. Each mode starts with 4,000 humans across its two seeds.
+
+### HYBRID outcomes
+
+**B3 more than doubled human combat XP against ORIGINAL while averaging almost the same number of attacks per day alive.** Its 40,510 additional combat XP recovers 44.3% of the original 91,431 combat gap against the frozen LEGACY benchmark. This calculation holds LEGACY fixed. B3 also changes detailed play.
+
+| Two Malton weeks | B0 ORIGINAL | B2 REVISED | B3 REVISED |
+| --- | ---: | ---: | ---: |
+| Standing humans / survivor-days | 2,852 / 24,799.6 | 3,920 / 27,684.9 | 3,893 / 27,597.7 |
+| Human deaths / outside deaths | 1,148 / 1,082 | 80 / 27 | 107 / 41 |
+| Deaths per 1,000 survivor-days | 46.29 | 2.89 | 3.88 |
+| Human XP / standing XP | 59,034 / 26,421 | 34,905 / 32,628 | 90,968 / 87,875 |
+| Combat XP / standing combat XP | 37,467 / 19,474 | 23,910 / 21,855 | 77,977 / 75,236 |
+| Human / combat XP per survivor-day | 2.38 / 1.51 | 1.26 / 0.86 | 3.30 / 2.83 |
+| Attacks / armed share | 92,370 / 51.12% | 44,264 / 78.31% | 102,316 / 88.92% |
+| Attacks per survivor-day / XP per attack | 3.72 / 0.406 | 1.60 / 0.540 | 3.71 / 0.762 |
+| Axe swings / pistol shots / shotgun shots | 17,028 / 7,497 / 163 | 13,984 / 4,033 / 89 | 35,426 / 21,603 / 2,167 |
+| Clips found / shells found / reloads | 704 / 720 / 628 | 288 / 237 / 275 | 2,696 / 2,653 / 3,826 |
+| First buyers / human skills purchased | 41 / 42 | 22 / 22 | 116 / 123 |
+| Standing builders / injections | 1 / 0 | 0 / 0 | 6 / 0 |
+| Idle at AP cap | 73.75% | 88.30% | 73.67% |
+
+* **Both seeds gained XP and lost people against B2.** On 4815 combat XP rose from 11,600 to 37,109, first buyers from 11 to 53 and deaths from 42 to 46. On 23 combat XP rose from 12,310 to 40,868, first buyers from 11 to 63 and deaths from 38 to 61.
+* **Safety varied by job.** Firefighters earned 33,886 combat XP against 13,497 in B2 while their deaths fell from 17 to 13. Doctor and Medic deaths together rose from 12 to 34, including an increase from five to 13 outdoors. These are cohort totals. The ledger cannot attribute a specific death to an expedition, supply run or later breach.
+* **Service remains weak.** DNA XP rose from 8,484 to 9,160 and healing XP from 2,505 to 3,830 against B2. Both were below ORIGINAL. No HYBRID campaign delivered an injection.
+
+Of 102,316 B3 human attacks, 666 occurred in ACTIVE, 4,679 in NEIGHBOURHOOD and 96,971 in STRATEGIC. The stationary player leaves most workers far away. Use the matched fixtures for level comparisons.
+
+### LEGACY outcomes
+
+**The detailed fighters made fewer attacks and had a lower armed share than B2. They earned more XP per attack and more first purchases while losing fewer people.** The two B3 modes differ by 57,500 combat XP, down from 91,431 under ORIGINAL. Allowing both sides of the comparison to change closes 37.1% of the Stage 10 gap.
+
+| Two Malton weeks | B0 ORIGINAL | B2 REVISED | B3 REVISED |
+| --- | ---: | ---: | ---: |
+| Standing humans / survivor-days | 3,523 / 26,581.4 | 3,611 / 26,898.6 | 3,659 / 26,945.2 |
+| Human deaths / outside deaths | 477 / 341 | 395 / 265 | 350 / 221 |
+| Deaths per 1,000 survivor-days | 17.94 | 14.68 | 12.99 |
+| Human XP / standing XP | 156,171 / 141,380 | 149,576 / 136,759 | 165,175 / 151,546 |
+| Combat XP / standing combat XP | 128,898 / 116,895 | 112,568 / 102,358 | 135,477 / 124,156 |
+| Human / combat XP per survivor-day | 5.88 / 4.85 | 5.56 / 4.18 | 6.13 / 5.03 |
+| Attacks / armed share | 203,282 / 78.87% | 155,538 / 87.25% | 150,514 / 85.61% |
+| Attacks per survivor-day / XP per attack | 7.65 / 0.634 | 5.78 / 0.724 | 5.59 / 0.900 |
+| Axe swings / pistol shots / shotgun shots | 70,582 / 22,502 / 1,552 | 65,158 / 20,703 / 1,573 | 62,898 / 35,744 / 4,909 |
+| Clips found / shells found / reloads | 2,459 / 2,350 / 3,559 | 2,313 / 2,338 / 3,462 | 5,118 / 5,180 / 8,166 |
+| First buyers / human skills purchased | 374 / 484 | 415 / 494 | 555 / 683 |
+| Standing builders / injections / human stands | 99 / 0 / 0 | 75 / 6 / 6 | 103 / 10 / 9 |
+| Idle at AP cap | 51.11% | 49.70% | 53.25% |
+
+On 4815 combat XP rose from 52,014 to 64,056, first buyers from 189 to 261 and deaths fell from 214 to 182. On 23 combat XP rose from 60,554 to 71,421, first buyers from 226 to 294 and deaths fell from 181 to 168. Across the pair, DNA XP fell from 26,284 to 23,292 and healing XP from 10,555 to 6,220. The ledger cannot separate reduced medical demand from displaced medical work.
+
+### B3 opening-day processing cost
+
+[Eight raw observations](../reports/npc-behaviour-b3-performance.jsonl) · Windows i5-13400F, 16 logical CPUs, imported Godot 4.7.2 stable .NET ed1daf0bf Debug project. Sequential headless 4,000-NPC days after the campaigns. No campaign observer. Each run advances 14,400 steps excluding setup, save and load. CPU and elapsed seconds are means for seeds 4815 and 23. Work counts sum the two days.
+
+| Mode and policy | CPU / elapsed seconds | Actions | Detailed calls | Collective rounds | A* searches |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| LEGACY ORIGINAL | 59.77 / 61.11 | 180,308 | 583,606 | 0 | 14,858 |
+| LEGACY REVISED | 68.39 / 70.51 | 194,646 | 566,681 | 0 | 11,407 |
+| HYBRID ORIGINAL | 14.74 / 15.05 | 109,210 | 2,261 | 110,988 | 14,586 |
+| HYBRID REVISED | 26.88 / 27.35 | 163,115 | 2,703 | 159,555 | 21,531 |
+
+All four ORIGINAL saves matched B0. REVISED day-one actions, RNG, planner calls and route queries matched the diagnostic campaigns. ORIGINAL took nearly twice the archived CPU for identical outcomes. Use the fresh pairs for costs. Against ORIGINAL, REVISED CPU rose 14.4% in LEGACY and 82.4% in HYBRID. REVISED HYBRID used 60.7% less CPU than REVISED LEGACY. One observation per cell and changed action volumes limit attribution. These timings compare the cumulative REVISED policy with ORIGINAL. The earlier B2 CPU samples were collected separately.
+
+HYBRID issued 95,666 invitations. Its 58,072 restricted rounds dispatched 65,156 workers who committed 62,374 actions, included above. Archived B2 recorded 34,997 such rounds and 37,290 actions for the same seeds. Total route queries barely changed against ORIGINAL, from 50,832 to 50,644, while uncached searches increased. Profile local stock selection, repeated street checks and arrival work before considering a default change. Assess medical worker exposure and strategic response timing on longer, independent runs.
+
+### Verification and reproduction
+
+The [verifier](../tools/verify_npc_behaviour_b3.mjs) checks the [96 daily rows](../reports/npc-behaviour-b3-combat.jsonl), including openings, against the earlier published observations and all eight reference endpoint hashes. Each campaign also passed a final save and reload. B3 retains detailed checkpoints for days 0, 1 and 7. The compact daily ledger stores the three level attack counts in active, neighbourhood and strategic order. Both comparison seeds are development seeds. No holdouts, moving players, later-city or rendered timing tests were added.
+
+The 31 headless suites passed 12,231 checks including 370 B3 checks. As in B2, the inventory UI test skipped screenshot capture. REVISED repeat runs passed 55 more checks including 10,070 ordered actions for planner parity and 12,853 in threaded recovery. The strategic live control allowed normal retaliation. The five-strike limit survived a transition into and out of detailed play.
+
+From the repository root, run `node godot/tools/verify_npc_behaviour_b3.mjs` to recheck the archived data. To repeat, use the B0 engine and timing loop with output named `npc-behaviour-b3-performance.jsonl`. Use the B1 four-case Malton command and B0 opportunity commands in a fresh directory. Preserve the B2 gameplay sources to regenerate the B2 batch with the [extended observer](../tests/survivor_diagnostic.gd). The three batch paths below are the results of ORIGINAL, pre-B3 REVISED and B3 REVISED respectively. They can be checked together before publishing the selected rows.
+
+```powershell
+& $console --headless --path godot --audio-driver Dummy --log-file "$dir/b3.log" --script res://tests/npc_combat_expedition_test.gd
+node godot/tools/verify_npc_behaviour_b3.mjs $original $b2 $b3 "$dir/ORIGINAL.log" "$dir/REVISED.log"
+node godot/tools/verify_npc_behaviour_b3.mjs
+```

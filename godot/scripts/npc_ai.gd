@@ -23,7 +23,15 @@ static func build_navigation(s) -> AStar2D:
    if b.fort == other.fort or b.fort.is_empty() or b.type == "gatehouse": graph.connect_points(other.id,b.id,false)
  return graph
 
-static func go(s,a: Dictionary,goal: Dictionary) -> bool:
+static func go(s,a: Dictionary,goal: Dictionary, objective := "", target := -1) -> bool:
+ if objective.is_empty() or s.behaviour_policy != s.BehaviourPolicy.REVISED:
+  return _go(s,a,goal)
+ if not s.sessions.approach(s,a,goal,objective,target): return false
+ if _go(s,a,goal): return true
+ s.sessions.finish(a)
+ return false
+
+static func _go(s,a: Dictionary,goal: Dictionary) -> bool:
  var b = s.current_block(a)
  if b.id == goal.id: return false
  if a.route_goal != goal.id or a.route.is_empty():
@@ -165,7 +173,7 @@ static func retreat(s,a: Dictionary,forced: bool = false, siege: bool = false) -
  a.home = best.id
  a.supply_goal = best.id
  a.supply_kind = ""
- return go(s,a,best)
+ return go(s,a,best,"return")
 
 static func retreat_target(s,a: Dictionary,here: Dictionary) -> Dictionary:
  if s.managed_queries.active:
@@ -203,23 +211,45 @@ static func retreat_target(s,a: Dictionary,here: Dictionary) -> Dictionary:
 static func expected_damage(s,target: Dictionary,stats: Dictionary) -> float:
  return float(stats.hit)/100.0*mini(target.hp,s.attack_damage(target,stats))
 
-static func equip_best(s,a: Dictionary,target: Dictionary) -> bool:
- var best_score = expected_damage(s,target,s.attack_stats(a,target,"attack"))
+static func expedition_weapon(s,a: Dictionary,weapon: Dictionary) -> bool:
+ if weapon.is_empty(): return false
+ var def: Dictionary = C.ITEMS[weapon.kind]
+ if def.has("capacity") and weapon.ammo <= 0: return false
+ # Project onto the street without darkness or a shelter's Scout discount.
+ var street = a
+ if a.inside and (a.scout_site == s.current_block(a).id or s.is_dark_building(s.current_block(a))):
+  street = a.duplicate()
+  street.inside = false
+ var stats: Dictionary = s.attack_stats(street,{},"attack",weapon)
+ return stats.hit*stats.damage >= 70.0
+
+static func best_weapon(s,a: Dictionary,target: Dictionary) -> Dictionary:
+ var quiet := target.is_empty()
+ var revised: bool = s.behaviour_policy == s.BehaviourPolicy.REVISED
+ var fists: Dictionary = s.attack_stats(a,target,"attack")
+ var best_score: float = fists.hit*fists.damage/100.0 if quiet else expected_damage(s,target,fists)
  var best: Dictionary = {}
  for item in a.inventory:
   var def = C.ITEMS[item.kind]
   if not def.has("damage"): continue
+  if quiet and (def.get("fragile",false) or def.get("single_use",false)): continue
   var factor = 1.0
+  var attack_ap: int = s.cost(a,"attack",-1,{"uid":item.uid}) if revised else 1
   if def.has("capacity") and item.ammo == 0:
    if a.ap < s.cost(a,"reload")+s.cost(a,"attack") or s.item_kind(a,def.ammo_kind).is_empty(): continue
    # Compare a reload plus the shots it supplies, using actual reload AP.
    var shots = float(mini(def.capacity,def.reload_amount))
-   factor = shots/(shots+s.cost(a,"reload"))
+   factor = shots/(shots*maxi(1,attack_ap)+s.cost(a,"reload"))
+  elif revised: factor = 1.0/maxi(1,attack_ap)
   var stats = s.attack_stats(a,target,"attack",item)
-  var score = expected_damage(s,target,stats)*factor
+  var score = (stats.hit*stats.damage/100.0 if quiet else expected_damage(s,target,stats))*factor
   if score > best_score or (is_equal_approx(score,best_score) and item.uid == a.equipped):
    best_score = score
    best = item
+ return best
+
+static func equip_best(s,a: Dictionary,target: Dictionary) -> bool:
+ var best := best_weapon(s,a,target)
  var desired = int(best.get("uid",-1))
  if desired != a.equipped:
   var selected = desired if desired >= 0 else a.equipped

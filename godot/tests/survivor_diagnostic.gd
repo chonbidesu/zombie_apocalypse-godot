@@ -14,6 +14,7 @@ class Diagnostic extends City:
 		for a in actors:
 			var r := records[a.id]
 			r.human_xp = 0
+			r.combat_xp = 0
 			if not a.id or not a.human: continue
 			# Follow the same deterministic opening priorities up to Construction.
 			var profile := {"human":true, "job":a.job, "npc_necro_start":a.npc_necro_start,
@@ -60,6 +61,7 @@ class Diagnostic extends City:
 		if human:
 			var xp: int = a.xp - before
 			records[a.id].human_xp += xp
+			if command == "attack": records[a.id].combat_xp += xp
 			bump(stats, "xp", xp)
 
 	func sample() -> Dictionary:
@@ -78,6 +80,9 @@ class Diagnostic extends City:
 				if r.human_xp >= r.builder_cost: bump(cohort, "build_funded")
 				if a.npc_necro_start and r.human_xp >= r.first_cost: bump(cohort, "lab_funded")
 			if not a.human or a.down: continue
+			if r.cohort == "human":
+				bump(cohort, "standing_xp", r.human_xp)
+				bump(cohort, "standing_combat_xp", r.combat_xp)
 			if a.npc_necro_start: bump(inventory, "assistants")
 			if has_skill(a, "lab_experience") and not item_kind(a, "syringe").is_empty(): bump(inventory, "stocked")
 			for item in a.inventory:

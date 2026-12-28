@@ -269,7 +269,7 @@ func guide(s, a: Dictionary, b: Dictionary) -> bool:
 			if Field.depart(s, a, goal): return true
 			release(s, a.id, "withdrew")
 			return false
-		if AI.go(s, a, goal):
+		if AI.go(s, a, goal, "event"):
 			if a.human and not a.down and a.inside and s.current_block(a).id == goal.id and e.type != Event.REVIVE:
 				a.home = goal.id
 			return true
@@ -298,7 +298,7 @@ func guide(s, a: Dictionary, b: Dictionary) -> bool:
 		if a.inside:
 			if s.can_be_ransacked(b) and Plans.has_worker(s, e, "ransack"): return true
 			_cleared(s, e, a, b)
-			if e.objective != b.id: return AI.go(s, a, s.blocks[e.objective])
+			if e.objective != b.id: return AI.go(s, a, s.blocks[e.objective], "event")
 		elif b.barricade > 0:
 			return s._try(a, "break")
 		elif not s.doors_closed(b) or Plans.has_worker(s, e, "memories"):

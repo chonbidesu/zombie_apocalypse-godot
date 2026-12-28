@@ -87,6 +87,7 @@ func tick(s) -> void:
 ## of people or AP. Retain the chosen route between assessments. New local
 ## sightings, threats, treatment and maintenance take priority over travel.
 func _travel(s, a: Dictionary, b: Dictionary) -> bool:
+	if a.has("ap_session"): s.sessions.finish(a)
 	var avoid: int = a.avoid_site if s.minute < a.avoid_until else -1
 	if not a.route.is_empty() and a.npc_signal == "explore" and a.route_goal >= 0 and a.route_goal != avoid:
 		var destination: Dictionary = s.blocks[a.route_goal]
