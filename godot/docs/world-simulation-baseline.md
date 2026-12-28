@@ -801,3 +801,16 @@ Same Windows i5-13400F and imported Godot 4.7.2 .NET Debug project. Sequential u
 | HYBRID | 14.80 / 14.30 | 7.48 / 7.44 | 7.55 / 7.50 |
 
 The eight day hashes matched Stage 10. Both policies share the same implementation. Host variability limits timing comparisons. No new rendered or sleep measurements were taken. Concurrent diagnostic replays retained 156,171 / 59,034 human XP across the matched LEGACY / HYBRID Malton weeks, equivalent to 5.88 / 2.38 XP per standing survivor-day. All eight final campaign hashes matched.
+
+## B1 measurements
+
+28 December 2026 · [Definitions and reproduction](npc-behaviour-baseline.md#b1-measurements) · [Timings](../reports/npc-behaviour-b1-performance.jsonl) · [Checkpoints](../reports/npc-behaviour-b1-campaigns.jsonl) · [Carriers](../reports/npc-behaviour-b1-carriers.jsonl) · [Trials](../reports/npc-behaviour-b1-opportunities.jsonl) · [Tests](../reports/npc-behaviour-b1-regression.jsonl)
+
+Same Windows i5-13400F, imported Godot 4.7.2 .NET Debug project and default deadline clock. Sequential headless Original Malton days with 4,000 NPCs and stationary Private. One sample per setting without diagnostic observers. Cells give process CPU seconds on 4815 / 23.
+
+| Mode | B0 ORIGINAL | B1 ORIGINAL | B1 REVISED |
+| --- | ---: | ---: | ---: |
+| LEGACY | 30.86 / 30.81 | 31.84 / 30.84 | 30.52 / 30.53 |
+| HYBRID | 7.48 / 7.44 | 7.50 / 7.36 | 7.23 / 7.17 |
+
+All four ORIGINAL save hashes matched B0. REVISED executed fewer actions in every timing, with day-one counts and RNG matching the diagnostic campaigns. Seven-day assistant survival rose from 469 to 499 in LEGACY and 200 to 554 in HYBRID out of 560 per mode. Extractions changed from 3,659 to 6,548 and 3,678 to 2,031 respectively. Overall human XP per standing day fell in both modes. These results do not measure rendered pacing, sleep or later campaigns.

@@ -1,0 +1,162 @@
+extends RefCounted
+## One local outdoor job. Recheck the street and the way back on each turn.
+## A non-negative field_site is the work square, -1 means seeking cover.
+const AI = preload("res://scripts/npc_ai.gd")
+const C = preload("res://scripts/catalog.gd")
+const RESERVE := 8 # Keep the ordinary low-AP recovery margin after entry.
+
+
+static func can_sample(s, a: Dictionary, z: Dictionary) -> bool:
+	return not z.human and not z.down and z.tagged_until <= s.minute \
+		and not (a.avoid_site == s.current_block(z).id and a.avoid_until > s.minute) \
+		and s.has_skill(a, "necro_employment") and not s.item_kind(a, "dna_extractor").is_empty()
+
+
+static func street_danger(s, site: Dictionary) -> int:
+	var count := 0
+	for id in s.spatial.get(site.id, []):
+		var other: Dictionary = s.actors[id]
+		if not other.human and not other.down and not other.inside and not other.wants_revive: count += 1
+	return count
+
+
+static func _entrance(s, site: Dictionary) -> bool:
+	return s.is_building(site) and site.ruin == 0 and site.barricade <= 4
+
+
+# Only consider streets visible now and within one legal hop of the job.
+# A closed door or barricade is no evidence about the people on the other side.
+static func _cover(s, a: Dictionary, site: Dictionary) -> Dictionary:
+	if _entrance(s, site) and not (a.avoid_site == site.id and a.avoid_until > s.minute and a.home != site.id): return site
+	var best: Dictionary = {}
+	for b in s.npc_local_sites(a):
+		if s.scent_distance(site, b) != 1 or not _entrance(s, b) or b.fort != site.fort: continue
+		if a.avoid_site == b.id and a.avoid_until > s.minute: continue
+		if site.type == "gatehouse" or street_danger(s, b) > 0: continue
+		if b.id == a.home: return b
+		if best.is_empty() or b.barricade > best.barricade: best = b
+	return best
+
+
+static func budget(s, a: Dictionary, site: Dictionary, command: String) -> bool:
+	if a.hp < 30 or a.infected or not s.npc_site_visible(a, site): return false
+	var here: Dictionary = s.current_block(a)
+	var travel := 0
+	if site.id != here.id:
+		if site.fort != here.fort or street_danger(s, here) > 0: return false
+		travel += s.cost(a, "move")
+	if a.inside:
+		# AI.go can stay indoors across a shared interior or Free Running hop.
+		# Budget the exit from that building, otherwise from the origin.
+		var exit_site := site if s.move_ends_inside(a, here, site) else here
+		if exit_site.barricade > 4: return false
+		var exiting := a
+		if exit_site.id != here.id:
+			exiting = a.duplicate()
+			exiting.x = site.x
+			exiting.y = site.y
+		travel += s.cost(exiting, "leave")
+	if street_danger(s, site) > 1: return false
+	var shelter := _cover(s, a, site)
+	if shelter.is_empty(): return false
+	# Indoor scout discounts do not apply on the street.
+	var street := a
+	if a.inside:
+		street = a.duplicate()
+		street.inside = false
+	if shelter.id != site.id: travel += s.cost(street, "move")
+	return a.ap >= travel + s.cost(street, command) + s.cost(street, "enter") + RESERVE
+
+
+static func depart(s, a: Dictionary, site: Dictionary) -> bool:
+	var here: Dictionary = s.current_block(a)
+	if not a.inside and here.id == site.id: return false
+	if not budget(s, a, site, "extract"): return false
+	var started: bool = s._try(a, "leave") if here.id == site.id else AI.go(s, a, site)
+	if started: a.field_site = site.id
+	return started
+
+
+static func avoid_fight(s, a: Dictionary, here: Dictionary) -> bool:
+	if a.inside and a.job not in ["Doctor", "Medic"] and not s.has_skill(a, "necro_employment"): return false
+	for item in a.inventory:
+		var definition: Dictionary = C.ITEMS[item.kind]
+		if definition.get("damage", 0) <= 0 or definition.get("fragile", false): continue
+		if definition.has("capacity") and item.ammo == 0: continue
+		return false
+	if a.infected and s._try(a, "heal", a.id): return true
+	if not a.inside: return withdraw(s, a, here)
+	# A breach is observable from inside. Don't turn around and re-enter on
+	# the next turn if ordinary navigation first puts us on this street.
+	if not AI.retreat(s, a, true):
+		# There may be no other building in sight. A legal ground exit onto
+		# a quiet neighbouring street is still better than punching.
+		if not _break_contact(s, a, here): return false
+	a.avoid_site = here.id
+	a.avoid_until = s.minute + 150
+	if not a.inside: a.field_site = -1
+	return true
+
+
+static func withdraw(s, a: Dictionary, here: Dictionary) -> bool:
+	a.field_site = -1
+	var shelter := _cover(s, a, here)
+	if not shelter.is_empty():
+		var moved: bool = s._try(a, "enter") if here.id == shelter.id else AI.go(s, a, shelter)
+		if moved:
+			if a.inside: a.erase("field_site")
+			return true
+	# No confirmed entrance. Break contact if a quiet street is reachable.
+	if street_danger(s, here) > 0 and _break_contact(s, a, here): return true
+	a.erase("field_site")
+	return false
+
+
+static func _break_contact(s, a: Dictionary, here: Dictionary) -> bool:
+	for b in s.npc_local_sites(a):
+		if b.id == here.id or b.fort != here.fort or street_danger(s, b) > 0: continue
+		var step := {"dx":b.x - a.x, "dy":b.y - a.y, "free_run":false}
+		if not s.move_ends_inside(a, here, b, step) and s._try(a, "move", -1, step):
+			a.route.clear()
+			return true
+	return false
+
+
+static func turn(s, a: Dictionary, here: Dictionary, people: Array) -> bool:
+	if a.inside and not a.has("field_site"): return false
+	var job: int = a.get("field_site", here.id)
+	if job >= 0 and job != here.id and not a.inside and street_danger(s, here) > 0:
+		# A target may have moved onto the doorstep while we were leaving.
+		job = here.id
+		a.field_site = job
+	if a.inside or job != here.id:
+		if a.inside and people.any(func(t): return not t.human and not t.down):
+			a.erase("field_site")
+			return false
+		if job >= 0:
+			var site: Dictionary = s.blocks[job]
+			if s.npc_site_visible(a, site):
+				for z in s.occupants(site, false):
+					if can_sample(s, a, z) or (not z.human and s.dna_human_training(z) and s.has_skill(a, "lab_experience") and not s.item_kind(a, "syringe").is_empty()):
+						if depart(s, a, site): return true
+						break
+		a.erase("field_site")
+		return not a.inside and withdraw(s, a, here)
+
+	var working: bool = a.has("field_site") or a.last_action in ["extract", "heal", "revive", "tag"]
+	# Finish an existing, locally confirmed treatment before leaving.
+	if working and s.has_skill(a, "lab_experience") and not s.item_kind(a, "syringe").is_empty():
+		for z in people:
+			if not z.human and s.dna_human_training(z) and s._try(a, "revive", z.id): return true
+	if s.has_skill(a, "necro_employment") and not s.item_kind(a, "dna_extractor").is_empty():
+		for z in people:
+			if not can_sample(s, a, z): continue
+			working = true
+			if not budget(s, a, here, "extract"): break
+			if s._try(a, "extract", z.id): return true
+			# A rejected sample (e.g. Brain Rot) is not an action or XP.
+			# Remember the failed lead instead of repeatedly leaving for it.
+			a.avoid_site = here.id
+			a.avoid_until = s.minute + 150
+			break
+	return working and withdraw(s, a, here)

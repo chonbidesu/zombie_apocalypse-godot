@@ -2,7 +2,7 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed after NPC behaviour B0 · 28 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed after NPC behaviour B1 · 28 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
@@ -335,6 +335,10 @@ Only the headless harness changed. The optional diagnostic city observes command
 [Behaviour design](npc-behaviour-design.md) · [Measurements](npc-behaviour-baseline.md)
 
 The simulation instance reads `simulation/npc/behaviour_policy` independently of `simulation/levels/mode`. ORIGINAL remains the fallback. REVISED currently executes the identical Stage 10 path. Keep LEGACY for citywide individual turns. Policy is a runtime setting with no v10 migration. The [headless observer](../tests/npc_behaviour_diagnostic.gd) reads eligible workers, authoritative transactions and recovery boundaries on the owner. Its per-ID records and per-group counters are absent from the game, memory and saves. The ordinary timing harness selects policy without installing the observer. Revised planning and scheduling are deferred.
+
+## Phase II · B1 field safety
+
+Under REVISED, [shared field decisions](npc-behaviour-design.md#b1--revised-only) budget a local outing and withdrawal in both planners. NPC gifts, requests and capacity cleanup consult the donor's equipment needs. The same owner still commits each movement, extraction, treatment and item transfer. Levels, clock, deadlines, random streams and player controls retain their existing rules. An optional validated actor field carries a job block or pending retreat through v10 saves and level changes. Older records start without a job. No migration is required. Use ORIGINAL for the B0 decisions and LEGACY for the default detailed simulation.
 
 ## Questions reserved for later stages
 

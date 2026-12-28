@@ -1,0 +1,22 @@
+{"suite":"active_npcs_test.gd","result":"Active NPCs: 140 checks, 0 failures"}
+{"suite":"balance_cohort_metrics_test.gd","result":"BALANCE METRIC CHECKS: 11 FAILURES: 0"}
+{"suite":"barricade_test.gd","result":"BARRICADE CHECKS: 236 FAILURES: 0"}
+{"suite":"deadline_clock_test.gd","result":"Deadline clock: 106 checks, 0 failures"}
+{"suite":"deferred_blocks_test.gd","result":"Deferred blocks: 82 checks, 0 failures"}
+{"suite":"dna_medical_test.gd","result":"DNA MEDICAL CHECKS: 43 FAILURES: 0"}
+{"suite":"experienced_city_test.gd","result":"Experienced city 1661 checks, 0 failures"}
+{"suite":"neighbourhood_test.gd","result":"Neighbourhood: 113 checks, 0 failures"}
+{"suite":"npc_behaviour_test.gd","result":"NPC behaviour checks 55, failures 0"}
+{"suite":"npc_recovery_test.gd","result":"NPC RECOVERY CHECKS: 52 FAILURES: 0"}
+{"suite":"npc_starting_skills_test.gd","result":"NPC STARTING SKILLS CHECKS: 128 FAILURES: 0"}
+{"suite":"population_registry_test.gd","result":"Population registry: 4106 checks, 0 failures"}
+{"suite":"route_cache_test.gd","result":"ROUTE CACHE CHECKS: 1536 FAILURES: 0"}
+{"suite":"starting_xp_test.gd","result":"Starting XP experiment 93 checks, 0 failures"}
+{"suite":"strategic_test.gd","result":"Strategic: 85 checks, 0 failures"}
+{"suite":"world_events_test.gd","result":"World events: 151 checks, 0 failures"}
+{"suite":"world_simulation_validation_test.gd","result":"Stage 10: 835 checks, 0 failures"}
+{"suite":"survivor_b1_opportunities_test.gd","result":"B1 opportunities 233 checks, 0 failures"}
+{"suite":"encumbrance_test.gd","result":"ENCUMBRANCE/DOORS CHECKS: 38 FAILURES: 0"}
+{"suite":"fort_rules_test.gd","result":"FORT RULE CHECKS: 108 FAILURES: 0"}
+{"suite":"environment_inventory_test.gd","result":"ENVIRONMENT/INVENTORY UI CHECKS: 91 FAILURES: 0","capture":"headless, screenshot capture skipped"}
+{"suite":"loot_and_trust_test.gd","result":"LOOT/TRUST CHECKS: 39 FAILURES: 0"}

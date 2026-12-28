@@ -23,7 +23,7 @@ const PopulationRegistry = preload("res://scripts/population_registry.gd")
 const Significance = preload("res://scripts/npc_significance.gd")
 const SAVE_VERSION := 10
 # Runtime experiment selector, independent of world ownership and save data.
-# Both policies intentionally use the Stage 10 decisions in B0.
+# ORIGINAL retains Stage 10 decisions independently of simulation level.
 enum BehaviourPolicy { ORIGINAL, REVISED }
 var behaviour_policy := BehaviourPolicy.REVISED if ProjectSettings.get_setting(
  "simulation/npc/behaviour_policy", "ORIGINAL") == "REVISED" else BehaviourPolicy.ORIGINAL
@@ -1048,12 +1048,14 @@ func reason(a: Dictionary, command: String, target_id: int = -1, data: Dictionar
    else:
     var gift = item_by_uid(a,data.get("uid",-1))
     if gift.is_empty(): return "Select a carried item to give."
+    if not npc_can_spare(a,gift): return "Needed equipment."
     var carry_error = acquisition_reason(t,gift.kind)
     if not carry_error.is_empty(): return "They cannot carry it: "+carry_error
  match command:
   "equip", "drop":
    var item = item_by_uid(a, data.get("uid", -1))
    if item.is_empty(): return "Select a carried item."
+   if command == "drop" and not npc_can_spare(a,item): return "Needed equipment."
    if command == "equip" and not a.human and item.kind not in C.ZOMBIE_MELEE_ITEMS: return "Zombies can only wield a crowbar, baseball bat or length of pipe."
    if command == "equip" and not C.ITEMS[item.kind].has("damage"): return "This item is used by its action button."
   "reload":
@@ -1598,6 +1600,7 @@ func die(a: Dictionary, penalty: int = 0) -> void:
  if not sleeping and (a.id == 0 or nearby(a,player())): sound_requested.emit("human_death" if a.human else "zombie_death")
  if a.human and a.id > 0:
   a.wants_revive = a.original_human
+  a.erase("field_site")
   a.supply_goal = -1
   a.supply_kind = ""
  clear_scent_trail(a)
@@ -2286,6 +2289,9 @@ func load_from(path: String) -> String:
    if not a.has(key): return "Incomplete character record."
   if not PopulationRegistry.valid_location(a,Vector2i(loaded_width,loaded_height)) or a.ap > 50: return "Invalid character bounds."
   if a.id != id: return "Invalid character identity."
+  if a.has("field_site"):
+   if typeof(a.field_site) not in [TYPE_INT,TYPE_FLOAT] or a.field_site != int(a.field_site) or a.field_site < -1 or a.field_site >= parsed.blocks.size(): return "Invalid outdoor objective."
+   a.field_site = int(a.field_site)
   if id > 0 and version >= 4 and not Significance.valid(a.get("significance")): return "Invalid NPC significance."
   if id > 0 and version < 4: a.significance = 0
   for item in a.inventory:
@@ -2703,6 +2709,19 @@ func generator_condition(b: Dictionary) -> String:
  return "in good condition"
 
 func supply_needed_by(a: Dictionary, kind: String) -> bool:
+ if behaviour_policy == BehaviourPolicy.REVISED and a.id != 0:
+  if kind == a.supply_kind: return true
+  match kind:
+   "dna_extractor":
+    return a.job in ["NecroTech Lab Assistant","Scientist"] or a.get("npc_necro_start",false) or has_skill(a,"necro_employment") or "lab_experience" in a.human_skills or "necronet" in a.human_skills
+   "first_aid_kit":
+    if a.infected or has_skill(a,"diagnosis") or has_skill(a,"surgery"): return true
+   "flak_jacket": return true
+   "fire_axe": return a.job == "Firefighter" or has_skill(a,"axe_proficiency")
+   "pistol": return a.job in ["Private","Police Officer","Guard","Medic"] or has_skill(a,"firearms")
+   "shotgun": return has_skill(a,"shotgun_training")
+   "binoculars": return a.job == "Scout"
+   "radio": return a.job == "Police Officer" or has_skill(a,"radio_operation")
  match kind:
   "first_aid_kit": return a.job in ["Doctor","Medic"] or has_skill(a,"first_aid") or a.hp < 40
   "toolbox": return has_skill(a,"construction")
@@ -2713,6 +2732,24 @@ func supply_needed_by(a: Dictionary, kind: String) -> bool:
   "radio_transmitter": return has_skill(a,"radio_operation")
   "spray_can": return has_skill(a,"lab_experience") or has_skill(a,"tagging")
   "fuel_can": return AI.shelter_worker(self,a)
+ return false
+
+# All voluntary losses, including a request (which bypasses give), use the
+# donor's current inventory. Using a consumable for its action is separate.
+func npc_can_spare(a: Dictionary, item: Dictionary) -> bool:
+ if behaviour_policy != BehaviourPolicy.REVISED or a.id == 0: return true
+ if item.uid == a.equipped: return false
+ var needed := supply_needed_by(a,item.kind)
+ var weapon: bool = C.ITEMS[item.kind].get("damage",0) > 0
+ if not needed and not weapon: return true
+ for other in a.inventory:
+  if other.uid == item.uid: continue
+  if needed and other.kind != item.kind: continue
+  if weapon:
+   var definition: Dictionary = C.ITEMS[other.kind]
+   if definition.get("damage",0) <= 0: continue
+   if definition.has("capacity") and other.ammo == 0 and item_kind(a,definition.ammo_kind).is_empty(): continue
+  return true
  return false
 
 func wanted_supply(a: Dictionary) -> String:
@@ -2841,6 +2878,7 @@ func _spare_item(npc: Dictionary, requester: Dictionary) -> Dictionary:
  for item in npc.inventory:
   if not acquisition_reason(requester,item.kind).is_empty(): continue
   if item.uid == npc.equipped: continue
+  if not npc_can_spare(npc,item): continue
   var count = 0
   var weapons = 0
   for carried in npc.inventory:

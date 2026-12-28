@@ -1,8 +1,10 @@
-# NPC behaviour baseline · B0
+# NPC behaviour baseline · B0 and B1
 
 28 December 2026 · [Definitions](npc-behaviour-design.md) · [Progress](npc-behaviour-progress.md) · [Stage 10 comparison](world-simulation-comparison.md)
 
 **HYBRID survivors earned more XP per AP spent and much less XP per day alive.** They spent 74% of their standing time idle at the AP cap and made far fewer armed contacts. A useful change must be judged against exposure, income, survival and treatment together. B0 introduces no gameplay improvement or regression.
+
+See [B1 measurements](#b1-measurements) for REVISED results. Earlier sections describe the frozen B0 reference.
 
 ## Performance
 
@@ -106,3 +108,62 @@ node godot/tools/verify_npc_behaviour.mjs $paths[0] "$dir/ORIGINAL.log" "$dir/RE
 ```
 
 **Reserved holdouts.** Seeds 10973 and 84239 were selected independently of the matched runs and left unrun. The campaign runner's explicit `-Holdout` switch selects both modes, Malton weeks and Easy, Medium and Hard 60-day custom maps. Use each policy separately after freezing future decisions. Keep holdouts out of ordinary development, tuning and B0 verification. Longer Malton, moving players, repeated transitions, late sieges and rendered wake stalls remain open.
+
+## B1 measurements
+
+28 December 2026 · [Decisions](npc-behaviour-design.md#b1--revised-only) · [Campaigns](../reports/npc-behaviour-b1-campaigns.jsonl) · [Carrier census](../reports/npc-behaviour-b1-carriers.jsonl) · [B0 checkpoints](../reports/npc-behaviour-b0-campaigns.jsonl)
+
+**All 560 original assistants in each mode still had a scanner after seven days.** More assistants survived in both modes. LEGACY earned more DNA XP. HYBRID earned substantially less, even with more living assistants. The defaults remain unchanged.
+
+Original Malton with 2,000 survivors and 2,000 zombies, stationary Private, natural dormancy, default clock, radii and intervals. Each cell compares archived B0 ORIGINAL with B1 REVISED on the same opening. Seeds 4815 and 23 started with 303 and 257 assistants respectively. Counts exclude the player. Standing means human and up at day seven. DNA earnings include work by assistants who subsequently died.
+
+| Mode | Seed | Standing assistants | Standing carriers | Successful extractions | DNA XP | Assistant deaths outside |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY | 4815 | 262 → 269 | 146 → 269 | 1,939 → 3,482 | 7,756 → 13,928 | 30 → 24 |
+| LEGACY | 23 | 207 → 230 | 127 → 230 | 1,720 → 3,066 | 6,880 → 12,264 | 37 → 17 |
+| HYBRID | 4815 | 106 → 298 | 58 → 298 | 1,998 → 1,093 | 7,992 → 4,372 | 187 → 1 |
+| HYBRID | 23 | 94 → 256 | 57 → 256 | 1,680 → 938 | 6,720 → 3,752 | 158 → 1 |
+
+* **Retention.** The [verifier](../tools/verify_npc_behaviour_b1.mjs) matched all eight endpoint saves to their campaign hashes before counting people with at least one extractor. Across all forms, LEGACY carriers rose from 350 to 560 and HYBRID from 461 to 560. B0 LEGACY had 274 scanners on 273 standing carriers. B1 had 503 on 499. LEGACY drops fell from 210 to two and HYBRID from 99 to zero. The two drops disposed of spares.
+* **Income.** Extraction always pays four XP. Counts use actual extraction XP divided by four, checked against the new campaign action ledger. Assistant DNA XP per standing assistant-day went from 4.04 to 6.96 in LEGACY and 5.33 to 2.08 in HYBRID. Standing technicians changed from 32 to 106 and six to one. Two LEGACY injections occurred on 4815 under the existing treatment rules. The other three weeks had none.
+* **Wider costs.** Total standing humans rose from 3,523 to 3,573 in LEGACY and 2,852 to 3,493 in HYBRID. Human attack attempts fell from 203,282 to 147,267 and 92,370 to 45,639. Total human XP fell from 156,171 to 146,950 and 59,034 to 38,370. XP per standing survivor-day fell from 5.88 to 5.50 and 2.38 to 1.44. HYBRID human purchases fell from 42 to 11. Fewer exposed decisions can also mean fewer income opportunities. These paired runs cannot isolate each rule's contribution.
+
+### Controlled opportunities
+
+[B1 trials](../reports/npc-behaviour-b1-opportunities.jsonl) · [B0 trials](../reports/npc-behaviour-b0-opportunities.jsonl) · [Test results](../reports/npc-behaviour-b1-regression.jsonl)
+
+All 210 ORIGINAL outcomes matched B0 including counters. Each REVISED active HYBRID trial matched its LEGACY counterpart. In the three live untagged 120-minute strategic trials, assistants left at minute 120, sampled at 123 and entered at 126. They made zero attacks versus 19–25 each at B0. All ended inside at 48–50 HP. Neighbourhood workers entered at minute 21, then escaped later breaches into streets without nearby cover. They finished outside at 48–50 HP. Returning once does not guarantee safety. Each close and adjacent supplied treatment control still delivered one injection. The distant remembered controls delivered none.
+
+The [extended suite](../tests/survivor_b1_opportunities_test.gd) adds full packs, duplicates, trusted transfers and gifts, exact action sequences and AP for success, Brain Rot refusal, an intervening sample, multiple samples, low reserves, changed barricades, ruins, outdoor healing and a v10 continuation during Free Running. The 22 suites passed 9,942 checks. The environment/inventory UI test ran its 91 assertions headlessly with the screenshot callback replaced by a one-frame wait because a headless renderer never emits the post-draw signal.
+
+### Opening-day CPU
+
+[Raw B1 timings](../reports/npc-behaviour-b1-performance.jsonl) · [B0 timings](../reports/npc-behaviour-b0-performance.jsonl)
+
+Same Windows i5-13400F, 16 logical CPUs, Godot 4.7.2 stable .NET, imported 0.2.4 Debug project. Sequential headless, 14,400 steps without observers after the diagnostic runs completed. Seconds are process CPU / elapsed wall. The first column of figures is the archived B0 ORIGINAL reference.
+
+| Mode | Seed | B0 | ORIGINAL rerun | REVISED | Actions ORIGINAL → REVISED |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| LEGACY | 4815 | 30.86 / 31.28 | 31.84 / 32.41 | 30.52 / 30.91 | 93,295 → 83,582 |
+| LEGACY | 23 | 30.81 / 31.08 | 30.84 / 31.33 | 30.53 / 31.00 | 87,013 → 79,420 |
+| HYBRID | 4815 | 7.48 / 7.55 | 7.50 / 7.62 | 7.23 / 7.29 | 54,384 → 46,719 |
+| HYBRID | 23 | 7.44 / 7.53 | 7.36 / 7.52 | 7.17 / 7.26 | 54,826 → 48,042 |
+
+All four ORIGINAL day hashes matched B0. REVISED matched the corresponding observed day-one action counts and RNG states. Mean CPU changed from 31.34 to 30.52 seconds in LEGACY and 7.43 to 7.20 in HYBRID. One observation per cell and fewer actions limit any claim about planning efficiency.
+
+### Reproduction
+
+Use the B0 environment and command blocks above, keeping the B0 files intact. Save the eight timings as `npc-behaviour-b1-performance.jsonl`. Use the same two opportunity log commands with a separate directory. For the campaign batch and offline checks run
+
+```powershell
+$cases = foreach ($mode in 'LEGACY','HYBRID') {
+    foreach ($seed in 4815,23) { "$mode $seed malton 4000 7" }
+}
+$result = ./godot/tools/world_simulation_campaign.ps1 -GodotPath $engine -Workers 4 -BehaviourDiagnostics -BehaviourPolicy REVISED -Cases $cases
+$batch = ($result | Where-Object { $_ -like 'Results in *' }) -replace '^Results in ', ''
+& $console --headless --path godot --audio-driver Dummy --log-file "$dir/b1.log" --script res://tests/survivor_b1_opportunities_test.gd
+node godot/tools/verify_npc_behaviour_b1.mjs $batch "$dir/ORIGINAL.log" "$dir/REVISED.log"
+node godot/tools/verify_npc_behaviour_b1.mjs
+```
+
+The optional fourth input is the complete B0 campaign batch path to recount the old saves. Otherwise the verifier retains the published B0 carrier rows. With no inputs it checks the archived results. Daily audits covered all 32 B1 observations and four final reloads. Published checkpoints retain days 0, 1 and 7. These development seeds do not establish general balance. No holdout, moving-player, long custom-map or rendered timing runs were added.

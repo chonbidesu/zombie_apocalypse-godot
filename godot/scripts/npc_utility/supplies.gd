@@ -221,10 +221,23 @@ func run_trip(s, a: Dictionary, here: Dictionary) -> bool:
 		return false
 	if s.acquisition_reason(a).is_empty():
 		return s._try(a, "search", -1, {"store": store_for(s, a, site, a.supply_kind)})
-	for item in a.inventory:
-		if item.uid != a.equipped and item.kind != a.supply_kind and not s.supply_needed_by(a, item.kind) and not Catalog.ITEMS[item.kind].has("damage"):
-			return s._try(a, "drop", -1, {"uid": item.uid})
+	var item := cleanup_item(s, a)
+	if not item.is_empty(): return s._try(a, "drop", -1, {"uid": item.uid})
 	return abandon(s, a, site.id)
+
+
+static func cleanup_item(s, a: Dictionary) -> Dictionary:
+	for item in a.inventory:
+		if s.behaviour_policy == s.BehaviourPolicy.REVISED:
+			# Spare durable tools can go. Extra doses and ammunition still
+			# have a use, as do loaded or equipped weapons.
+			if not s.npc_can_spare(a, item): continue
+			if item.kind not in ["toolbox", "dna_extractor", "radio", "binoculars", "flak_jacket"]:
+				if s.supply_needed_by(a, item.kind) or Catalog.ITEMS[item.kind].get("damage", 0) > 0: continue
+			return item
+		if item.uid != a.equipped and item.kind != a.supply_kind and not s.supply_needed_by(a, item.kind) and not Catalog.ITEMS[item.kind].has("damage"):
+			return item
+	return {}
 
 
 static func abandon(s, a: Dictionary, id: int) -> bool:

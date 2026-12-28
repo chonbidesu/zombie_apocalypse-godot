@@ -1,0 +1,8 @@
+{"mode":"LEGACY","seed":4815,"policy":"ORIGINAL","save_sha256":"32f5544e4dada56b431a7db6737033c3640e7ba0a3223332ef5cb8d53ba239a0","starters":303,"carriers":181,"standing":262,"standing_carriers":146}
+{"mode":"LEGACY","seed":23,"policy":"ORIGINAL","save_sha256":"8c0b55a80d4b60c85dc8605f1e8c8b12b1d826df04d2db7b3cc5879c150c1712","starters":257,"carriers":169,"standing":207,"standing_carriers":127}
+{"mode":"HYBRID","seed":4815,"policy":"ORIGINAL","save_sha256":"2b5d9dacaad29b9d5fac805e14fcddc6ea2b9e4fcea6553014f45b5b91d955ce","starters":303,"carriers":251,"standing":106,"standing_carriers":58}
+{"mode":"HYBRID","seed":23,"policy":"ORIGINAL","save_sha256":"96e22b09de1b82805fe68948c4a625c90504290a50149295a5e9bc80f18451a8","starters":257,"carriers":210,"standing":94,"standing_carriers":57}
+{"mode":"LEGACY","seed":4815,"policy":"REVISED","save_sha256":"684e53e14adcc9b683807a9ab9df2237c79e1d5bf47083698504b443f98f465c","starters":303,"carriers":303,"standing":269,"standing_carriers":269}
+{"mode":"LEGACY","seed":23,"policy":"REVISED","save_sha256":"db29d43c05a528d7d9bcaae6871692c9472af179ef2e2d055fe576ccfeb72886","starters":257,"carriers":257,"standing":230,"standing_carriers":230}
+{"mode":"HYBRID","seed":4815,"policy":"REVISED","save_sha256":"baa6357a9da2dabdc74fc9aff9a9f9bfb65ead6160db2fdbb1308282b9ef4a15","starters":303,"carriers":303,"standing":298,"standing_carriers":298}
+{"mode":"HYBRID","seed":23,"policy":"REVISED","save_sha256":"4e305152bfb644304c45b66f5b00cc87a6f5102c40daeb28e373a2ca3c22f444","starters":257,"carriers":257,"standing":256,"standing_carriers":256}

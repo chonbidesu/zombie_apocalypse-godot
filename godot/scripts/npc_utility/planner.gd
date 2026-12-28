@@ -1,6 +1,7 @@
 extends RefCounted
 
 const AI = preload("res://scripts/npc_ai.gd")
+const Field = preload("res://scripts/npc_utility/field_work.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Desire = preload("res://scripts/npc_utility/desire.gd")
 const Progression = preload("res://scripts/npc_utility/progression.gd")
@@ -188,7 +189,8 @@ func _human_choices(s, a: Dictionary, here: Dictionary, present: Array, context:
 				var patient: bool = s.dna_human_training(other)
 				var needs_sample: bool = not other.down and other.tagged_until <= s.minute and not s.item_kind(a, "dna_extractor").is_empty()
 				if not patient and not needs_sample: continue
-				if needs_sample and a.ap >= 15 and a.hp >= 30 and outside <= 1:
+				if needs_sample and a.ap >= 15 and a.hp >= 30 and outside <= 1 and (
+						s.behaviour_policy == s.BehaviourPolicy.ORIGINAL or Field.can_sample(s, a, other) and Field.budget(s, a, here, "extract")):
 					_offer(s, a, 0.89, "leave")
 				if s.item_kind(a, "syringe").is_empty():
 					if outside == 0 and a.ap >= 25 and s.item_search_chance(here, "syringe", a) <= 0.075:
@@ -234,7 +236,7 @@ func _medical_choices(s, a: Dictionary, here: Dictionary, present: Array, contex
 	var revive_ready: bool = s.has_skill(a, "lab_experience") and not s.item_kind(a, "syringe").is_empty()
 	for other: Dictionary in present:
 		if other.human: continue
-		if extractor and not other.down and other.tagged_until <= s.minute:
+		if extractor and (a.inside or s.behaviour_policy == s.BehaviourPolicy.ORIGINAL) and not other.down and other.tagged_until <= s.minute:
 			_offer(s, a, 0.94 if specialist or s.has_skill(a, "lab_experience") else 0.54, "extract", other.id)
 		if revive_ready and (other.id == 0 or s.dna_human_training(other)):
 			_offer(s, a, 0.97, "revive", other.id)
@@ -242,6 +244,7 @@ func _medical_choices(s, a: Dictionary, here: Dictionary, present: Array, contex
 		var diagnosis: bool = s.has_skill(a, "diagnosis")
 		for other in present:
 			if not needs_first_aid(s, a, other, diagnosis): continue
+			if not a.inside and other.id != a.id and s.behaviour_policy == s.BehaviourPolicy.REVISED and not Field.budget(s, a, here, "heal"): continue
 			var role_bonus: float = 0.25 if a.job in ["Doctor", "Medic"] and other.id != a.id else 0.0
 			var heal: float = Desire.heal(float(other.hp) / s.max_hp(other), 0.95 if other.infected else 0.0)
 			var score: float = 0.20 + 0.57 * heal + role_bonus
@@ -294,6 +297,7 @@ static func _clinician(s, a: Dictionary) -> bool:
 func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -> int:
 	if a.prefers_undead and AI.return_to_undeath(s, a):
 		return 0
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and Field.turn(s, a, here, present): return 0
 	# Seek a nearby entrance while there is still AP to reach and enter it.
 	if s.npc_full_recovery and a.ap <= 8:
 		if AI.retreat(s, a, true): return 0
@@ -308,6 +312,7 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 	var danger: float = context.danger
 	var flee: float = context.flee
 	var emergency: bool = context.emergency
+	if enemies > 0 and s.behaviour_policy == s.BehaviourPolicy.REVISED and Field.avoid_fight(s, a, here): return 0
 	# A healthy technician can take one sample before retreating from a lone
 	# zombie. This never overrides an overwhelming attack or low-AP recovery.
 	if a.hp >= 30 and enemies <= 1 and breach < 0.85:
@@ -348,6 +353,9 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 		return 0
 	if _score < 0.81 and enemies == 0 and danger < 0.55 and _seek_medical_target(s, a, here):
 		return 0
+	if _command == "leave" and s.behaviour_policy == s.BehaviourPolicy.REVISED:
+		if Field.depart(s, a, here): return 0
+		_clear_choice()
 	if _score >= 0.66 and s._try(a, _command, _target, _data):
 		return 0
 	if a.ap < 1 and _command.is_empty():
@@ -407,6 +415,9 @@ func _seek_medical_target(s, a: Dictionary, here: Dictionary) -> bool:
 	var extractor: bool = not s.item_kind(a, "dna_extractor").is_empty()
 	var best: Dictionary = {}
 	var best_value: int = -1
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and a.inside:
+		for z in s.occupants(here, false):
+			if Field.can_sample(s, a, z): return Field.depart(s, a, here)
 	for site: Dictionary in s.npc_local_sites(a):
 		if site.id == here.id: continue
 		var hostile: int = _outside_hostiles(s, site)
@@ -414,10 +425,13 @@ func _seek_medical_target(s, a: Dictionary, here: Dictionary) -> bool:
 		for other: Dictionary in s.npc_seen_occupants(a, site):
 			if other.human: continue
 			var value: int = 2 if trained and s.dna_human_training(other) else (1 if extractor and not other.down and other.tagged_until <= s.minute else 0)
+			if value == 1 and s.behaviour_policy == s.BehaviourPolicy.REVISED and not Field.can_sample(s, a, other): continue
 			if value > best_value and value > 0:
 				best = site
 				best_value = value
-	return not best.is_empty() and AI.go(s, a, best)
+	if best.is_empty(): return false
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED: return Field.depart(s, a, best)
+	return AI.go(s, a, best)
 
 
 ## Retain the actual path of an active chase or response, never an entire
@@ -659,6 +673,7 @@ func _supply_turn(s, a: Dictionary, here: Dictionary, danger: float, competing: 
 func _service_revive_point(s, a: Dictionary, here: Dictionary) -> bool:
 	var best := service_target(s, a)
 	if best.is_empty(): return false
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED: return Field.depart(s, a, best)
 	if here.id != best.id: return AI.go(s, a, best)
 	return a.inside and s._try(a, "leave")
 
@@ -676,7 +691,8 @@ func service_target(s, a: Dictionary) -> Dictionary:
 		if d >= distance: continue
 		var people: Array = s.npc_seen_occupants(a,site) if s.npc_local_awareness else s.occupants(site,false)
 		if not people.any(func(t: Dictionary): return not t.human and (t.id == 0 or s.dna_human_training(t) or (
-			can_sample and not t.down and t.tagged_until <= s.minute))): continue
+			can_sample and not t.down and t.tagged_until <= s.minute and (
+				s.behaviour_policy == s.BehaviourPolicy.ORIGINAL or Field.can_sample(s, a, t))))): continue
 		best = site
 		distance = d
 	return best
@@ -830,11 +846,7 @@ func record_scent(s, a: Dictionary) -> void:
 
 
 static func _outside_hostiles(s, site: Dictionary) -> int:
-	var count: int = 0
-	for id in s.spatial.get(site.id, []):
-		var other: Dictionary = s.actors[id]
-		if not other.human and not other.down and not other.inside and not other.wants_revive: count += 1
-	return count
+	return Field.street_danger(s, site)
 
 
 func _zombie(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -> int:

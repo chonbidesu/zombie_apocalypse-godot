@@ -2,7 +2,7 @@
 
 [Design and constraints](world-simulation-design.md) · [Benchmark baseline](world-simulation-baseline.md) · [Raw Stage 0 measurements](../reports/world-simulation-baseline.jsonl)
 
-**Phase II status · B0 diagnostics complete.** [NPC progress](npc-behaviour-progress.md) · [Survivor diagnosis and staged plan](world-simulation-survivors.md) · [Earlier balance experiments](world-simulation-balance.md). ORIGINAL and REVISED are equivalent. Staff safety and supply access remain open. No default change is recommended.
+**Phase II status · B1 equipment and field safety complete.** [NPC progress](npc-behaviour-progress.md) · [Survivor diagnosis and staged plan](world-simulation-survivors.md) · [Earlier balance experiments](world-simulation-balance.md). REVISED is experimental. ORIGINAL retains the reference decisions. No default change is recommended.
 
 **Current status · Stage 10 validation complete.** The [comparison report](world-simulation-comparison.md) recommends retaining LEGACY. Balance, wake stalls and original v1/v2 save verification remain open. Both modes use the [deadline-aware clock](world-simulation-design.md#stage-9--deadline-aware-advancement) by default. Sleep still targets 32× with an optional 64× setting. LEGACY remains the default and runs utility AI citywide. HYBRID coordinates persistent world events across active utility AI, neighbourhood work and strategic suburb assessments. Every NPC remains indexed at a real block. Saves use v10 and load v1–v9. Suburb classifications remain internal diagnostics. The [starting XP](starting-xp-balance.md) and [staggered experience](experienced-city-balance.md) investigations remain separate from new-game settings and skill priorities.
 
@@ -182,6 +182,12 @@ Completed 27 December 2026.
 * [B0 results](npc-behaviour-baseline.md) reproduced 276 Stage 10 checkpoints and eight campaign saves. Both policies matched in 210 paired opportunities, 32 Medium observations and eight timed days. Seventeen suites passed 9,433 checks.
 * LEGACY / HYBRID used about 31 / 7.5 CPU seconds per opening day. Malton survivors spent 51% / 74% of standing time idle at cap. Mean completed skill waits were 11.7 / 287.7 minutes. HYBRID lost 27 funded opportunities to death.
 * Independent holdouts remain unused. Defer decisions, moving-player and later-city comparisons. Historical identity and wake risks remain open.
+
+## Phase II · B1 equipment retention and withdrawal · 28 December 2026
+
+* [REVISED](npc-behaviour-design.md#b1--revised-only) protects role equipment across automatic cleanup and transfers. Detailed and collective medical work budget outdoor tasks, use normal actions and reconsider cover each turn. One optional actor objective persists in v10. ORIGINAL, LEGACY and the player rules remain unchanged.
+* [Regression and campaign evidence](npc-behaviour-baseline.md#b1-measurements) covers 9,942 checks across 22 suites, 210 paired opportunities, four Malton weeks against B0 and [eight timed opening days](world-simulation-baseline.md#b1-measurements). All REVISED assistants retained scanners. Seven-day standing counts improved by 30 LEGACY and 354 HYBRID. DNA XP rose by 11,556 LEGACY and fell by 6,588 HYBRID.
+* Lower overall survivor income and fewer HYBRID purchases limit the balance claim. Returns can still be interrupted or delayed. Leave timing policy, syringe acquisition, service expeditions and independent validation to later work.
 
 ## After every stage
 

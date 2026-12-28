@@ -5,6 +5,7 @@ extends RefCounted
 const Event = preload("res://scripts/world_event.gd")
 const Plans = preload("res://scripts/world_event_plans.gd")
 const AI = preload("res://scripts/npc_ai.gd")
+const Field = preload("res://scripts/npc_utility/field_work.gd")
 const Levels = preload("res://scripts/simulation_levels.gd")
 
 var sequence := 0
@@ -264,6 +265,10 @@ func guide(s, a: Dictionary, b: Dictionary) -> bool:
 		if a.human and not Plans.safe_approach(s, a, goal, e.type):
 			release(s, a.id, "withdrew")
 			return false
+		if a.human and e.type == Event.REVIVE and s.behaviour_policy == s.BehaviourPolicy.REVISED:
+			if Field.depart(s, a, goal): return true
+			release(s, a.id, "withdrew")
+			return false
 		if AI.go(s, a, goal):
 			if a.human and not a.down and a.inside and s.current_block(a).id == goal.id and e.type != Event.REVIVE:
 				a.home = goal.id
@@ -275,7 +280,9 @@ func guide(s, a: Dictionary, b: Dictionary) -> bool:
 			if not b.revive_point or not Plans.can_serve(s, e, b):
 				_end(e, "service_ended")
 				return false
-			if a.inside: return s._try(a, "leave")
+			if a.inside:
+				if s.behaviour_policy == s.BehaviourPolicy.REVISED: return Field.depart(s, a, b)
+				return s._try(a, "leave")
 			return true # Stay with the team between triage passes.
 		if not a.inside and s.is_building(b):
 			if s._try(a, "enter"):

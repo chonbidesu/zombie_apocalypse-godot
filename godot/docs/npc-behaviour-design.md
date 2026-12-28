@@ -1,4 +1,4 @@
-# NPC behaviour · B0 diagnostic design
+# NPC behaviour · B1 field work and inventory
 
 28 December 2026 · [Progress](npc-behaviour-progress.md) · [Baseline and reproduction](npc-behaviour-baseline.md) · [World architecture](world-simulation-design.md)
 
@@ -8,7 +8,22 @@
 
 The [Stage 10 investigation](world-simulation-survivors.md) found 94% of the missing Malton human XP in combat. The [campaign comparison](world-simulation-comparison.md) also found more humans standing at day 60 on all six smaller HYBRID maps, despite just nine human purchases and no injections there. Counting only survivors or only commands obscures these differences. The [balance experiments](world-simulation-balance.md) show why more exposure or extra starting skills could distort the comparison. B0 changes no priority, wakeup, grant, route, success probability, starting condition or player action.
 
-## Where decisions diverge
+## B1 · REVISED only
+
+**Keep the last essential item.** [Simulation.npc_can_spare](../scripts/simulation.gd) checks the donor's live inventory at drop and give validation and in `_spare_item` before a request can move a UID. Actor zero and ORIGINAL bypass the new veto. The current supply objective, occupation, starting specialization and learned skills inform need. A NecroTech assistant, Scientist, original specialist or worker with Employment, Lab Experience or NecroNet keeps a scanner. The rule also covers a medic's last kit, applicable construction, power and communications supplies, armour, job equipment, compatible ammunition and the last usable weapon. A same-kind spare can satisfy a role. An equipped item stays put.
+
+* **Capacity and cleanup.** [Supplies.cleanup_item](../scripts/npc_utility/supplies.gd) selects a spare at the source when encumbrance or item count blocks a search. Both collective levels use that trip routine and can now consider a full pack if something can be released. Keep useful expendables and weapons during cleanup. Spare durable tools and obsolete items can go. If no candidate survives validation, abandon the trip. There is no separate inventory purge in the scheduler, managed planner or event system.
+* **Transfers.** Utility gifts use the normal offer and commit checks. Trust, rare-item limits, capacity, cooldowns and the request roll still apply. Requests erase and append the same item directly, so guarding only the give command would miss them. Legitimate consumption, installation, weapon breakage, the player's give and drop actions and inventory controls are unchanged.
+
+**Finish the outing.** [Field work](../scripts/npc_utility/field_work.gd) runs on the owner before routine detailed choices and in collective treatment. The utility planner retains its own choice of local leads, including a same-street opportunity for starting assistants. Collective work still uses the immediate street and existing service and group leads. The [event guide](../scripts/world_event_manager.gd) checks the same departure budget. No new destinations, injection permissions, supply targets or dispatches are generated for revival.
+
+* Require at least 30 HP, no infection, at most one local street threat under the existing hostile count, and an accessible intact entrance on the job block or a visible quiet neighbour. Count departure, a possible step, the street action, a possible step back, entry and **eight spare AP** for emergencies. Ordinary same-block sampling therefore needs 11 AP without a scout discount. Existing planner thresholds may be stricter. The estimate uses the movement endpoint for shared interiors and Free Running. Indoor discounts do not reduce projected street costs. Deliberate outings across fort boundaries are declined.
+* Recheck at the next ordinary decision. Use the real validator for tagging limits and Brain Rot. A rejected attempt can lead to withdrawal in the same turn without a phantom command. The existing 150-minute site avoidance records a failed lead. Other safe samples or an already confirmed local treatment can precede withdrawal. Completed outdoor first aid, tagging and treatment also lead back to cover. Outdoor aid for others uses the same reserve. Self-care remains possible.
+* Entry and each step still go through `_try`. A changed barricade or ruin can redirect a worker to a visible entrance. When no entrance is apparent, an exposed worker can try a legal ground move away from contact. An unarmed medical worker who witnesses a breach can also leave. No remote interior check establishes safety. There may be no safe route. Collective movement can still wait until the next assessment.
+
+**Persistence.** An optional integer `field_site` on the existing v10 actor holds a local job ID or −1 during withdrawal. Missing means no pending trip. Validate bounds and normalize on load. Ordinary completion or death clears the intention. The existing last action and avoidance fields survive handoff. No schema bump, migration or additional scheduler is needed. ORIGINAL ignores the intention. Keep the policy fixed for a reproducible continuation.
+
+## Where decisions diverge in B0 and ORIGINAL
 
 | Decision | Detailed · LEGACY everywhere or HYBRID ACTIVE | HYBRID NEIGHBOURHOOD | HYBRID STRATEGIC |
 | --- | --- | --- | --- |
@@ -39,4 +54,4 @@ Each `behaviour` key is `occupation/level/form`. Actor zero is excluded. LEGACY 
 * **Progression.** Check the planner's affordable target at opening, after actions and purchases and on detailed turns. `people_funded` counts each ID once. `funded` counts each target episode. Track purchase delay, death before purchase, changed target and pending wait separately. The original cohort ledger still measures cumulative earnings against the initial path. A long delay ending in death is excluded from the purchase mean.
 * **Medicine.** Stocks count retained items, known site IDs and actors with such knowledge. Flows include extractor and syringe acquisitions and drops, manufacture and consumption. A technician has Lab Experience. Departures and entries are physical transitions, with separate lab and marked-street arrivals. They do not imply trip intent. Seeker arrivals include standing on a marked street. Repeated visits can count again. A patient is followed by ID from injection through standing to the first safe state observed after their own command, death or the endpoint. A safe return does not guarantee later survival.
 
-The [controlled harness](../tests/npc_behaviour_opportunities.gd) reuses the same setup, schedules, legality trace and outcomes as [Stage 10](../tests/survivor_opportunities.gd). Positive controls exercise rare transitions. Changes to decisions, planning, equipment protection, role coordination and cadence remain deferred.
+The [controlled harness](../tests/npc_behaviour_opportunities.gd) reuses the same setup, schedules, legality trace and outcomes as [Stage 10](../tests/survivor_opportunities.gd). Positive controls exercise rare transitions. [B1 cases](../tests/survivor_b1_opportunities_test.gd) extend that fixture separately to preserve the reference matrix. Role coordination and cadence changes remain deferred.

@@ -4,6 +4,7 @@ extends RefCounted
 
 const C = preload("res://scripts/catalog.gd")
 const AI = preload("res://scripts/npc_ai.gd")
+const Field = preload("res://scripts/npc_utility/field_work.gd")
 const Levels = preload("res://scripts/simulation_levels.gd")
 const Planner = preload("res://scripts/npc_utility/planner.gd")
 const ShelterWork = preload("res://scripts/shelter_work.gd")
@@ -198,7 +199,12 @@ func _resolve(s, b: Dictionary, inside: Pool, outside: Pool) -> void:
 
 
 func _treat(s, b: Dictionary, pool: Pool) -> bool:
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED:
+		for a in pool.available:
+			if not a.human or a.down or a.busy_until > s.now(): continue
+			if Field.turn(s, a, b, pool.people) and s.simulation_levels.level_at(b.id) != _level: return false
 	for worker in pool.technicians:
+		if worker.busy_until > s.now(): continue
 		# A hidden wish to revive never substitutes for the current DNA sample.
 		if s.has_skill(worker, "lab_experience") and not s.item_kind(worker, "syringe").is_empty():
 			for target in pool.undead:
@@ -206,6 +212,7 @@ func _treat(s, b: Dictionary, pool: Pool) -> bool:
 				if s._try(worker, "revive", target.id): break
 				if s.simulation_levels.level_at(b.id) != _level: return false
 		if worker.busy_until > s.now() or s.item_kind(worker, "dna_extractor").is_empty(): continue
+		if not worker.inside and s.behaviour_policy == s.BehaviourPolicy.REVISED: continue
 		for target in pool.undead:
 			if not target.human and not target.down and target.tagged_until <= s.minute and s._try(worker, "extract", target.id): break
 		if s.simulation_levels.level_at(b.id) != _level: return false
@@ -215,6 +222,7 @@ func _treat(s, b: Dictionary, pool: Pool) -> bool:
 		var patient: Dictionary = {}
 		for target in pool.humans:
 			if not Planner.needs_first_aid(s, worker, target, diagnosis): continue
+			if not worker.inside and worker.id != target.id and s.behaviour_policy == s.BehaviourPolicy.REVISED and not Field.budget(s, worker, b, "heal"): continue
 			if patient.is_empty() or (target.infected and not patient.infected) or (
 					target.infected == patient.infected and target.hp < patient.hp):
 				patient = target
@@ -224,6 +232,7 @@ func _treat(s, b: Dictionary, pool: Pool) -> bool:
 
 func _survivor(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> void:
 	var enemy := pool.focus(s, a)
+	if not enemy.is_empty() and s.behaviour_policy == s.BehaviourPolicy.REVISED and Field.avoid_fight(s, a, b): return
 	var low: bool = s.npc_full_recovery and a.ap <= 8
 	var siege: bool = a.inside and Planner.breach_pressure(outside.attackers.size(), s.barricade_strength(b), pool.builders.size()) >= 0.85
 	if low or siege or (not enemy.is_empty() and (a.hp <= 22 or pool.threats.size() >= 2.5 * pool.humans.size())):
@@ -275,6 +284,10 @@ func _maintain(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 	if _dump(s, a, pool): return
 	if a in pool.technicians and outside.attackers.size() <= 1:
 		for z in outside.undead:
+			if s.behaviour_policy == s.BehaviourPolicy.REVISED:
+				var patient: bool = not z.human and s.dna_human_training(z) and s.has_skill(a, "lab_experience") and not s.item_kind(a, "syringe").is_empty()
+				if (patient or Field.can_sample(s, a, z)) and Field.depart(s, a, b): return
+				continue
 			if s.dna_human_training(z) or (not z.down and z.tagged_until <= s.minute and not s.item_kind(a, "dna_extractor").is_empty()):
 				if s._try(a, "leave"): return
 	if outside.threats.is_empty() and a.ap > 8:
@@ -295,7 +308,9 @@ func _maintain(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 func _resupply(s, a: Dictionary, b: Dictionary) -> bool:
 	if a.ap < 13 or s.minute < a.next_trip: return false
 	var kind: String = s.wanted_supply(a)
-	if kind.is_empty() or not s.acquisition_reason(a).is_empty(): return false
+	if kind.is_empty(): return false
+	if not s.acquisition_reason(a).is_empty():
+		if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL or Planner.Supplies.cleanup_item(s, a).is_empty(): return false
 	var supplies = s.npc_planner.supplies
 	supplies.observe(s, a, b, 0)
 	var choice: Vector2 = supplies.choose_site(s, a, b, kind, 0.0)
