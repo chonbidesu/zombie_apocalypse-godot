@@ -3,6 +3,7 @@ extends "res://tests/survivor_opportunities.gd"
 const Service = preload("res://scripts/npc_utility/revival_expedition.gd")
 const Event = preload("res://scripts/world_event.gd")
 const Pool = preload("res://scripts/collective_actions.gd").Pool
+const Trials = preload("res://tests/npc_behaviour_opportunities.gd")
 const JOB := "NecroTech Lab Assistant"
 const MARK := Fixture.SITE + 3
 const SAVE := "user://b6-trip.json"
@@ -25,6 +26,9 @@ func _initialize() -> void:
 			queue(schedule, condition)
 		continuation(schedule)
 		recovery(schedule)
+		changed_patient(schedule)
+		renewed_queue(schedule)
+		stationary_observer(schedule)
 	for reason in ["graffiti", "attack", "absent", "lost", "exit", "expired", "death"]:
 		interrupted(reason)
 	gates()
@@ -34,6 +38,7 @@ func _initialize() -> void:
 	ranking()
 	events()
 	laboratory()
+	follow_up()
 	print("B6 revival expeditions %d checks, %d failures" % [checks, failures])
 	quit(int(failures > 0))
 
@@ -61,6 +66,15 @@ func city(count := 1, doses := 1, jobs := [JOB]) -> Fixture:
 
 func start(s: Fixture, schedule: String) -> void:
 	s.begin(schedule != "LEGACY", SCHEDULES[schedule])
+
+
+func restore(schedule: String) -> Fixture:
+	var loaded := Fixture.new()
+	loaded.behaviour_policy = Fixture.BehaviourPolicy.REVISED
+	var modes := Fixture.SimulationLevels.Mode
+	loaded.configure_simulation_levels(modes.LEGACY if schedule == "LEGACY" else modes.HYBRID, SCHEDULES[schedule])
+	if not check(loaded.load_from(SAVE).is_empty(), schedule + " reload"): return null
+	return loaded
 
 
 func until(s: Fixture, command: String, count := 1) -> bool:
@@ -202,15 +216,101 @@ func sightings() -> void:
 	check(note.blocked and note.demand == 0 and note.at == -1, "Passing an empty site is not a visit")
 	z.x -= 3
 	s._relocate(z, MARK + 3, MARK)
-	Service.observe(s, a, s.blocks[MARK])
+	s.observe_npc_landmarks(a)
 	note = a.service_memory[str(MARK)]
 	check(not note.blocked and note.demand == 1, "Fresh local evidence reopens a closed lead")
 	var data := {"blocks":s.blocks, "actors":s.actors, "minute":s.minute}
 	check(Service.valid(a.service_memory, data), "Valid observation")
-	for key in ["seen", "risk", "demand", "blocked"]:
+	for key in ["seen", "risk", "demand", "blocked", "remaining_demand"]:
 		var bad: Dictionary = a.service_memory.duplicate(true)
 		bad[str(MARK)][key] = -2
 		check(not Service.valid(bad, data), "Reject bad observation " + key)
+	var inflated: Dictionary = a.service_memory.duplicate(true)
+	inflated[str(MARK)].remaining_demand = 2
+	check(not Service.valid(inflated, data), "Outstanding demand cannot exceed the peak")
+
+
+func changed_patient(schedule: String) -> void:
+	for change in ["down", "inside", "expired"]:
+		var s := city()
+		var a: Dictionary = s.actors[1]
+		var z: Dictionary = s.actors[2]
+		s.blocks[MARK].type = "hospital"
+		start(s, schedule)
+		if not until(s, "extract"): continue
+		match change:
+			"down": s.die(z)
+			"inside":
+				z.inside = true
+				s.population_registry.refresh(z)
+			"expired": z.tagged_until = s.minute
+		if not until(s, "enter"): continue
+		var fresh: bool = change == "expired"
+		check(s.commands.extract == 1 + int(fresh) and s.metrics.revivals == int(fresh),
+			schedule + " recheck after sampling " + change)
+		check(s.item_kind(a, "syringe").is_empty() == fresh and a.inside and not s.illegal,
+			schedule + " pay only for a valid treatment " + change)
+
+
+func renewed_queue(schedule: String) -> void:
+	# The second queue has the same count and risk as the first, but the
+	# technician saw the first one clear before returning to shelter.
+	var s := city(2, 2)
+	var a: Dictionary = s.actors[1]
+	var z: Dictionary = s.actors[3]
+	z.x += 3
+	start(s, schedule)
+	if not until(s, "enter"): return
+	var note: Dictionary = a.service_memory[str(MARK)]
+	check(note.blocked and note.demand == 1 and s.metrics.revivals == 1, schedule + " cleared queue retains peak")
+	if not check(s.save_to(SAVE) == OK, "Save cleared queue"): return
+	var loaded := restore(schedule)
+	if loaded == null: return
+	for t in [s, loaded]:
+		var worker: Dictionary = t.actors[1]
+		var patient: Dictionary = t.actors[3]
+		patient.x -= 3
+		t._relocate(patient, MARK + 3, MARK)
+		worker.inside = false
+		worker.x += 2
+		t._relocate(worker, Fixture.SITE, MARK - 1)
+		t.observe_npc_landmarks(worker)
+		var current: Dictionary = worker.service_memory[str(MARK)]
+		check(not current.blocked and current.demand == 1 and current.at == note.at,
+			schedule + " fresh queue of the same size reopens a cleared lead")
+		worker.inside = true
+		worker.x -= 2
+		t._relocate(worker, MARK - 1, Fixture.SITE)
+		var home: Dictionary = t.current_block(worker)
+		t._schedule_npc(worker, t.clock_step + 3000)
+		t.advance(2)
+		check(not Service.depart(t, worker, home), schedule + " renewed demand respects the visit interval")
+		t.advance(Service.RETRY)
+		check(Service.depart(t, worker, home), schedule + " remembered new queue permits another service trip")
+
+
+func stationary_observer(schedule: String) -> void:
+	var s := city()
+	var a: Dictionary = s.actors[1]
+	var z: Dictionary = s.actors[2]
+	a.x += 2
+	a.inside = false
+	a.next_think = 9000
+	start(s, schedule)
+	s.observe_npc_landmarks(a)
+	s.advance(15)
+	z.x += 3
+	s._relocate(z, MARK, MARK + 3)
+	if not check(s.save_to(SAVE) == OK, "Save stationary observer"): return
+	var loaded := restore(schedule)
+	if loaded == null: return
+	for t in [s, loaded]:
+		var worker: Dictionary = t.actors[1]
+		t.observe_npc_landmarks(worker)
+		var current: Dictionary = worker.service_memory[str(MARK)]
+		check(current.blocked and current.demand == 0 and current.at == -1,
+			schedule + " stationary technician sees the empty street")
+	check(a.service_memory == loaded.actors[1].service_memory, schedule + " reload preserves service evidence")
 
 
 func delayed_stand() -> void:
@@ -231,10 +331,8 @@ func delayed_stand() -> void:
 	check(s._try(a, "revive", z.id), "Delayed patient injected")
 	s.advance(29)
 	check(z.down and z.ap == 8 and s.save_to(SAVE) == OK, "Resting before stand")
-	var loaded := Fixture.new()
-	loaded.behaviour_policy = Fixture.BehaviourPolicy.REVISED
-	loaded.configure_simulation_levels(Fixture.SimulationLevels.Mode.HYBRID, Vector3i.ZERO)
-	if not check(loaded.load_from(SAVE).is_empty(), "Load waiting patient"): return
+	var loaded := restore("STRATEGIC")
+	if loaded == null: return
 	for t in [s, loaded]:
 		var p: Dictionary = t.actors[2]
 		t.advance(30)
@@ -342,16 +440,44 @@ func laboratory() -> void:
 		check(s.item_kind(a, "syringe").is_empty() == legal and not s.illegal, condition + " real consumption")
 
 
+func follow_up() -> void:
+	# First safety and 24-hour survival are separate outcomes. The observer
+	# must keep following a revived patient even after they reach cover.
+	for dies in [false, true]:
+		var s := Trials.Probe.new()
+		s.behaviour_policy = Fixture.BehaviourPolicy.REVISED
+		s.setup(23, [JOB], 1, "hospital")
+		var a: Dictionary = s.actors[1]
+		var z: Dictionary = s.actors[2]
+		a.human_skills.append("lab_experience")
+		s.give_item(a, "syringe")
+		a.next_think = 9000
+		z.inside = true
+		z.original_human = true
+		z.prefers_undead = false
+		s.begin(false, Vector3i.ZERO)
+		check(s._try(a, "revive", z.id), "Inject follow-up patient")
+		s.advance(5)
+		var early := s.sample()
+		check(early.returns == 1 and s.records[z.id].group.patient_safe == 1, "Observe initial safe stand")
+		check(not early.revival.has("followed_day"), "Exclude partial follow-up")
+		s._schedule_npc(z, s.clock_step + s.DAY_STEPS * 2)
+		s.advance(720)
+		if dies: s.die(z)
+		s.advance(720)
+		var final := s.sample()
+		check(final.revival.followed_day == 1 and final.revival.get("survived_day", 0) == int(not dies),
+			"Count survival through the first full day")
+		check(final.revival.get("redied", 0) == int(dies) and not s.illegal, "Follow deaths after first shelter")
+
+
 func continuation(schedule: String) -> void:
 	var s := city(2, 2)
 	start(s, schedule)
 	if not until(s, "extract"): return
 	if not check(s.save_to(SAVE) == OK, "Save service"): return
-	var t := Fixture.new()
-	t.behaviour_policy = Fixture.BehaviourPolicy.REVISED
-	var modes := Fixture.SimulationLevels.Mode
-	t.configure_simulation_levels(modes.LEGACY if schedule == "LEGACY" else modes.HYBRID, SCHEDULES[schedule])
-	if not check(t.load_from(SAVE).is_empty(), "Load service"): return
+	var t := restore(schedule)
+	if t == null: return
 	s.trace.clear()
 	s.advance(50)
 	t.deadline_aware = false

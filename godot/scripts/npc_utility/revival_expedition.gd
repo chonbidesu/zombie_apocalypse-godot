@@ -63,15 +63,24 @@ static func _note(s, a: Dictionary, id: int, demand: int, risk: int, blocked: bo
 	records[str(id)] = {"at":s.minute, "seen":s.minute, "demand":demand, "risk":risk, "blocked":blocked}
 
 
-# Passing a previously closed marker can supply new local evidence. Never
-# reopen a failed lead merely because another day has elapsed.
-static func observe(s, a: Dictionary, site: Dictionary) -> void:
-	if not a.human or a.down or not s.has_skill(a, "lab_experience") or active(a): return
-	if a.inside and s.current_block(a).id == site.id: return
+static func observe(s, a: Dictionary) -> void:
+	if a.down or active(a): return
+	for id: int in a.npc_known_markers:
+		if id < 0 or id >= s.blocks.size(): continue
+		var site: Dictionary = s.blocks[id]
+		if not s.npc_site_visible(a, site) or (a.inside and s.current_block(a).id == id): continue
+		_update_sighting(s, a, site)
+
+
+# A visit can end with fewer patients than its peak. Compare with the last count.
+# A clock change by itself never reopens a failed lead.
+static func _update_sighting(s, a: Dictionary, site: Dictionary) -> void:
 	var note: Dictionary = a.get("service_memory", {}).get(str(site.id), {})
 	var view := _survey(s, site)
-	var changed: bool = view.demand != note.get("demand") or view.risk != note.get("risk")
-	if note.get("blocked", false) and not changed: return
+	var changed: bool = view.demand != note.get("remaining_demand", note.get("demand")) or view.risk != note.get("risk")
+	if not changed:
+		if not note.blocked: note.seen = s.minute
+		return
 	# A sighting updates confidence but does not count as a service visit.
 	_note(s, a, site.id, view.demand, view.risk, view.demand == 0 or view.risk >= 2)
 	a.service_memory[str(site.id)].at = note.get("at", -1)
@@ -83,10 +92,12 @@ static func valid(records: Variant, city: Dictionary) -> bool:
 		if not key is String or str(int(key)) != key or int(key) < 0 or int(key) >= city.blocks.size(): return false
 		var record = records[key]
 		if not record is Dictionary or not record.get("blocked") is bool: return false
-		for name in ["at", "seen", "risk", "demand"]:
+		for name in ["at", "seen", "risk", "demand", "remaining_demand"]:
+			if name == "remaining_demand" and not record.has(name): continue
 			var v = record.get(name)
 			if typeof(v) not in [TYPE_FLOAT, TYPE_INT] or v != int(v) or v < (-1 if name == "at" else 0): return false
 			if v > (city.minute if name in ["at", "seen"] else 3 * city.actors.size() + 2): return false
+			if name == "remaining_demand" and v > record.demand: return false
 			record[name] = int(v)
 	return true
 
@@ -205,6 +216,8 @@ static func resume(s, a: Dictionary, here: Dictionary) -> bool:
 		var limited: bool = not supplied or a.ap < back + Field.RESERVE + 2 or job.remaining <= back
 		var retry: bool = limited and view.demand > 0 and risk < 2 and not path.is_empty()
 		_note(s, a, site.id, job.demand, risk, not retry)
+		if view.demand < job.demand:
+			a.service_memory[str(site.id)].remaining_demand = view.demand
 	elif safe and not _crowded(s, here) and not s.item_kind(a, "dna_extractor").is_empty():
 		var out := _path(s, here.id, site.id)
 		var back := _path(s, site.id, home.id)

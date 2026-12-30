@@ -899,3 +899,16 @@ The paired headless opening days ran on Windows with Godot 4.7.2 stable .NET Deb
 Within each mode the opening saves were identical across B5 and B6. All four runs matched their campaign's first-day actions, planner calls, route counts and RNG. No technician qualified that day. One sample per setting establishes neither a speedup nor the cost of service later in the week. The seven-day diagnostic campaigns ran in parallel and are excluded from timings.
 
 On days one through seven across two seeds, LEGACY / HYBRID saw 35 / 2 injections and 35 / 2 human stands. Stage 10 saw none. Human deaths increased from B5's 403 / 120 to 418 / 121. All four new saves reloaded. Keep the current defaults and defer longer-term survival, independent seeds, late-city and rendered measurements.
+
+## B6 verification
+
+29 December 2026 · [Raw timings](../reports/npc-behaviour-b6-verification-performance.jsonl) · [Campaign endpoints](../reports/npc-behaviour-b6-verification-campaigns.jsonl) · [Regression](../reports/npc-behaviour-b6-verification-regression.jsonl) · [Funnel and reproduction](npc-behaviour-baseline.md#b6-verification)
+
+Repeated the [B6 opening day](#b6-measurements) sequentially before and after the marker memory corrections. Windows, Godot 4.7.2 stable .NET Debug, Core i5-13400F, 16 logical processors, headless Original Malton, 4,000 NPCs, seed 4815, REVISED, default deadlines and natural dormancy. Each timing excludes campaign diagnostics, setup, save and reload.
+
+| Mode | CPU seconds before | CPU seconds after | Wall seconds before | Wall seconds after | Actions in both runs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| LEGACY | 37.38 | 36.97 | 37.83 | 37.54 | 110,904 |
+| HYBRID | 16.94 | 16.48 | 17.08 | 16.68 | 95,426 |
+
+Within each mode both results reproduced the original B6 opening save, RNG, route queries, detailed decisions and worker counts. With one run per setting and no trained technicians on day one, these differences cannot establish a speedup or measure active service cost. The separately instrumented weeks reproduced the Stage 10 zero-injection result in ORIGINAL and 35 / 2 in REVISED. All four corrected campaigns matched the archived B6 daily counters. Their final saves differed only in 44 actors' service observations.

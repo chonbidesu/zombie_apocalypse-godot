@@ -2,7 +2,7 @@
 
 [Design and metric definitions](npc-behaviour-design.md) · [Performance and balance baseline](npc-behaviour-baseline.md) · [World simulation history](world-simulation-progress.md)
 
-**Current status · B6 complete.** LEGACY and ORIGINAL remain the defaults. [Revival expeditions](npc-behaviour-design.md#b6--revival-expeditions-under-revised) delivered treatment in both modes. [Campaign results](npc-behaviour-baseline.md#b6-measurements) show continuing shortages, long waits and higher mortality than B5.
+**Current status · B6 verified.** LEGACY and ORIGINAL remain the defaults. [Revival expeditions](npc-behaviour-design.md#b6--revival-expeditions-under-revised) delivered treatment in both modes. [Verification](npc-behaviour-baseline.md#b6-verification) covers the marker memory corrections. [Campaign results](npc-behaviour-baseline.md#b6-measurements) show continuing shortages, long waits and higher mortality than B5.
 
 ## B0 · Diagnostics and reproducible reference · 28 December 2026
 
@@ -54,3 +54,9 @@
 * [26 suites and two REVISED repeats](../reports/npc-behaviour-b6-regression.jsonl) passed 11,265 checks including 270 [B6 checks](../tests/npc_revival_expedition_test.gd). ORIGINAL reproduced 210 B0 trials after excluding the later kit-shortage count. All 15 REVISED remembered-patient trials delivered treatment and returned. The [verifier](../tools/verify_npc_behaviour_b6.mjs) checks 64 B5 and B6 daily observations plus four timed days. All four B6 campaigns reloaded.
 * [Two Malton weeks per mode](npc-behaviour-baseline.md#b6-measurements) produced 35 / 2 injections in LEGACY / HYBRID, including 17 / 2 during expeditions. Stage 10 recorded zero in both modes. All patients stood, 34 / 2 reached observed safety and all 15 / 1 with full-day follow-up survived that day. Human deaths rose from B5's 403 / 120 to 418 / 121. Both HYBRID injections occurred on seed 4815. Keep REVISED experimental.
 * [Opening-day CPU](world-simulation-baseline.md#b6-measurements) was 36.80 / 16.06 seconds. Both opening saves matched B5 before qualification. Revisit stockouts, unresolved waits, mortality and service cost later in the campaign. Independent seeds, longer follow-up and rendered timings remain open.
+
+## B6 verification · 29 December 2026
+
+* Corrected two [marker memory](npc-behaviour-design.md#b6--revival-expeditions-under-revised) errors. The technician can recognize a new queue matching the previous peak after clearing a street. A stationary technician also notices changes on visible streets with a warm landmark cache. Earlier v10 records still load. No change to treatment, travel prices, event priority, AP, AI defaults or player actions.
+* [Regression](../reports/npc-behaviour-b6-verification-regression.jsonl) passed 11,357 checks across 26 suites and two REVISED repeats. The [B6 suite](../tests/npc_revival_expedition_test.gd) now has 362 checks. All 420 opportunity trials matched the references. The [replay check](../tools/verify_npc_behaviour_b6.mjs) reconciles syringe stocks across the full roster and checks outcomes against the Stage 10 and B6 evidence.
+* [Malton verification](npc-behaviour-baseline.md#b6-verification) reproduced zero ORIGINAL injections and 35 / 2 REVISED injections in LEGACY / HYBRID. Across the four corrected saves only 44 actors' service records changed. All 37 patients stood, 36 reached observed safety and 16 survived a full observable day. [Opening-day CPU](world-simulation-baseline.md#b6-verification) measured 36.97 / 16.48 seconds. Keep the defaults. Stockouts, 502 unresolved waits, later service cost, independent seeds and longer follow-up remain open.

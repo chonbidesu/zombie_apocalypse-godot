@@ -2,7 +2,7 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed after NPC behaviour B6 · 29 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed after NPC behaviour B6 verification · 29 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
@@ -364,7 +364,7 @@ Under REVISED, [shared professional decisions](npc-behaviour-design.md#b5--necro
 
 Under REVISED, [marker service](npc-behaviour-design.md#b6--revival-expeditions-under-revised) uses a technician's own public landmarks and bounded observations. Both collective levels share the detailed planner's trip decisions. The same owner checks directed routes and return AP, reassesses the street and commits ordinary extraction, injection and withdrawal commands. Existing local group recruitment and solo work are mutually exclusive. A revived NPC can use the sparse arrival queue to stand and seek cover. A downed patient's deadline is derived on load and handoff. No new global clock, remote utility pass or census input.
 
-Optional v10 actor observations and AP objectives need no migration. ORIGINAL remains the policy fallback and LEGACY the default mode. See [B6 measurements](world-simulation-baseline.md#b6-measurements) for scope and limits.
+The landmark cache tracks geography and graffiti. On each existing observation a trained worker separately updates visible queues among at most eight known markers. A newly loaded cache and a warm cache now yield the same service observations. The optional v10 `remaining_demand` records the last count when a visit ended below peak demand. Older records fall back to the stored count. No migration is required. ORIGINAL remains the policy fallback and LEGACY the default mode. See [B6 measurements](world-simulation-baseline.md#b6-measurements) for scope and limits.
 
 ## Questions reserved for later stages
 

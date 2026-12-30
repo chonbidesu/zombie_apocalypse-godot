@@ -500,9 +500,27 @@ The 26 headless suites and two additional REVISED repeats passed **11,265 checks
 
 All 210 ORIGINAL trials matched B0 after excluding the additive kit-shortage counter. All 42 REVISED active controls matched LEGACY. All 15 previously idle three-block controls delivered one injection, spent ten AP through entry and returned indoors. LEGACY and ACTIVE injected at minutes 19.1–20.2, neighbourhood at 30, strategic at 135 and the 60-minute strategic variant at 75. The harness holds its targets busy. Use the live fixtures and campaigns for standing.
 
-Run `node godot/tools/verify_npc_behaviour_b6.mjs` to recheck the retained observations. To regenerate, use PowerShell 7, Node 24, the [engine and imported project](world-simulation-baseline.md#reproduction) and the [B5 command matrix](#b5-verification-and-reproduction). Use revision `6778d73` for B5 and the current tree for B6. Keep each campaign summary beside its four run directories. Use the [B0 opportunity loop](#controls-and-replication) on B6. Supply the two campaign summaries, two opportunity logs and four timing summaries in this order.
+Run `node godot/tools/verify_npc_behaviour_b6.mjs` to recheck the retained observations. To regenerate, use PowerShell 7, Node 24, the [engine and imported project](world-simulation-baseline.md#reproduction) and the [B5 command matrix](#b5-verification-and-reproduction). Use revision `6778d73` for B5 and `947433f` for the initial B6 sample. Keep each campaign summary beside its four run directories. Use the [B0 opportunity loop](#controls-and-replication) on B6. Supply the two campaign summaries, two opportunity logs and four timing summaries in this order.
 
 ```powershell
 & $console --headless --path godot --audio-driver Dummy --script res://tests/npc_revival_expedition_test.gd
 node godot/tools/verify_npc_behaviour_b6.mjs $b5Week $b6Week $originalLog $revisedLog $b5Legacy $b5Hybrid $b6Legacy $b6Hybrid
+```
+
+## B6 verification
+
+29 December 2026 · [Verified endpoints](../reports/npc-behaviour-b6-verification-campaigns.jsonl) · [Regression](../reports/npc-behaviour-b6-verification-regression.jsonl) · [Timings](world-simulation-baseline.md#b6-verification)
+
+**Marker memory.** Before correction, 16 assertions failed in the expanded fixture. The technician compared a new queue of one with the previous peak of one even after observing that nobody remained. A stationary technician could also miss a visible queue change until a reload cleared the landmark cache. [The corrected logic](npc-behaviour-design.md#b6--revival-expeditions-under-revised) passed both cases in LEGACY, active HYBRID and both collective levels, including a second departure after the 180-minute interval.
+
+**Regression.** The 26 suites and two REVISED repeats passed 11,357 checks, including 362 [B6 checks](../tests/npc_revival_expedition_test.gd). Technicians kept their syringe if a sampled patient went down or moved indoors. An expired profile required another legal scan. Separate survival controls distinguished first shelter, partial follow-up and a death twelve hours after standing. The parallel planner and threaded recovery matched 10,093 and 13,434 ordered actions respectively. The search coverage test wrote its generated table to isolated user storage. All 210 ORIGINAL opportunities matched B0 after removing the later kit-shortage counter. All 210 REVISED opportunities matched B6, including 15 successful trips to remembered markers.
+
+**Malton.** On revision `947433f`, the four ORIGINAL campaigns reproduced the Stage 10 day-seven saves byte for byte. The four REVISED campaigns reproduced the B6 saves. Repeating REVISED after the fixes delivered 20 and 15 LEGACY injections on seeds 4815 and 23, and 2 and 0 in HYBRID. All twelve final saves reloaded. The [expedition counts](#expedition-service-and-patient-outcomes) separate the 17 LEGACY and 2 HYBRID expedition injections from the 18 additional local injections in LEGACY. No additional revival can be attributed to the memory corrections on these seeds.
+
+All 32 corrected daily observations matched the published B6 counters, including the [full funnel](#the-revival-funnel), action totals, route requests and RNG. Comparing the decoded REVISED saves before and after correction showed changes only in `service_memory` on 18 and 14 LEGACY actors and 6 and 6 HYBRID actors, in seed order. The full roster retained 61 / 19 syringes after 96 / 21 finds and 35 / 2 injections. Standing technicians held 58 / 19. There were no manufactured or discarded doses. All 38 trips ended with safe re-entry. Only 16 of 37 patients had a full day of follow-up after standing. Stockouts, 383 / 119 unresolved waits and the concentration of HYBRID results on seed 4815 limit conclusions about coverage.
+
+**Reproduction.** Use the same four Malton cases and diagnostic runner as [B5](#b5-verification-and-reproduction) once per policy, then the [opportunity loop](#controls-and-replication). The following check compares each day with Stage 10 or the published B6 counters. It verifies the final save files, balances AP, XP and syringes, and writes the eight endpoints separately from the original reports.
+
+```powershell
+node godot/tools/verify_npc_behaviour_b6.mjs --replay $originalWeek $revisedWeek $originalLog $revisedLog
 ```

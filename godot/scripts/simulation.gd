@@ -460,8 +460,14 @@ func npc_local_people(a: Dictionary) -> Array:
 func observe_npc_landmarks(a: Dictionary) -> void:
  var here: int = a.y * width + a.x
  var view := Vector3i(here, npc_landmark_version, int(a.inside) + 2 * int(has_skill(a, "necro_employment")))
- if _npc_landmark_views.get(a.id, Vector3i(-1, -1, -1)) == view: return
- _npc_landmark_views[a.id] = view
+ if _npc_landmark_views.get(a.id, Vector3i(-1, -1, -1)) != view:
+  _npc_landmark_views[a.id] = view
+  _refresh_npc_landmarks(a)
+ # Occupants and current DNA can change without movement or new graffiti.
+ if behaviour_policy == BehaviourPolicy.REVISED and a.human and has_skill(a,"lab_experience"):
+  Revival.observe(self,a)
+
+func _refresh_npc_landmarks(a: Dictionary) -> void:
  if not a.has("npc_known_clinics"): a.npc_known_clinics = []
  if not a.has("npc_known_markers"): a.npc_known_markers = []
  for site: Dictionary in npc_local_sites(a):
@@ -469,7 +475,6 @@ func observe_npc_landmarks(a: Dictionary) -> void:
    a.npc_known_clinics.append(site.id)
    if a.npc_known_clinics.size() > 8: a.npc_known_clinics.pop_front()
   if site.revive_point:
-   if behaviour_policy == BehaviourPolicy.REVISED: Revival.observe(self,a,site)
    if not a.npc_known_markers.has(site.id):
     a.npc_known_markers.append(site.id)
     if a.npc_known_markers.size() > 8: a.npc_known_markers.pop_front()

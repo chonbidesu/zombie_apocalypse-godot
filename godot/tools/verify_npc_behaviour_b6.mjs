@@ -11,8 +11,10 @@ const write = (name, rows) => writeFileSync(report('b6-' + name), rows.map(r => 
 const sum = (rows, key) => rows.reduce((n,r) => n + (r[key] ?? 0), 0)
 const stages = ['B5','B6']
 const args = process.argv.slice(2)
-assert([0,8].includes(args.length))
-const [b5,b6,original,revised,...days] = args
+// Keep the published B5/B6 comparison intact when checking the memory fixes.
+const replayWeeks = args[0] === '--replay' ? args.slice(1,3) : null
+assert(replayWeeks ? args.length === 5 : [0,8].includes(args.length))
+const [b5,b6,original,revised,...days] = replayWeeks ? [null,null,...args.slice(3)] : args
 const controls = read(report('b0-opportunities'))
 if (original) {
   const replay = read(original)
@@ -20,6 +22,7 @@ if (original) {
   assert.deepEqual(replay, controls)
 }
 const trials = read(revised ?? report('b6-opportunities'))
+if (replayWeeks) assert.deepEqual(trials,read(report('b6-opportunities')))
 assert.equal(trials.length, 210)
 for (const [i,r] of trials.entries()) {
   const key = v => [v.seed,v.case,v.schedule]
@@ -53,11 +56,18 @@ function campaign(path,stage) {
     assert.equal(sum(groups,'actor_steps'),14400 * r.total * r.day)
     assert.equal(sum(groups,'opening_ap') + sum(groups,'earned_ap'),sum(groups,'spent_ap') + sum(groups,'unused_ap'))
     assert.equal(sum(groups,'xp'),r.xp_earned)
+    // These campaigns open without syringes and the player makes no transfers.
+    // Include stock on downed actors and zombies when reconciling consumption.
+    if (replayWeeks) assert.equal(sum(groups,'found_syringe') + sum(groups,'made_syringe'),
+      sum(groups,'retained_syringe') + sum(groups,'dropped_syringe') + r.injections)
     if (r.day === 7) {
       const actors = saves.get(r.save_sha256)
+      assert(actors,`No matching final save for ${stage} ${r.mode} ${r.seed}`)
       assert.equal(actors.length,r.total)
       assert.equal(actors.filter(a => a.human && !a.down).length,r.humans)
       assert.equal(actors.filter(a => a.human && a.down).length,r.revivifying)
+      if (replayWeeks) assert.equal(actors.flatMap(a => a.inventory).filter(x => x.kind === 'syringe').length,
+        sum(groups,'retained_syringe'))
       const techs = actors.filter(a => a.human && !a.down && a.human_skills.includes('lab_experience'))
       assert.equal(techs.length,r.technicians)
       assert.equal(techs.flatMap(a => a.inventory).filter(x => x.kind === 'syringe').length,r.necrotech.syringes ?? 0)
@@ -130,4 +140,30 @@ if (b6) {
   write('campaigns',rows)
   write('performance',times)
   write('opportunities',trials)
+}
+
+if (replayWeeks) {
+  const stage10 = read(new URL('../reports/world-simulation-stage-10-campaigns.jsonl',import.meta.url))
+    .filter(r => r.map === 'malton')
+  const endpoints = []
+  for (const [index,path] of replayWeeks.entries()) {
+    const policy = index ? 'REVISED' : 'ORIGINAL'
+    const expected = index ? rows.filter(r => r.stage === 'B6') : stage10
+    const actual = campaign(path, index ? 'B6' : 'Stage 10')
+    assert.equal(actual.length,32)
+    assert.equal(expected.length,32)
+    for (const ref of expected) {
+      const r = actual.find(v => v.mode === ref.mode && v.seed === ref.seed && v.day === ref.day)
+      assert(r,`Missing ${policy} ${ref.mode} ${ref.seed} day ${ref.day}`)
+      assert.equal(r.policy,policy)
+      // B6 saves carry updated service observations. Compare every archived
+      // funnel counter, including waits, censored stands and 24-hour outcomes.
+      const keys = index ? Object.keys(ref).filter(k => k !== 'save_sha256') :
+        ['actions','planner_calls','routes','rng','humans','human_losses','injections','returns','save_sha256']
+      for (const k of keys) assert.deepEqual(r[k],ref[k],`${r.mode} ${r.seed} day ${r.day} ${k}`)
+      if (r.day === 7) endpoints.push(r)
+    }
+  }
+  write('verification-campaigns',endpoints)
+  console.log('Matched 64 daily observations and 420 trials. Checked eight final saves.')
 }
