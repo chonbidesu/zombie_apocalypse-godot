@@ -66,17 +66,17 @@ static func survival(s, b: Dictionary, ids: Array[int], pool, outside) -> Array:
 			if a.hp <= 22 or a.infected: continue
 			if a in pool.technicians:
 				var marker: Dictionary = s.npc_planner.service_target(s, a)
-				if not marker.is_empty(): return [Event.REVIVE, marker.id]
+				if not marker.is_empty(): return [Event.REVIVE, marker.id, id]
 			if pool.mechanics.has(id):
 				var damage := Shelter.reclaim_target(s, a, b)
 				if not damage.is_empty():
 					var lab: bool = s.visible_type(damage, a) == "necrotech_lab"
-					return [Event.LAB if lab else Event.RECLAIM, damage.id]
+					return [Event.LAB if lab else Event.RECLAIM, damage.id, id]
 			if not s.item_kind(a, "fuel_can").is_empty() or not s.item_kind(a, "portable_generator").is_empty():
 				for site: Dictionary in s.npc_local_sites(a):
 					if s.visible_type(site, a) != "necrotech_lab" or site.ruin > 0 or s.powered(site): continue
 					if site.fort != b.fort or site.barricade > 4 or Planner._outside_hostiles(s, site) > 0: continue
-					if site.generator or not s.item_kind(a, "portable_generator").is_empty(): return [Event.LAB, site.id]
+					if site.generator or not s.item_kind(a, "portable_generator").is_empty(): return [Event.LAB, site.id, id]
 	if scout.inside:
 		if s.can_barricade(b) and ids.any(func(id): return pool.builders.has(id)) and (b.barricade < 4 or not outside.threats.is_empty()):
 			return [Event.SHELTER, b.id]
@@ -86,6 +86,30 @@ static func survival(s, b: Dictionary, ids: Array[int], pool, outside) -> Array:
 	var shelter := AI.retreat_target(s, scout, b)
 	var goal: int = s.strategic.travel_target(s, scout, b) if shelter.is_empty() else shelter.id
 	return [Event.MIGRATE, goal] if goal >= 0 else []
+
+
+# Only commit a pair to an optional neighbouring job. Unmatched workers
+# still have their normal individual plans. Evacuations never use this cap.
+static func work_party(s, ids: Array[int], pool, kind: String, lead: int) -> Array[int]:
+	var worker: Dictionary = s.actors[lead]
+	if worker.hp < 30 or worker.ap < 16 or worker.infected: return []
+	var partner := -1
+	var best := 0
+	for id in ids:
+		var a: Dictionary = s.actors[id]
+		if id == lead or a.hp < 30 or a.ap < 16 or a.infected: continue
+		if pool.builders.size() == 1 and pool.builders.has(id): continue
+		var fit := 1
+		if a in pool.medics: fit = 2
+		if kind == Event.LAB:
+			for item in ["fuel_can", "portable_generator"]:
+				if s.item_kind(worker, item).is_empty() and not s.item_kind(a, item).is_empty(): fit = 3
+		if kind == Event.REVIVE and a not in pool.technicians: continue
+		if fit > best:
+			best = fit
+			partner = id
+	if partner < 0: return []
+	return [lead, partner]
 
 
 static func safe_approach(s, a: Dictionary, goal: Dictionary, kind: String) -> bool:

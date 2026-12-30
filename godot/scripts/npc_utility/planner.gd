@@ -6,6 +6,7 @@ const Revival = preload("res://scripts/npc_utility/revival_expedition.gd")
 const Field = preload("res://scripts/npc_utility/field_work.gd")
 const Combat = preload("res://scripts/npc_utility/combat_expedition.gd")
 const Aid = preload("res://scripts/npc_utility/first_aid.gd")
+const Team = preload("res://scripts/npc_utility/cooperation.gd")
 const Catalog = preload("res://scripts/catalog.gd")
 const Desire = preload("res://scripts/npc_utility/desire.gd")
 const Progression = preload("res://scripts/npc_utility/progression.gd")
@@ -331,6 +332,7 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 		if Field.turn(s, a, here, present): return 0
 		if _train_sheltered(s, a, present, skill): return 0
 		if Combat.care(s, a, here, present): return 0
+		if Team.turn(s, a, here, present): return 0
 		skill = "" # No fallback purchase in contact or during withdrawal.
 	# Seek a nearby entrance while there is still AP to reach and enter it.
 	if s.npc_full_recovery and a.ap <= 8:
@@ -639,9 +641,10 @@ func _indoor_work(s, a: Dictionary, here: Dictionary, present: Array, outside: i
 			_offer(s, a, priority, "barricade")
 	if not s.doors_closed(here) and s.has_doors(here): _offer(s, a, 0.36, "close")
 	var shareable: Array = []
-	for kind: String in SHARE:
-		var item: Dictionary = s.item_kind(a, kind)
-		if not item.is_empty() and not s.supply_needed_by(a, kind): shareable.append([kind, item])
+	if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL:
+		for kind: String in SHARE:
+			var item: Dictionary = s.item_kind(a, kind)
+			if not item.is_empty() and not s.supply_needed_by(a, kind): shareable.append([kind, item])
 	for other in present:
 		if not other.human and other.down:
 			_offer(s, a, 0.53, "dump", other.id)

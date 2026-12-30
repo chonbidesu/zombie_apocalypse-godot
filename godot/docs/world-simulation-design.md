@@ -2,7 +2,7 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed after NPC behaviour B8 · 30 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed after the B8 balance follow-up · 30 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
@@ -375,6 +375,12 @@ Under REVISED, [survivor training](npc-behaviour-design.md#b7--adaptive-progress
 The [REVISED shelter decisions](npc-behaviour-design.md#b8--shelter-defence-and-recovery-under-revised) share local repair, threat and maintenance checks across all three levels. Use B2 supply and reinforcement invitations for real workers. The owner rechecks the room, doors and two-way roof connection before heavy work. Prepared utility offers cannot independently commit another wall or assign the final entrance. Neither the analysis of wall lifetime nor the suburb classifications feed back into decisions.
 
 The same v10 actors, blocks, objectives and AP deadlines persist. No migration, new clock, independent action writer or player rule change. Keep LEGACY and ORIGINAL as defaults. See [measurements](world-simulation-baseline.md#b8-measurements).
+
+## Phase II · B8 balance follow-up
+
+The [B8 balance changes](npc-behaviour-design.md#b8-balance--survivor-cooperation-under-revised) share local aid, supply handoffs, reserve checks and retreat across detailed and collective REVISED turns. Only the owner commits actions. Optional travelling work parties recruit the lead and one partner from the ready pool, leaving ongoing work alone. Use existing B2 intentions, event memberships, spatial observations and cooldowns. A successful shared pipe dispatch can store an optional validated origin minute `last_pipe_trip`. Missing means no notice in v10 or older saves. No schema bump or migration.
+
+LEGACY and ORIGINAL remain the defaults. The [interval sensitivity tests](npc-behaviour-baseline.md#b8-balance-measurements) change only a fixture. Neither global timing, player mechanics, zombie policy nor the rules for going offline have changed. The proposals for addressing distant wall loss are unimplemented.
 
 ## Questions reserved for later stages
 

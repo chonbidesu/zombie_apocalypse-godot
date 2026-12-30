@@ -163,28 +163,40 @@ static func retreat(s,a: Dictionary,forced: bool = false, siege: bool = false) -
  var here = s.current_block(a)
  var hostiles = s.occupants(here,a.inside).any(func(t): return not t.human and not t.down)
  if a.inside and not hostiles and not siege: return false
+ var revised: bool = s.behaviour_policy == s.BehaviourPolicy.REVISED
+ var checked: bool = revised and (a.inside or hostiles or (a.ap <= 8 and not here.barricade))
+ var refuge: Dictionary = local_refuge(s,a,here) if checked else {}
+ if not refuge.is_empty() and (a.inside or hostiles or refuge.barricade):
+  return relocate(s,a,here,refuge)
  if not a.inside and s.is_building(here) and here.ruin == 0 and here.barricade <= 4 and (not hostiles or here.barricade >= 2) and (s.npc_local_awareness or not s.occupants(here,true).any(func(t): return not t.human and not t.down)):
   a.home = here.id
   a.supply_goal = -1
   a.supply_kind = ""
   return s._try(a,"enter")
- var best: Dictionary = s.npc_planner.retreat_target(s,a,here)
+ var best: Dictionary = refuge if checked else s.npc_planner.retreat_target(s,a,here)
  if best.is_empty(): return false
+ if revised: return relocate(s,a,here,best)
  a.home = best.id
  a.supply_goal = best.id
  a.supply_kind = ""
- if siege and a.inside and s.behaviour_policy == s.BehaviourPolicy.REVISED:
-  # Take the legal adjacent map exit instead of stepping into the pack
-  # on our own doorstep and immediately retreating back into this room.
-  var step := {"dx":best.x-a.x,"dy":best.y-a.y,"free_run":s.can_free_run_between(a,here,best)}
-  s.sessions.approach(s,a,best,"return")
-  if s._try(a,"move",-1,step):
-   a.route.clear()
-   a.avoid_site = here.id
-   a.avoid_until = s.minute+150
-   return true
-  s.sessions.finish(a)
  return go(s,a,best,"return")
+
+# Use the adjacent map exit even on an indoor breach. Leaving onto our
+# own doorstep first can send a tired worker straight back into the room.
+static func relocate(s,a: Dictionary,here: Dictionary,best: Dictionary) -> bool:
+ var step := {"dx":best.x-a.x,"dy":best.y-a.y,"free_run":s.can_free_run_between(a,here,best)}
+ if not s.reason(a,"move",-1,step).is_empty(): return false
+ s.sessions.approach(s,a,best,"return")
+ if not s._try(a,"move",-1,step):
+  s.sessions.finish(a)
+  return false
+ a.home = best.id
+ a.supply_goal = best.id if not a.inside else -1
+ a.supply_kind = ""
+ a.route.clear()
+ a.avoid_site = here.id
+ a.avoid_until = s.minute+150
+ return true
 
 static func retreat_target(s,a: Dictionary,here: Dictionary) -> Dictionary:
  if s.behaviour_policy == s.BehaviourPolicy.REVISED:

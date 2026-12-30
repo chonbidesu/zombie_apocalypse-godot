@@ -82,6 +82,7 @@ func consider(s, b: Dictionary, pool, outside) -> void:
 		if a.down or _members.has(a.id) or a.ap < s.cost(a, "move"): continue
 		if a.human:
 			if s.Revival.active(a): continue
+			if s.behaviour_policy == s.BehaviourPolicy.REVISED and (a.has("ap_session") or a.has("field_site")): continue
 			if not a.prefers_undead and a.supply_goal < 0 and a.ap > 8: humans.append(a.id)
 		elif not a.wants_revive:
 			pack.append(a.id)
@@ -90,7 +91,10 @@ func consider(s, b: Dictionary, pool, outside) -> void:
 		if not plan.is_empty(): _start(s, plan[0], pack, plan[1])
 	if humans.size() >= 2:
 		var plan := Plans.survival(s, b, humans, pool, outside)
-		if not plan.is_empty(): _start(s, plan[0], humans, plan[1])
+		if plan.is_empty(): return
+		if s.behaviour_policy == s.BehaviourPolicy.REVISED and plan[1] != b.id and plan[0] in [Event.RECLAIM, Event.LAB, Event.REVIVE]:
+			humans = Plans.work_party(s, humans, pool, plan[0], plan[2])
+		_start(s, plan[0], humans, plan[1])
 
 
 func _phase(s, e: Event) -> void:

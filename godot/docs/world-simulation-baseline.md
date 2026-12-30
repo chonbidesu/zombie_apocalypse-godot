@@ -943,3 +943,18 @@ Sequential headless opening days on Windows, Core i5-13400F, 16 logical processo
 LEGACY CPU changed by +0.5% and HYBRID by +21.0%. HYBRID used 46.7% less CPU than LEGACY with B8. The [Stage 10 replay](../reports/npc-behaviour-b0-performance.jsonl) measured 30.86 / 7.48 seconds with ORIGINAL. These are single opening days. They do not measure late-city rebuilding, rendered stalls or establish the significance of a small difference.
 
 Across two Malton weeks in each mode, day-one starts rose from 243 / 257 to 507 / 518, LEGACY / HYBRID. Wall site-days rose from 4,876 / 783 to 6,742 / 1,288. End-of-week occupied accessible shelters fell from 2,085 / 2,589 to 1,831 / 2,041. Standing humans fell by 25 / 104. Retain LEGACY and ORIGINAL.
+
+## B8 balance measurements
+
+30 December 2026 · [Isolated day samples](../reports/npc-behaviour-b8-balance-performance.jsonl) · [Malton campaigns](../reports/npc-behaviour-b8-balance-campaigns.jsonl) · [Pressure trials](../reports/npc-behaviour-b8-balance-trials.jsonl) · [Behaviour analysis and reproduction](npc-behaviour-baseline.md#b8-balance-measurements)
+
+Windows, Intel Core i5-13400F, Godot 4.7.2 .NET headless with GDScript planning, dummy audio and deadline advancement. REVISED on Original Malton with 4,000 NPCs and seed 4815. Timed one opening day per mode and revision sequentially after campaigns ended. Reference scripts came from B8 revision `4caf4d8`. Actions, routes and RNG matched day one of each corresponding observer run. CPU measurements exclude diagnostics.
+
+| Mode | Before CPU s | After CPU s | CPU change | Before wall s | After wall s | Before actions | After actions |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| LEGACY | 37.47 | 38.91 | 3.8% | 37.84 | 39.52 | 131,930 | 127,719 |
+| HYBRID | 20.39 | 20.67 | 1.4% | 20.60 | 21.24 | 120,850 | 117,727 |
+
+HYBRID used 46.9% less CPU than LEGACY after the B8 changes. These single samples include changed behaviour and action counts. Small differences can reflect host noise. They provide no rendered timing or long-term cost bound.
+
+Across paired Malton weeks, LEGACY / HYBRID human deaths fell from 462 / 217 to 63 / 22 and occupied accessible safehouses rose from 1,831 / 2,041 to 2,068 / 2,052. Time above barricade strength one changed from 1,706 / 324 to 2,208 / 236 site-days. HYBRID survivors earned less XP and trained fewer builders. A separate 60-minute strategic test lost more walls than the 120-minute setting in the immediate siege. Keep current defaults and assess local follow-through before changing global cadence.

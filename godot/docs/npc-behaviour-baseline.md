@@ -4,7 +4,7 @@
 
 **HYBRID survivors earned more XP per AP spent and much less XP per day alive.** They spent 74% of their standing time idle at the AP cap and made far fewer armed contacts. A useful change must be judged against exposure, income, survival and treatment together. B0 introduces no gameplay improvement or regression.
 
-See [B1 measurements](#b1-measurements), [B2 measurements](#b2-measurements), [B3 measurements](#b3-measurements), [B4 measurements](#b4-measurements), [B5 measurements](#b5-measurements), [B6 measurements](#b6-measurements), [B7 measurements](#b7-measurements) and [B8 measurements](#b8-measurements) for REVISED results. Earlier sections describe the frozen B0 reference.
+See [B1 measurements](#b1-measurements), [B2 measurements](#b2-measurements), [B3 measurements](#b3-measurements), [B4 measurements](#b4-measurements), [B5 measurements](#b5-measurements), [B6 measurements](#b6-measurements), [B7 measurements](#b7-measurements), [B8 measurements](#b8-measurements) and [B8 balance measurements](#b8-balance-measurements) for REVISED results. Earlier sections describe the frozen B0 reference.
 
 ## Performance
 
@@ -668,3 +668,99 @@ At B8, run the shelter tests and pass the resulting paths to the [verifier](../t
     Where-Object { $_ -match '^\{' } | Set-Content -Encoding utf8 godot/reports/npc-behaviour-b8-shelters.jsonl
 node godot/tools/verify_npc_behaviour_b8.mjs $b7Week $b8Week $originalLog $revisedLog $b7Legacy $b7Hybrid $b8Legacy $b8Hybrid
 ```
+
+## B8 balance measurements
+
+30 December 2026 · [Design](npc-behaviour-design.md#b8-balance--survivor-cooperation-under-revised) · [Paired daily results](../reports/npc-behaviour-b8-balance-campaigns.jsonl) · [Pressure trials](../reports/npc-behaviour-b8-balance-trials.jsonl) · [Checks](../reports/npc-behaviour-b8-balance-regression.jsonl) · [Isolated timings](../reports/npc-behaviour-b8-balance-performance.jsonl)
+
+Two Medium Original Malton cities per mode and revision, seeds 4815 and 23, 4,000 NPCs per city, 2,000 starting humans each. REVISED, deadline clock, stationary player, seven simulated days. Both revisions are Stage B8. The before rows use commit `4caf4d8`, and the after rows include the balance fixes. Totals combine seeds within a mode. These are tuning runs. Neither held-out seed was used. The reference run used the same new observer and matched all 32 archived daily save hashes, command counts and RNG states. Changes in the world can diverge after the first different decision. The campaign comparison estimates the effect of the combined policy.
+
+### Where survivors died
+
+| Mode | Losses by seed | Indoors / outdoors | Offline indoors | Alone indoors | Outnumbered outdoors | Returns | Humans standing |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| LEGACY before | 240 / 222 | 429 / 33 | 427 | 369 | 33 | 49 | 3,587 |
+| LEGACY after | 30 / 33 | 63 / 0 | 61 | 55 | 0 | 11 | 3,948 |
+| HYBRID before | 96 / 121 | 96 / 121 | 88 | 62 | 115 | 7 | 3,790 |
+| HYBRID after | 12 / 10 | 18 / 4 | 13 | 14 | 3 | 1 | 3,979 |
+
+Before the fixes in LEGACY, the last command before 394 indoor deaths was entry. A survivor with AP still regenerating toward the sleep threshold can have substantial AP and be offline. The fix intervenes **before recovery**. In the HYBRID reference runs, 119 outdoor deaths occurred in strategic areas, 105 followed an attack as the last action and 109 victims had at least ten AP. Only 20 were offline. For 91 victims the most recent departure was labelled return. These observations overlap. They argue for checking the way back and withdrawing from unfavourable contact even above the low-AP threshold. They cannot identify what killed a particular actor. All four remaining outdoor HYBRID losses were strategic, with a return departure. Fewer revivals accompanied fewer deaths. Returns alone do not measure service quality.
+
+### What survivors gained and spent
+
+| Mode | Transfers | Ally treatments / urgent | Sharing a room / indoors | Builders / equipped / runners | Rooms with a builder / occupied | XP / purchases |
+| --- | --- | --- | --- | --- | --- | --- |
+| LEGACY before | 1,499 | 2,111 / 533 | 1,686 / 3,277 | 272 / 178 / 59 | 249 / 2,304 | 163,030 / 633 |
+| LEGACY after | 3,908 | 2,050 / 260 | 1,815 / 3,582 | 323 / 242 / 63 | 286 / 2,526 | 182,004 / 797 |
+| HYBRID before | 3 | 1,787 / 674 | 2,092 / 3,698 | 102 / 19 / 6 | 94 / 2,401 | 119,764 / 220 |
+| HYBRID after | 2,349 | 1,798 / 277 | 2,375 / 3,909 | 74 / 49 / 4 | 65 / 2,413 | 106,688 / 186 |
+
+In LEGACY total shared occupancy grew, although the proportion indoors sharing a room slipped from 51.4% to 50.7%. After the changes, 2,204 HYBRID handoffs occurred in strategic areas, up from zero. Fewer urgent patients treated could reflect lower injury exposure. Tools reached a larger share of builders. Access to equipment did not solve the shortage of trained builders. Even with the one-hour local notice, HYBRID pipe departures rose from 6,801 to 7,519. The controlled test demonstrates suppression of a duplicate run, with no evidence for a net citywide reduction in that activity.
+
+| Mode | Starts / losses | Reinforcements | Retained / occupied walls | Site-days above one | Accessible / held | Suburb losses / recoveries | Functional hospitals / labs | Powered resources |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| LEGACY before | 2,790 / 1,112 | 10,134 | 1,678 / 926 | 1,706 | 5,073 / 1,831 | 43 / 0 | 407 / 362 | 40 |
+| LEGACY after | 3,294 / 1,229 | 12,401 | 2,065 / 1,072 | 2,208 | 5,566 / 2,068 | 27 / 0 | 412 / 348 | 70 |
+| HYBRID before | 2,029 / 1,869 | 7,552 | 160 / 129 | 324 | 8,475 / 2,041 | 69 / 1 | 421 / 374 | 100 |
+| HYBRID after | 2,435 / 2,273 | 5,135 | 162 / 121 | 236 | 8,505 / 2,052 | 58 / 2 | 436 / 370 | 199 |
+
+Use B8 definitions. Closed doors alone can qualify for access. A new wall at a previously breached site counts again. LEGACY gained occupied walls but lost 14 functional lab blocks. HYBRID retained 6.7% of starts versus 7.9% before the fixes. Safehouse counts hide this fragility. Daily suburb transitions can miss short reversals. Powered buildings can also attract attackers.
+
+### Why distant defence still fails
+
+Standing time includes recovery. Idle at cap excludes time on cooldown. Rates divide cumulative totals by actor-days within the indicated level and form. Zombies here exclude standing revival seekers. Hit percentages describe the mix of actual attempts, equipment and skills. All actors still use ordinary action resolution.
+
+| Revision and level | Form | Idle at cap | AP spent per day | XP per day | Hit rate |
+| --- | --- | --- | --- | --- | --- |
+| Before LEGACY | Survivor | 45.56% | 47.18 | 6.12 | 22.47% |
+| Before LEGACY | Zombie | 0.01% | 53.82 | 5.63 | 33.27% |
+| Before strategic | Survivor | 63.98% | 27.40 | 4.33 | 18.01% |
+| Before strategic | Zombie | 0.96% | 52.81 | 6.99 | 34.83% |
+| After LEGACY | Survivor | 41.91% | 51.59 | 6.54 | 22.90% |
+| After LEGACY | Zombie | 0.01% | 54.21 | 3.50 | 33.74% |
+| After strategic | Survivor | 58.30% | 31.51 | 3.75 | 22.26% |
+| After strategic | Zombie | 0.86% | 52.91 | 3.69 | 34.61% |
+
+* **Opportunity and follow-through.** [Strategic work](../scripts/strategic.gd) normally assesses each district every 120 minutes with a 15-minute local work window. [Neighbourhood work](../scripts/neighbourhood.gd) assesses every 15 minutes. A move alone cannot schedule a full destination round. Mutual attacks can bring [contact](../scripts/collective_actions.gd) forward to one minute. Other continuing work normally takes three. B2 invitations are finite, with their own travel, expiry and free-action limits. After the changes, strategic survivors still had 44.08 eligible decisions per standing day versus 33.59 for zombies. The difference in AP spent cannot be explained by counting turns alone.
+* **What can be done on those turns.** A pack can pursue light or visible walls and repeat break actions without sourcing ammo, tools or a return route. [World events](../scripts/world_event_manager.gd) can prompt rounds every 15 minutes at real participants' sites. Anyone eligible there can act. The same mechanism also supports survivor parties. A survivor needs a compatible sequence of preparation, search, travel, contact, return and training. In HYBRID, search and travel took 770,958 of 889,882 survivor AP after the changes. Fighting fell from 141,736 to 84,829 AP and attack XP from 89,622 to 73,800. A smaller supply of new builders leaves more rooms dependent on single-use pipes. HYBRID recorded 38,302 break attempts against 2,435 starts. Attempts include failures and repeated hits on strong walls.
+* **Different outcomes.** HYBRID lost fewer humans than LEGACY in both revisions. The strongest evidence for a zombie advantage is sustained pressure against infrastructure and the relative difficulty of progressing as a builder. Even zombie XP per strategic day fell substantially after the reduction in exposure. The campaign does not establish a universal zombie bonus or isolate cadence from contact, skills and geography.
+
+### Controlled checks and sensitivity
+
+[Cooperation tests](../tests/npc_cooperation_test.gd) cover item identity, donor reserve, room and capacity checks, direct treatment, replacement after an announcement expires, reloading, supported trips and AP-funded contact. B8's defence, lawful collapse, repair debt, access and recovery cases also passed.
+
+[Pressure trials](../tests/npc_cooperation_trials.gd) use eight seeds per opening, 12 simulated hours, four normal schedules and a fixture-only 60-minute strategic interval. ACTIVE matched LEGACY in every paired trial. The scenario harness checked prices, cooldowns, roster integrity and absence of detailed turns in collective runs. The first command and AP fields follow the opening cohort by identity even if an actor changes form.
+
+| Opening and endpoint | LEGACY | Neighbourhood | Strategic 120 | Strategic 60 |
+| --- | --- | --- | --- | --- |
+| Bare lit hospital, alive in alternative office, before → after | 0 → 8 | 5 → 5 | 6 → 6 | 0 → 0 |
+| Two zombies already inside, alive in office, before → after | 8 → 8 | 2 → 2 | 6 → 6 | 2 → 2 |
+| Strength six and two attackers outside, wall up, before → after | 8 → 8 | 1 → 1 | 7 → 7 | 4 → 4 |
+| Attackers approaching light, wall up, before → after | 2 → 3 | 0 → 0 | 7 → 7 | 6 → 6 |
+
+The lone firefighter started with 24 HP and four AP. In the bare LEGACY room the firefighter’s first command before the fix was standing after death. With the fix, the firefighter moved at minute one. With a Volunteer and Medic defending against two attackers, strategic 120 produced 961 break and 271 barricade commands across the eight immediate sieges. At 60 minutes these became 785 and 212. Changing the interval changes both sides' arrivals and site-step RNG. An earlier assessment did not reliably help defence. In the LEGACY approach test, the revised behaviour retained one more wall but ended with 15 of 16 humans standing versus 16 before the fix. These small tests demonstrate mechanisms and variation. They cannot predict citywide effect sizes.
+
+### Proposed experiments, in priority order
+
+1. **Follow the last steps of a job.** Trace how often an armed contact, reload, return, training purchase or reinforcement is delayed by an expired invitation, movement or a cold destination. Replay one change at a time, first reserving a remaining B2 invitation for a legal arrival action. Use the same eligibility and cooldown rules for both sides. Measure attacks per trip, safe returns, purchases, wall time and CPU.
+2. **Coordinate local relief.** Test a short-lived request from a witnessed breach or an existing call to one reachable, equipped builder. Compare against the same room with no responder, a lone non-runner entrance, and an overwhelming pack. Require ordinary travel, access, AP and local revalidation. Count empty posts left behind, repeated rebuilds, recovery and displacement of medical work.
+3. **Test the cost of progression.** Compare shared searches and ammunition delivery with an escort who covers one funded exchange before withdrawing. Measure XP per living day, time to Construction and Free Running, healing displaced, deaths and site-days above one. Reject a change that only shifts deaths onto escorts.
+
+These proposals are unimplemented. Test against fixed openings, reserve seeds 10973 and 84239 for independent validation, then check late cities, moving-player boundaries and peak dispatch time. Avoid a global cadence change based on these two cities.
+
+### Verification and reproduction
+
+[Regression output](../reports/npc-behaviour-b8-balance-regression.jsonl) covers 34 runs and 12,369 checks, including 87 B8 balance checks and 309 B8 shelter checks. REVISED verified 9,783 parallel planner actions and 441 routes and 12,829 ordered sleep actions. The 210 ORIGINAL opportunities matched B0 after excluding B4's extra kit-shortage counter. All 210 REVISED rows matched [B8](../reports/npc-behaviour-b8-opportunities.jsonl), so the same file serves as the reference. Both revisions also passed 256 checks each across the 320 pressure trials. The trial player was placed at the far corner after a wandering zombie reached the original active tile in a preliminary neighbourhood run.
+
+Use the [headless setup](world-simulation-baseline.md#reproduction) and [B8 campaign and day commands](#b8-controls-and-reproduction) on B8 revision `4caf4d8` and the working tree with the B8 fixes. Copy the updated observer and `tests/npc_cooperation_trials.gd` into the reference test tree. Keep the summaries beside their raw run directories. Capture trial stdout at both revisions, run the [B0 opportunities loop](#controls-and-replication) for ORIGINAL and REVISED on the updated B8 build, and time each day separately. From the repository root run the following commands with the resulting paths.
+
+```powershell
+& $console --headless --path godot --audio-driver Dummy --script res://tests/npc_cooperation_trials.gd
+& $console --headless --path godot --audio-driver Dummy --script res://tests/npc_cooperation_test.gd
+node godot/tools/verify_npc_behaviour_b8_balance.mjs $b8Week $afterWeek $originalLog $revisedLog $b8Legacy $b8Hybrid $afterLegacy $afterHybrid $b8Trials $afterTrials
+node godot/tools/verify_npc_behaviour_b8_balance.mjs
+```
+
+The [verifier](../tools/verify_npc_behaviour_b8_balance.mjs) checks the archived summaries without arguments. Fresh reduction also checks actor time, AP and XP accounting, both opportunity matrices and the final save contents. Both B8 revisions reproduce the workload of each corresponding timed day.
+
+On the same Windows i5-13400F host, Godot 4.7.2 headless [isolated opening-day CPU](world-simulation-baseline.md#b8-balance-measurements) changed from 37.47 to 38.91 seconds in LEGACY and from 20.39 to 20.67 in HYBRID. One sample per workload cannot establish a small cost difference or predict a late city.

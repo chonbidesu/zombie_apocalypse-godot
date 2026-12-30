@@ -288,14 +288,17 @@ static func lab_action(s, a: Dictionary, here: Dictionary, reserve: int) -> Stri
 # One short hardware run after medical and combat opportunities. Prefer
 # searching in place. Don't send the whole room to fetch the first pipe.
 func pipe_trip(s, a: Dictionary, here: Dictionary) -> bool:
+	if here.get("last_pipe_trip", -9999) > s.minute - 60: return false
 	if here.barricade or not s.can_barricade(here) or a.ap < 30 or a.hp < 40 or a.infected: return false
 	if not s.sessions.can_depart() or a.avoid_until > s.minute or s.minute < early_deadline(s, a): return false
 	if s.has_skill(a, "construction") or not s.item_kind(a, "length_of_pipe").is_empty(): return false
 	if _hostile_street(s, here, true) or here.get("last_breach", -9999) > s.minute - 60: return false
+	var shared := false
 	for other in s.occupants(here, true):
 		if not other.human and not other.down: return false
 		if other.id == a.id or other.down: continue
-		if s.has_skill(other, "construction") or other.supply_kind == "length_of_pipe": return false
+		shared = true
+		if s.has_skill(other, "construction") or other.supply_kind == "length_of_pipe" or not s.item_kind(other, "length_of_pipe").is_empty(): return false
 	var goal := -1
 	var best := 0.0
 	for site in s.npc_local_sites(a):
@@ -316,7 +319,11 @@ func pipe_trip(s, a: Dictionary, here: Dictionary) -> bool:
 	if not s.acquisition_reason(a).is_empty() and cleanup_item(s, a).is_empty(): return false
 	a.supply_kind = "length_of_pipe"
 	a.supply_goal = goal
-	return run_trip(s, a, here)
+	var started := run_trip(s, a, here)
+	# Leave a short-lived notice for the room only after a real departure.
+	if shared and started and goal != here.id and a.supply_kind == "length_of_pipe":
+		here.last_pipe_trip = s.minute
+	return started
 
 
 # A safe worker can search the current shelter without a travel invitation.

@@ -30,6 +30,7 @@ class Observer extends Diagnostic:
 	var reinforced := {}
 	var started := {}
 	var defence := {"lost_steps":0, "reinforced_steps":0, "day_holds":0}
+	var cooperation := {"inside":{}, "outside":{}, "gifts":{}, "departures":{}, "care":{}}
 	# An ID can return more than once. End each episode at its next human
 	# death, including deaths after reaching cover, or censor at the census.
 	var episodes := []
@@ -267,8 +268,39 @@ class Observer extends Diagnostic:
 			funding(a)
 		return result
 
+	# Observe before the resolver changes form, inventory goals or recovery.
+	# These co-occurrences do not assign the cause of a death.
+	func observe_loss(a: Dictionary) -> void:
+		var group: Dictionary = cooperation.inside if a.inside else cooperation.outside
+		var site := current_block(a)
+		var friends := 0
+		var threats := 0
+		var support := false
+		for other in occupants(site, a.inside):
+			if other.down or other.id == a.id: continue
+			if not other.human:
+				threats += 1
+			elif other.id:
+				friends += 1
+				if not item_kind(other, "first_aid_kit").is_empty(): support = true
+		bump(group, "losses")
+		bump(group, "alone" if friends == 0 else "shared")
+		if threats > friends + 1: bump(group, "outnumbered")
+		if support: bump(group, "near_kit")
+		if npc_is_offline(a): bump(group, "offline")
+		if a.ap >= 10: bump(group, "ten_ap")
+		if a.infected: bump(group, "infected")
+		if not item_kind(a, "first_aid_kit").is_empty(): bump(group, "has_kit")
+		if site.last_pounding >= minute - 60: bump(group, "pounded")
+		if a.home != site.id: bump(group, "away")
+		bump(group, "last_" + a.last_action)
+		bump(group, "job_" + a.get("ap_session", {}).get("primary", "none"))
+		bump(group, "level_" + records[a.id].key.split("/")[1])
+		if not a.inside: bump(group, "exit_" + records[a.id].get("departure", "unknown"))
+
 	func die(a: Dictionary, penalty: int = 0) -> void:
 		if a.id:
+			if a.human: observe_loss(a)
 			var r := records[a.id]
 			bump(r.group, "deaths")
 			if not a.inside: bump(r.group, "outside_deaths")
@@ -331,6 +363,12 @@ class Observer extends Diagnostic:
 		var weapon: Dictionary = weapon_for_action(a, data) if attack and a.human and not data.get("unarmed", false) else {}
 		var kind: String = weapon.get("kind", "unarmed")
 		if command == "drop": bump(g, "dropped_" + item_by_uid(a, data.uid).kind)
+		if command == "give" and target_id > 0: bump(cooperation.gifts, item_by_uid(a, data.uid).kind)
+		if command == "heal" and target_id > 0 and target_id != a.id and target.human:
+			bump(cooperation.care, "others")
+			if hp <= 22 or infection: bump(cooperation.care, "urgent")
+		var departure: String = a.get("ap_session", {}).get("primary", "none")
+		if departure == "supply": departure = a.supply_kind
 		if command == "revive" and target_id > 0: end_session(target, "injection")
 		if r.full: settle(r, clock_step)
 		if price: r.full = false
@@ -431,6 +469,10 @@ class Observer extends Diagnostic:
 					bump(r.group, "patient_stands")
 		if command in ["move", "enter", "leave", "stand"]:
 			var there := current_block(a)
+			if a.human and not a.inside and (inside or command == "stand"):
+				r.departure = "stand" if command == "stand" else departure
+				bump(cooperation.departures, r.departure)
+			elif a.inside: r.erase("departure")
 			if tech and inside and not a.inside: bump(g, "tech_departures")
 			if tech and not inside and a.inside: bump(r.group, "tech_entries")
 			if tech and here.type == "necrotech_lab" and inside and (here != there or not a.inside):
@@ -552,6 +594,7 @@ class Observer extends Diagnostic:
 			if shelters.has(id): d.held_walls += 1
 		for since in reinforced.values(): d.reinforced_steps += clock_step - since
 		row.defence = d
+		row.cooperation = cooperation.duplicate(true)
 		stock.merge(lab)
 		row.necrotech = stock
 		row.revival = funnel

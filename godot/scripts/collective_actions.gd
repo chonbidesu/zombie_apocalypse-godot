@@ -243,6 +243,7 @@ func _treat(s, b: Dictionary, pool: Pool) -> bool:
 func _survivor(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> void:
 	if Revival.active(a) and Revival.resume(s, a, b): return
 	if Combat.active(a) and Combat.resume(s, a, b): return
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and Planner.Team.turn(s, a, b, pool.people): return
 	var enemy := pool.focus(s, a)
 	if not enemy.is_empty() and not a.inside and s.behaviour_policy == s.BehaviourPolicy.REVISED and Combat.marked(a, b):
 		Field.withdraw(s, a, b)

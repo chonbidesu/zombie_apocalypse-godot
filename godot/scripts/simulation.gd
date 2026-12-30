@@ -39,7 +39,7 @@ var behaviour_policy := BehaviourPolicy.REVISED if ProjectSettings.get_setting(
    sessions.reset()
    for a in actors: a.erase("ap_session")
   behaviour_policy = value
-const SUBURB_EVENTS := ["last_secured", "last_breach", "last_repaired"]
+const SUBURB_EVENTS := ["last_secured", "last_breach", "last_repaired", "last_pipe_trip"]
 const DAY_STEPS := 1440 * C.CLOCK_STEPS_PER_MINUTE
 const SAVE_PATH = "user://prototype-save.json"
 const DEFAULT_SEED = 4815
