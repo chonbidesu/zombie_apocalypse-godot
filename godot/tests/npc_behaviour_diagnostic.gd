@@ -23,6 +23,10 @@ class Observer extends Diagnostic:
 	var patients := {}
 	var treated := {}
 	var lab := {}
+	var revival := {}
+	# An ID can return more than once. End each episode at its next human
+	# death, including deaths after reaching cover, or censor at the census.
+	var episodes := []
 	var opening_step: int
 
 	func _init() -> void:
@@ -41,6 +45,7 @@ class Observer extends Diagnostic:
 			bump(r.group, "opening_ap", a.ap)
 			funding(a)
 			stock_change(a)
+			if not a.human and a.wants_revive: r.wait_since = clock_step
 
 	# Settle the previous interval at qualification, inventory and lifecycle
 	# transitions. Count only standing human time, including recovery.
@@ -57,6 +62,7 @@ class Observer extends Diagnostic:
 		r.doses = 0
 		for item in a.inventory:
 			if item.kind == "syringe": r.doses += 1
+		if r.doses: r.ever_stocked = true
 
 	func form(a: Dictionary) -> String:
 		if a.dormant: return "dormant"
@@ -254,6 +260,10 @@ class Observer extends Diagnostic:
 			var r := records[a.id]
 			bump(r.group, "deaths")
 			if not a.inside: bump(r.group, "outside_deaths")
+			if a.human and r.has("episode"):
+				r.episode.death = clock_step
+				r.erase("episode")
+			if Revival.active(a) and a.ap_session.primary == "service": bump(revival, "worker_deaths")
 			if r.patient: bump(r.group, "died_before_safe")
 			r.patient = false
 			if r.funded != "":
@@ -262,7 +272,12 @@ class Observer extends Diagnostic:
 				r.funded = ""
 			end_session(a, "death")
 		super.die(a, penalty)
-		if a.id: select_group(a)
+		if a.id:
+			select_group(a)
+			var r := records[a.id]
+			if a.wants_revive and not r.has("wait_since"):
+				r.wait_since = clock_step
+				bump(revival, "new_waits")
 		stock_change(a)
 
 	func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictionary = {}) -> void:
@@ -280,6 +295,7 @@ class Observer extends Diagnostic:
 		var target: Dictionary = actors[target_id] if target_id >= 0 else {}
 		var hp: int = target.get("hp", 0)
 		var phase: String = a.get("ap_session", {}).get("secondary", "")
+		var service: bool = a.has("ap_session") and a.ap_session.primary == "service"
 		var infection: bool = target.get("infected", false)
 		var size: int = a.inventory.size()
 		var attack := command in ["attack", "bite"]
@@ -295,6 +311,20 @@ class Observer extends Diagnostic:
 		bump(g, "spent_ap", price)
 		bump(g, "ap_" + SPEND.get(command, "other"), price)
 		super.execute(a, command, target_id, data)
+		if service:
+			if command == "leave":
+				bump(revival, "departures")
+				r.dispatched = true
+			elif command == "move" and phase == "revive" and current_block(a).id == a.ap_session.goal:
+				bump(revival, "arrivals")
+				var view := Revival._survey(self, current_block(a))
+				if view.count == 0: bump(revival, "empty")
+				bump(revival, "observed", view.demand)
+			elif command == "enter":
+				bump(revival, "reentries")
+				if safe(a): bump(revival, "safe_reentries")
+			elif command == "extract": bump(revival, "samples")
+			elif command == "revive": bump(revival, "delivered")
 		if command in ["search", "manufacture", "stand", "revive", "give", "request", "drop"]:
 			stock_change(a)
 			if command in ["give", "request"]: stock_change(target)
@@ -353,10 +383,20 @@ class Observer extends Diagnostic:
 				if here.revive_point: bump(g, "marker_injections")
 				if target_id > 0:
 					select_group(target)
-					records[target_id].patient = true
+					var patient := records[target_id]
+					patient.patient = true
+					patient.episode = {"injection":clock_step}
+					episodes.append(patient.episode)
+					if patient.has("wait_since"):
+						bump(revival, "waits_served")
+						bump(revival, "wait_steps", clock_step - patient.wait_since)
+						patient.erase("wait_since")
+					r.injector = true
 			"stand":
 				select_group(a)
-				if a.human and r.patient: bump(r.group, "patient_stands")
+				if a.human and r.has("episode"):
+					r.episode.stand = clock_step
+					bump(r.group, "patient_stands")
 		if command in ["move", "enter", "leave", "stand"]:
 			var there := current_block(a)
 			if tech and inside and not a.inside: bump(g, "tech_departures")
@@ -366,10 +406,13 @@ class Observer extends Diagnostic:
 			if tech and there.type == "necrotech_lab" and a.inside and (here != there or not inside):
 				bump(r.group, "tech_lab_arrivals")
 			if there.revive_point and not a.inside and not a.down:
-				if tech: bump(r.group, "tech_marker_arrivals")
+				if tech:
+					bump(r.group, "tech_marker_arrivals")
+					r.visited_marker = true
 				if not a.human and a.wants_revive: bump(r.group, "seeker_marker_arrivals")
 		if r.patient and safe(a):
 			bump(r.group, "patient_safe")
+			r.episode.safe = clock_step
 			r.patient = false
 		if a.human and a.xp >= 75: funding(a)
 
@@ -403,6 +446,16 @@ class Observer extends Diagnostic:
 		var row := super.sample()
 		if row.has("error"): return row
 		var stock := {}
+		var funnel := revival.duplicate()
+		for episode in episodes:
+			if not episode.has("stand"): continue
+			bump(funnel, "stand_steps", episode.stand - episode.injection)
+			if episode.has("death"): bump(funnel, "redied")
+			else: bump(funnel, "still_standing")
+			if episode.stand + DAY_STEPS <= clock_step:
+				bump(funnel, "followed_day")
+				if not episode.has("death") or episode.death > episode.stand + DAY_STEPS:
+					bump(funnel, "survived_day")
 		for a in actors:
 			if not a.id: continue
 			var r := records[a.id]
@@ -416,6 +469,11 @@ class Observer extends Diagnostic:
 				bump(stock, "syringes", r.doses)
 				if r.doses >= 3: bump(stock, "at_least_three")
 				if r.doses >= 8: bump(stock, "at_least_eight")
+			for key in ["ever_stocked", "dispatched", "visited_marker", "injector"]:
+				if r.has(key): bump(funnel, key)
+			if r.has("wait_since"):
+				bump(funnel, "waiting")
+				bump(funnel, "pending_steps", clock_step - r.wait_since)
 			if a.ap != r.balance: return {"error":"AP ledger mismatch %d" % a.id}
 			settle(r, clock_step)
 		var snapshot := groups.duplicate(true)
@@ -433,6 +491,7 @@ class Observer extends Diagnostic:
 		row.behaviour = snapshot
 		stock.merge(lab)
 		row.necrotech = stock
+		row.revival = funnel
 		row.observed_patients = patients.size()
 		row.treated_patients = treated.size()
 		return row

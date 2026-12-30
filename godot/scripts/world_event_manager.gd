@@ -81,6 +81,7 @@ func consider(s, b: Dictionary, pool, outside) -> void:
 	for a in pool.available:
 		if a.down or _members.has(a.id) or a.ap < s.cost(a, "move"): continue
 		if a.human:
+			if s.Revival.active(a): continue
 			if not a.prefers_undead and a.supply_goal < 0 and a.ap > 8: humans.append(a.id)
 		elif not a.wants_revive:
 			pack.append(a.id)

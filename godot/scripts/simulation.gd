@@ -10,6 +10,7 @@ const World = preload("res://scripts/world_builder.gd")
 const AI = preload("res://scripts/npc_ai.gd")
 const NpcGate = preload("res://scripts/npc_utility/action_gate.gd")
 const NpcSchedule = preload("res://scripts/npc_utility/scheduler.gd")
+const Revival = preload("res://scripts/npc_utility/revival_expedition.gd")
 const ApSessions = preload("res://scripts/npc_utility/ap_session.gd")
 const NpcPlanner = preload("res://scripts/npc_utility/planner.gd")
 const PlanningBatch = preload("res://scripts/npc_utility/planning_batch.gd")
@@ -468,6 +469,7 @@ func observe_npc_landmarks(a: Dictionary) -> void:
    a.npc_known_clinics.append(site.id)
    if a.npc_known_clinics.size() > 8: a.npc_known_clinics.pop_front()
   if site.revive_point:
+   if behaviour_policy == BehaviourPolicy.REVISED: Revival.observe(self,a,site)
    if not a.npc_known_markers.has(site.id):
     a.npc_known_markers.append(site.id)
     if a.npc_known_markers.size() > 8: a.npc_known_markers.pop_front()
@@ -642,6 +644,7 @@ func _reset_npc_runtime(saved_memory: Variant = [], from_hybrid: bool = false) -
     if behaviour_policy == BehaviourPolicy.ORIGINAL or a.down: sessions.finish(a)
     elif npc_in_detail(a): a.ap_session.due = 0
     elif a.ap_session.due: sessions.arrivals.add(a.id,a.ap_session.due)
+   if behaviour_policy == BehaviourPolicy.REVISED and a.down and a.human: sessions.stand_due(self,a)
    if not from_hybrid and npc_is_offline(a):
     _begin_npc_recovery(a)
    elif npc_in_detail(a):
@@ -1362,12 +1365,21 @@ func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictiona
      t.home = a.home
      t.next_trip = minute+90
     _schedule_npc(t,t.ready_at*C.CLOCK_STEPS_PER_MINUTE)
+    if behaviour_policy == BehaviourPolicy.REVISED: sessions.stand_due(self,t)
    consume(a, action_item(a,"syringe",data))
    a.xp += 10
    add_trust(t,a,25)
    metrics.revivals += 1
    if narrate: text = "%s %s. They can stand as a human." % [action_phrase(a,"revive","revives"),display_name(t)]
   "stand":
+   if a.id > 0 and a.human and behaviour_policy == BehaviourPolicy.REVISED:
+    sessions.arrivals.cancel(a.id)
+    if not a.inside:
+     if a.ap > 0:
+      sessions.plan(self,a,"recover",a.home,"enter",a.home,cost(a,"enter"),scent_distance(a,blocks[a.home]),0,0)
+      # This is the patient's first action, independent of the technician's budget.
+      a.ap_session.remaining = ApSessions.BASE_FOLLOWUPS
+     else: a.field_site = -1
    if not a.human:
     a.tagged_until = 0
     a.tagged_skills.clear()
@@ -2325,6 +2337,8 @@ func load_from(path: String) -> String:
   if a.id != id: return "Invalid character identity."
   if a.has("ap_session") and (version < 10 or id == 0 or not ApSessions.valid(a.ap_session,parsed)):
    return "Invalid NPC session."
+  if a.has("service_memory") and (version < 10 or id == 0 or not Revival.valid(a.service_memory,parsed)):
+   return "Invalid service observations."
   if a.has("field_site"):
    if typeof(a.field_site) not in [TYPE_INT,TYPE_FLOAT] or a.field_site != int(a.field_site) or a.field_site < -1 or a.field_site >= parsed.blocks.size(): return "Invalid outdoor objective."
    a.field_site = int(a.field_site)

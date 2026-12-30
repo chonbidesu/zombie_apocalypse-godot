@@ -31,6 +31,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | B3 · Survivor combat | 28 December 2026 | [B3 measurements](#b3-measurements) | More combat XP and first purchases in both modes. HYBRID mortality rose relative to B2. |
 | B4 · Proactive first aid | 28 December 2026 | [B4 measurements](#b4-measurements) | Better observed coverage than B3. The intentional attack and heal sequence reduced other-survivor treatments relative to care alone. |
 | B5 · NecroTech | 28 December 2026 | [B5 measurements](#b5-measurements) | More qualifications and stock. Human deaths increased in both modes. |
+| B6 · Revival expeditions | 29 December 2026 | [B6 measurements](#b6-measurements) | 35 LEGACY and two HYBRID injections. Mortality rose against B5. |
 
 ## Stage 1 measurements
 
@@ -881,3 +882,20 @@ Fresh paired opening days on Windows, Core i5-13400F, 16 logical CPUs, Godot 4.7
 B5 HYBRID used 56.0% less process CPU than B5 LEGACY. The two LEGACY opening saves were identical. All four workloads reproduced the corresponding campaign's first-day actions, planner calls, route counts and RNG. Neither mode produced a technician on this opening day. This measures the opening decision cost and sampling activity. Later restocking costs remain unisolated. One sample per setting cannot establish a speedup. No new rendered, sleep, late-city or holdout timings.
 
 The two seven-day seed pairs per stage increased Lab Experience purchases from 95 to 106 in LEGACY and 7 to 64 in HYBRID. Human deaths rose from 355 to 403 and 103 to 120 respectively. All eight endpoints passed reload. See the [stockout analysis](npc-behaviour-baseline.md#b5-measurements) before drawing conclusions about medical coverage.
+
+## B6 measurements
+
+29 December 2026 · [Full revival funnel and reproduction](npc-behaviour-baseline.md#b6-measurements) · [Timings](../reports/npc-behaviour-b6-performance.jsonl) · [Campaigns](../reports/npc-behaviour-b6-campaigns.jsonl) · [Trials](../reports/npc-behaviour-b6-opportunities.jsonl) · [Regression](../reports/npc-behaviour-b6-regression.jsonl)
+
+The paired headless opening days ran on Windows with Godot 4.7.2 stable .NET Debug, Core i5-13400F and 16 logical processors. Each advanced 14,400 steps on Original Malton, seed 4815, 2,000 starting survivors and 2,000 zombies, with standard deadlines, natural dormancy, REVISED and Whack n' FAK enabled. Process CPU excludes initialization, diagnostics, save and reload.
+
+| Mode and stage | CPU seconds | Wall seconds | Actions | Detailed decisions | Route queries | Invited workers |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY B5 | 36.84 | 37.10 | 110,904 | 276,298 | 42,891 | 0 |
+| LEGACY B6 | 36.80 | 37.13 | 110,904 | 276,298 | 42,891 | 0 |
+| HYBRID B5 | 16.34 | 16.51 | 95,426 | 1,138 | 29,637 | 39,885 |
+| HYBRID B6 | 16.06 | 16.09 | 95,426 | 1,138 | 29,637 | 39,885 |
+
+Within each mode the opening saves were identical across B5 and B6. All four runs matched their campaign's first-day actions, planner calls, route counts and RNG. No technician qualified that day. One sample per setting establishes neither a speedup nor the cost of service later in the week. The seven-day diagnostic campaigns ran in parallel and are excluded from timings.
+
+On days one through seven across two seeds, LEGACY / HYBRID saw 35 / 2 injections and 35 / 2 human stands. Stage 10 saw none. Human deaths increased from B5's 403 / 120 to 418 / 121. All four new saves reloaded. Keep the current defaults and defer longer-term survival, independent seeds, late-city and rendered measurements.

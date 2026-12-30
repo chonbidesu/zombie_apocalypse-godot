@@ -13,10 +13,12 @@ const BASE_FOLLOWUPS := 8
 # A distant supply run has to get out and back as well as search. Allow
 # four more travel turns. Longer trips may still span assessments.
 const MAX_FOLLOWUPS := BASE_FOLLOWUPS + 4
+# An eight-block service trip, three scan/injection pairs and re-entry.
+const SERVICE_FOLLOWUPS := 23
 const MAX_FREE := 2
 const LIFETIME := 180 * MINUTE
 const MAX_STRIKES := 5
-const OBJECTIVES := ["supply", "field", "return", "repair", "reinforce", "event", "hunt", "treatment", "sortie"]
+const OBJECTIVES := ["supply", "field", "return", "repair", "reinforce", "event", "hunt", "treatment", "sortie", "service", "recover"]
 const SECONDARY := ["", "return", "revive", "enter", "attack"]
 const SORTIE_PHASES := ["attack", "return", "aid", "whack", "fak"]
 var arrivals := Schedule.new()
@@ -63,6 +65,7 @@ func plan(s, a: Dictionary, primary: String, goal: int, secondary: String, safe_
 		# chain. Only a regular assessment or detailed turn can open a new one.
 		var trip: bool = primary == "supply" and goal != safe_site and not s.npc_in_detail(a)
 		var allowance := MAX_FOLLOWUPS if trip else BASE_FOLLOWUPS
+		if primary == "service": allowance = SERVICE_FOLLOWUPS
 		job = {"start_ap":a.ap, "expires":s.clock_step + LIFETIME, "due":0,
 			"remaining":0 if _following else allowance, "searches":0, "free":0}
 		a.ap_session = job
@@ -117,7 +120,10 @@ func begin(s, a: Dictionary) -> void:
 		if job.primary == "field":
 			if a.inside: a.erase("field_site")
 			else: a.field_site = -1
-		if job.primary == "sortie" and not a.inside: a.field_site = -1
+		if job.primary == "service":
+			a.avoid_site = job.goal
+			a.avoid_until = s.minute + 180
+		if job.primary in ["sortie", "service", "recover"] and not a.inside: a.field_site = -1
 		finish(a)
 	elif job.primary == "event":
 		var group = s.world_events.event_for(a.id)
@@ -151,7 +157,7 @@ func committed(s, a: Dictionary, command: String, price: int) -> void:
 		"leave", "move":
 			job.travel_ap = maxi(0, job.travel_ap - price)
 		"enter":
-			if job.primary == "sortie":
+			if job.primary in ["sortie", "service", "recover"]:
 				finish(a)
 				return
 			if job.primary == "return" and s.current_block(a).id == job.goal:
@@ -179,7 +185,11 @@ func committed(s, a: Dictionary, command: String, price: int) -> void:
 		"extract", "revive", "heal":
 			if command == "heal" and job.primary == "sortie":
 				job.secondary = "return"
-			elif a.inside or job.primary != "field":
+			elif a.inside or job.primary not in ["field", "service"]:
+				finish(a)
+				return
+		"stand":
+			if job.primary != "recover":
 				finish(a)
 				return
 		_:
@@ -201,7 +211,23 @@ func park(s, a: Dictionary) -> void:
 	requests += 1
 
 
+# Downed humans have no seeker job. Derive a single collective stand
+# invitation from the same deadlines used by detailed scheduling.
+func stand_due(s, a: Dictionary) -> void:
+	arrivals.cancel(a.id)
+	if s.npc_in_detail(a): return
+	var interval: int = s.NpcGate.AP_INTERVAL_STEPS
+	var needed := maxi(0, s.cost(a, "stand") - a.ap)
+	var due := maxi(s._npc_due(a), ceili(a.busy_until * MINUTE - 0.00001))
+	due = maxi(due, (s.clock_step / interval + needed) * interval)
+	due = maxi(due, maxi(a.ready_at * MINUTE, s.clock_step + 1))
+	arrivals.add(a.id, ((due + MINUTE - 1) / MINUTE) * MINUTE)
+
+
 func handoff(s, a: Dictionary) -> void:
+	if a.human and a.down:
+		stand_due(s, a)
+		return
 	if not a.has("ap_session"): return
 	if s.npc_in_detail(a):
 		arrivals.cancel(a.id)
@@ -220,16 +246,18 @@ func tick(s) -> void:
 	var sites := {}
 	for id in ids:
 		var a: Dictionary = s.actors[id]
-		if not a.has("ap_session") or a.ap_session.due != s.clock_step: continue
-		var job: Dictionary = a.ap_session
-		job.due = 0
-		if s.npc_in_detail(a) or a.down or a.dormant or s.npc_is_offline(a): continue
-		if s._npc_due(a) > s.clock_step or a.busy_until > s.now(): continue
-		if job.remaining <= 0 or job.expires <= s.clock_step: continue
+		if s.npc_in_detail(a) or a.dormant: continue
+		if not (a.human and a.down):
+			if not a.has("ap_session") or a.ap_session.due != s.clock_step: continue
+			var job: Dictionary = a.ap_session
+			job.due = 0
+			if a.down or s.npc_is_offline(a): continue
+			if s._npc_due(a) > s.clock_step or a.busy_until > s.now(): continue
+			if job.remaining <= 0 or job.expires <= s.clock_step: continue
+			job.remaining -= 1
 		var site: int = s.current_block(a).id
 		if not sites.has(site): sites[site] = {}
 		sites[site][id] = true
-		job.remaining -= 1
 		workers += 1
 	var ordered := sites.keys()
 	ordered.sort()
@@ -252,12 +280,18 @@ static func valid(job: Variant, city: Dictionary) -> bool:
 		"remaining":MAX_FOLLOWUPS, "searches":MAX_SEARCHES, "free":MAX_FREE,
 		"action_ap":2147483647, "travel_ap":2147483647, "return_ap":2147483647, "emergency_ap":C.AP_CAP}
 	if job.primary == "sortie": bounds.strikes = MAX_STRIKES
+	if job.primary == "service":
+		if job.secondary not in ["revive", "return"]: return false
+		bounds.remaining = SERVICE_FOLLOWUPS
+		bounds.departure_hp = 60
+		bounds.demand = city.actors.size()
+	if job.primary == "recover" and job.secondary != "enter": return false
 	for key in bounds:
 		var value = job.get(key)
 		if typeof(value) not in [TYPE_FLOAT, TYPE_INT] or value != int(value): return false
 		if value < (-1 if key in ["safe_site", "target"] else 0) or value > bounds[key]: return false
 		job[key] = int(value)
-	if job.primary in ["field", "supply", "return"] and job.safe_site < 0: return false
+	if job.primary in ["field", "supply", "return", "service", "recover"] and job.safe_site < 0: return false
 	if job.primary == "sortie":
 		if job.safe_site < 0 or job.target < 0: return false
 		if job.secondary in ["aid", "whack"] and job.strikes != 0: return false

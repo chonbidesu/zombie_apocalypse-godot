@@ -1,10 +1,10 @@
-# NPC behaviour baseline · B0 through B5
+# NPC behaviour baseline · B0 through B6
 
 28 December 2026 · [Definitions](npc-behaviour-design.md) · [Progress](npc-behaviour-progress.md) · [Stage 10 comparison](world-simulation-comparison.md)
 
 **HYBRID survivors earned more XP per AP spent and much less XP per day alive.** They spent 74% of their standing time idle at the AP cap and made far fewer armed contacts. A useful change must be judged against exposure, income, survival and treatment together. B0 introduces no gameplay improvement or regression.
 
-See [B1 measurements](#b1-measurements), [B2 measurements](#b2-measurements), [B3 measurements](#b3-measurements), [B4 measurements](#b4-measurements) and [B5 measurements](#b5-measurements) for REVISED results. Earlier sections describe the frozen B0 reference.
+See [B1 measurements](#b1-measurements), [B2 measurements](#b2-measurements), [B3 measurements](#b3-measurements), [B4 measurements](#b4-measurements), [B5 measurements](#b5-measurements) and [B6 measurements](#b6-measurements) for REVISED results. Earlier sections describe the frozen B0 reference.
 
 ## Performance
 
@@ -442,4 +442,67 @@ On B5 run the B0 opportunity loop with a fresh log directory and the B5 suite. S
 ```powershell
 & $console --headless --path godot --audio-driver Dummy --script res://tests/npc_necrotech_test.gd
 node godot/tools/verify_npc_behaviour_b5.mjs $b4Week $b5Week $originalLog $revisedLog $b4Legacy $b4Hybrid $b5Legacy $b5Hybrid
+```
+
+## B6 measurements
+
+29 December 2026 · [Design](npc-behaviour-design.md#b6--revival-expeditions-under-revised) · [Campaigns](../reports/npc-behaviour-b6-campaigns.jsonl) · [Trials](../reports/npc-behaviour-b6-opportunities.jsonl) · [Regression](../reports/npc-behaviour-b6-regression.jsonl) · [CPU](world-simulation-baseline.md#b6-measurements) · [Verifier](../tools/verify_npc_behaviour_b6.mjs)
+
+**B6 delivered 35 injections in LEGACY and 2 in HYBRID. Stage 10 recorded zero in both modes.** The new expeditions accounted for 17 and 2 injections respectively. All 37 patients stood. By day seven, 36 had reached observed safety and all 37 were still standing as humans. Only 16 had stood long enough for a full day of follow-up.
+
+Each mode combines two seven-day Original Malton campaigns, seeds 4815 and 23, with 2,000 starting humans and 2,000 zombies per city. The player was a stationary Private. Runs used natural dormancy and the deadline clock. Stage 10 used ORIGINAL. B5 and B6 used REVISED with Whack n' FAK enabled. The B5 figures come from the retained B5 diagnostic runs. Both stages passed daily audits and final reloads.
+
+### The revival funnel
+
+| Seven-day measure | LEGACY Stage 10 | LEGACY B5 | LEGACY B6 | HYBRID Stage 10 | HYBRID B5 | HYBRID B6 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Starting assistants | 560 | 560 | 560 | 560 | 560 | 560 |
+| Earned first skill price / bought Lab Experience | 32 / 32 | 106 / 106 | 114 / 114 | 31 / 15 | 68 / 64 | 69 / 65 |
+| Standing technicians / carrying syringes on day seven | 32 / 3 | 96 / 20 | 109 / 23 | 6 / 0 | 64 / 7 | 65 / 7 |
+| Trained searches at labs | 34 | 690 | 748 | 0 | 177 | 164 |
+| Syringes found by all survivors / manufactured | 4 / 0 | 91 / 0 | 96 / 0 | 0 / 0 | 23 / 0 | 21 / 0 |
+| Seeker arrivals at marked streets | 427 | 371 | 382 | 970 | 111 | 112 |
+| Technician arrivals at marked streets | 0 | 41 | 79 | 0 | 0 | 5 |
+| Injections / subsequent human stands | 0 / 0 | 24 / 24 | 35 / 35 | 0 / 0 | 0 / 0 | 2 / 2 |
+| Reached observed safety | 0 | 24 | 34 | 0 | 0 | 2 |
+| Standing seekers at day seven | 452 | 368 | 364 | 1,120 | 117 | 116 |
+| Down undead / revivifying humans | 100 / 0 | 93 / 0 | 99 / 0 | 34 / 0 | 6 / 0 | 6 / 0 |
+| Human deaths / standing humans | 477 / 3,523 | 403 / 3,621 | 418 / 3,617 | 1,148 / 2,852 | 120 / 3,880 | 121 / 3,881 |
+
+On B6, all 560 assistants per mode retained an extractor by identity. All 114 / 65 purchases occurred before first death. Trained searches in labs found all 96 / 21 syringes. Only 29 / 7 technicians ever held a dose while standing. They spent 82.9% / 89.5% of standing technician time without a syringe. The day-seven stock was 58 / 19 doses. Only 12 / 3 workers carried at least three.
+
+### Expedition service and patient outcomes
+
+| Mode and seed | Trips started | Assigned street reached | Empty arrivals | Expedition injections | All injections | Stood | Reached safety | Still standing at end | Survived 24 h / observable |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY 4815 | 15 | 9 | 2 | 6 | 20 | 20 | 19 | 20 | 8 / 8 |
+| LEGACY 23 | 17 | 9 | 1 | 11 | 15 | 15 | 15 | 15 | 7 / 7 |
+| HYBRID 4815 | 5 | 4 | 1 | 2 | 2 | 2 | 2 | 2 | 1 / 1 |
+| HYBRID 23 | 1 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | — |
+
+**Service.** Across LEGACY / HYBRID, 23 / 4 distinct workers started trips. All 32 / 6 departures ended with an observed safe re-entry, including 14 / 1 trips that turned back before arrival. On arrival, technicians observed 27 / 4 potential patients and committed 20 / 3 extractions. Current samples could remove the need for extraction. Including local service, 18 / 2 distinct workers injected patients. Of the 35 / 2 injections, 34 / 2 occurred at marked locations. The rest of the funnel counts all patients.
+
+**Waiting.** Of 418 / 121 new waits, 35 / 2 ended with an injection after a mean of 62.0 / 117.8 game hours. The other 383 / 119 waits had lasted a mean of 70.4 / 82.0 hours so far. Waits begin at a human death with a wish to revive. They include down time, travel and any further zombie deaths. Only the observer sees those private classifications. Counts of standing seekers exclude those still down.
+
+**Recovery.** Mean injection-to-stand time was 4.57 / 5.00 minutes. Readiness uses the current whole minute plus five. A fractional-minute injection can leave less than five elapsed minutes. One LEGACY patient had yet to reach observed safety. No revived human died again during follow-up. All 15 / 1 stands with a full subsequent day survived that day. The 20 / 1 later stands have less than 24 hours of observation. B5 stopped tracking the patient at first safety, so this longer measure has no comparable B5 result.
+
+**Interpretation.** A physical marker arrival counts any transition onto a marked street, including incidental travel. A service arrival requires reaching the assigned destination on an outbound expedition. Both can count repeat visits. Demand counts standing unscanned or currently human-trained profiles. Safety requires standing inside an intact building with no observed hostile in the same compartment after a patient action. Survival follows each episode until the next human death or the endpoint.
+
+Compared with B5, LEGACY completed 11 more injections and recorded 15 more human deaths. HYBRID completed two more injections and recorded one more human death. Both HYBRID successes came from one seed. These results show that the service path works under natural conditions. They leave substantial uncertainty about coverage, longer survival and net population effects. Keep LEGACY and ORIGINAL as defaults.
+
+The Stage 10 columns use the [survivor study](world-simulation-survivors.md) and [B0 replay](../reports/npc-behaviour-b0-campaigns.jsonl). B5 and B6 counts come from the [paired daily counters](../reports/npc-behaviour-b6-campaigns.jsonl). Steps in the [observer](../tests/npc_behaviour_diagnostic.gd) convert to minutes by dividing by ten. Missing counts mean zero.
+
+### Verification and reproduction
+
+The [B6 suite](../tests/npc_revival_expedition_test.gd) covers equivalent unseen streets, private preferences, multiple patients, a last syringe, insufficient AP, stale and negative profiles, Brain Rot, lost supplies and contacts, hostile interference, blocked routes, changed graffiti, expiry, death, ranking, fresh sightings, assignment exclusion, handoff, fallback and reload. A delayed patient waits for two AP boundaries, spends ten AP to stand, completes exhausted rest and seeks cover. The B2 cancellation assertion now checks that the former seeker job is gone and the next collective invitation belongs to the stand deadline.
+
+The 26 headless suites and two additional REVISED repeats passed **11,265 checks**, including 270 B6 checks. The parallel planner matched 10,093 ordered actions and threaded recovery matched 13,434. The first isolated copy lacked historical saves and imported UI art. Restoring the original test inputs resolved those errors. Only the complete runs are retained.
+
+All 210 ORIGINAL trials matched B0 after excluding the additive kit-shortage counter. All 42 REVISED active controls matched LEGACY. All 15 previously idle three-block controls delivered one injection, spent ten AP through entry and returned indoors. LEGACY and ACTIVE injected at minutes 19.1–20.2, neighbourhood at 30, strategic at 135 and the 60-minute strategic variant at 75. The harness holds its targets busy. Use the live fixtures and campaigns for standing.
+
+Run `node godot/tools/verify_npc_behaviour_b6.mjs` to recheck the retained observations. To regenerate, use PowerShell 7, Node 24, the [engine and imported project](world-simulation-baseline.md#reproduction) and the [B5 command matrix](#b5-verification-and-reproduction). Use revision `6778d73` for B5 and the current tree for B6. Keep each campaign summary beside its four run directories. Use the [B0 opportunity loop](#controls-and-replication) on B6. Supply the two campaign summaries, two opportunity logs and four timing summaries in this order.
+
+```powershell
+& $console --headless --path godot --audio-driver Dummy --script res://tests/npc_revival_expedition_test.gd
+node godot/tools/verify_npc_behaviour_b6.mjs $b5Week $b6Week $originalLog $revisedLog $b5Legacy $b5Hybrid $b6Legacy $b6Hybrid
 ```

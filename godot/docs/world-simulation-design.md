@@ -2,7 +2,7 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed after NPC behaviour B5 · 28 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed after NPC behaviour B6 · 29 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
@@ -359,6 +359,12 @@ The [B4 decisions](npc-behaviour-design.md#b4--proactive-first-aid-under-revised
 ## Phase II · B5 NecroTech progression and supplies
 
 Under REVISED, [shared professional decisions](npc-behaviour-design.md#b5--necrotech-under-revised) use visible sampling opportunities, sheltered training, clinic memory and repeated supply attempts. An assistant can spend a remaining collective invitation on training after returning. The three runtime stock settings and bounded initial lab deadline change decisions on ordinary turns. They add no city sweep, RNG stream or inventory writer. Search, manufacture, equipment disposal, skill costs and patient eligibility use the existing transactions. Reuse the v10 objectives and deadlines with no migration. LEGACY and ORIGINAL remain the defaults. [Measurements](world-simulation-baseline.md#b5-measurements) cover progression, shortages and CPU. Proactive revive-point travel remains deferred.
+
+## Phase II · B6 revival expeditions
+
+Under REVISED, [marker service](npc-behaviour-design.md#b6--revival-expeditions-under-revised) uses a technician's own public landmarks and bounded observations. Both collective levels share the detailed planner's trip decisions. The same owner checks directed routes and return AP, reassesses the street and commits ordinary extraction, injection and withdrawal commands. Existing local group recruitment and solo work are mutually exclusive. A revived NPC can use the sparse arrival queue to stand and seek cover. A downed patient's deadline is derived on load and handoff. No new global clock, remote utility pass or census input.
+
+Optional v10 actor observations and AP objectives need no migration. ORIGINAL remains the policy fallback and LEGACY the default mode. See [B6 measurements](world-simulation-baseline.md#b6-measurements) for scope and limits.
 
 ## Questions reserved for later stages
 

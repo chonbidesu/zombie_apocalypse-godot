@@ -4,6 +4,7 @@ extends RefCounted
 
 const C = preload("res://scripts/catalog.gd")
 const AI = preload("res://scripts/npc_ai.gd")
+const Revival = preload("res://scripts/npc_utility/revival_expedition.gd")
 const Field = preload("res://scripts/npc_utility/field_work.gd")
 const Combat = preload("res://scripts/npc_utility/combat_expedition.gd")
 const Levels = preload("res://scripts/simulation_levels.gd")
@@ -204,8 +205,8 @@ func _treat(s, b: Dictionary, pool: Pool) -> bool:
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED:
 		for a in pool.available:
 			if not a.human or a.down or a.busy_until > s.now(): continue
-			if Combat.active(a):
-				# Keep attack initiative in the ordinary rotating order.
+			if Combat.active(a) or Revival.active(a):
+				# Reassess the outing once, in ordinary rotating initiative.
 				pool.technicians.erase(a)
 				pool.medics.erase(a)
 				continue
@@ -240,6 +241,7 @@ func _treat(s, b: Dictionary, pool: Pool) -> bool:
 
 
 func _survivor(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> void:
+	if Revival.active(a) and Revival.resume(s, a, b): return
 	if Combat.active(a) and Combat.resume(s, a, b): return
 	var enemy := pool.focus(s, a)
 	if not enemy.is_empty() and not a.inside and s.behaviour_policy == s.BehaviourPolicy.REVISED and Combat.marked(a, b):
@@ -308,6 +310,7 @@ func _maintain(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 				if s._try(a, "leave"): return
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED:
 		if a in pool.technicians and s.npc_planner._service_revive_point(s, a, b): return
+		if Revival.depart(s, a, b): return
 		if s.npc_planner.supplies.lab_trip(s, a, b): return
 		if Combat.quiet(s, a, b): return
 	if outside.threats.is_empty() and a.ap > 8:
@@ -357,6 +360,7 @@ func _seek_treatment(s, a: Dictionary, b: Dictionary) -> void:
 	s.observe_npc_landmarks(a)
 	if a.xp >= 75 and s.npc_planner.train(s, a): return
 	var rot: bool = s.has_skill(a, "brain_rot")
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not rot and b.revive_point and not a.inside: return
 	var goal: Dictionary = s.npc_planner._local_revival_target(s, a, rot)
 	if goal.is_empty():
 		s._wander(a, true)

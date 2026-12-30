@@ -276,7 +276,7 @@ func revival() -> void:
 	a.inside = false
 	s._relocate(a, before, s.current_block(a).id)
 	check(s._try(a, "revive", z.id) and z.down and z.human, "Real injection")
-	check(not z.has("ap_session") and s.sessions.arrivals.due_step(z.id) < 0, "Injection cancels seeker work")
+	check(not z.has("ap_session") and s.sessions.arrivals.due_step(z.id) == z.ready_at * 10, "Injection replaces seeker work with stand deadline")
 
 
 func continuation(tier: String) -> void:

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const AI = preload("res://scripts/npc_ai.gd")
+const Revival = preload("res://scripts/npc_utility/revival_expedition.gd")
 const Field = preload("res://scripts/npc_utility/field_work.gd")
 const Combat = preload("res://scripts/npc_utility/combat_expedition.gd")
 const Aid = preload("res://scripts/npc_utility/first_aid.gd")
@@ -313,6 +314,7 @@ static func _clinician(s, a: Dictionary) -> bool:
 
 
 func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -> int:
+	if Revival.active(a) and Revival.resume(s, a, here): return 0
 	if Combat.active(a) and Combat.resume(s, a, here): return 0
 	if a.prefers_undead and AI.return_to_undeath(s, a):
 		return 0
@@ -361,6 +363,7 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not emergency and enemies == 0 and danger < 0.55:
 		if s.sessions.resume_trip(s, a, here): return 0
 		if Field.seek_sample(s, a, here): return 0
+		if Revival.depart(s, a, here): return 0
 		if supplies.lab_trip(s, a, here): return 0
 	if _context.is_empty():
 		_human_choices(s, a, here, present, context)
@@ -736,6 +739,9 @@ func _seek_revival(s, a: Dictionary, here: Dictionary) -> int:
 	if a.ap < s.cost(a, "move"): return s.cost(a, "move")
 	var best: Dictionary = {}
 	var rot: bool = s.has_skill(a, "brain_rot")
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not rot and here.revive_point and not a.inside:
+		# Wait on the advertised side, even if an older lead remains cached.
+		return mini(50, int(a.ap) + 1)
 	if a.memory >= 0 and a.memory_until > s.minute:
 		var site: Dictionary = s.blocks[a.memory]
 		if s.npc_local_awareness and not s.npc_site_visible(a, site):
