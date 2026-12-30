@@ -157,17 +157,20 @@ func committed(s, a: Dictionary, command: String, price: int) -> void:
 		"leave", "move":
 			job.travel_ap = maxi(0, job.travel_ap - price)
 		"enter":
-			if job.primary in ["sortie", "service", "recover"]:
-				finish(a)
-				return
-			if job.primary == "return" and s.current_block(a).id == job.goal:
-				if a.supply_goal == job.goal and a.supply_kind.is_empty():
+			if job.primary in ["sortie", "service", "recover"] or (job.primary == "return" and s.current_block(a).id == job.goal):
+				if job.primary == "return" and a.supply_goal == job.goal and a.supply_kind.is_empty():
 					a.supply_goal = -1
 					a.next_trip = s.minute + 30 + int(a.id) % 20
-				# A funded sampler can spend a remaining invitation on
-				# training once indoors. Never renew the outing's allowance.
-				if a.has("field_site") and a.get("npc_necro_start", false) and not s.npc_in_detail(a) \
-						and s.skill_reason(a, "lab_experience").is_empty():
+				# Spend an existing invitation under cover. Clear the finished
+				# outing so the next turn cannot resume a strike or injection.
+				if a.human and a.xp >= 75 and not s.npc_in_detail(a) and not s.npc_planner._target_skill(s, a).is_empty():
+					var site: int = s.current_block(a).id
+					if job.primary == "service":
+						# Only a service record may exceed the ordinary save limit.
+						job.remaining = mini(job.remaining, MAX_FOLLOWUPS)
+						job.erase("demand")
+						job.erase("departure_hp")
+					plan(s, a, "return", site, "", site, 0, 0, 0, 0)
 					park(s, a)
 					if job.due: return
 				finish(a)

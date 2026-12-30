@@ -2,7 +2,7 @@
 
 [Design and constraints](world-simulation-design.md) · [Benchmark baseline](world-simulation-baseline.md) · [Raw Stage 0 measurements](../reports/world-simulation-baseline.jsonl)
 
-**Phase II status · B6 revival expeditions verified.** [NPC progress](npc-behaviour-progress.md) · [Survivor diagnosis and staged plan](world-simulation-survivors.md) · [Earlier balance experiments](world-simulation-balance.md). REVISED is experimental. ORIGINAL retains the reference decisions. No default change is recommended.
+**Phase II status · B7 adaptive progression measured.** [NPC progress](npc-behaviour-progress.md) · [Survivor diagnosis and staged plan](world-simulation-survivors.md) · [Earlier balance experiments](world-simulation-balance.md). REVISED is experimental. ORIGINAL retains the reference decisions. No default change is recommended.
 
 **Current status · Stage 10 validation complete.** The [comparison report](world-simulation-comparison.md) recommends retaining LEGACY. Balance, wake stalls and original v1/v2 save verification remain open. Both modes use the [deadline-aware clock](world-simulation-design.md#stage-9--deadline-aware-advancement) by default. Sleep still targets 32× with an optional 64× setting. LEGACY remains the default and runs utility AI citywide. HYBRID coordinates persistent world events across active utility AI, neighbourhood work and strategic suburb assessments. Every NPC remains indexed at a real block. Saves use v10 and load v1–v9. Suburb classifications remain internal diagnostics. The [starting XP](starting-xp-balance.md) and [staggered experience](experienced-city-balance.md) investigations remain separate from new-game settings and skill priorities.
 
@@ -224,6 +224,12 @@ Completed 27 December 2026.
 * Separated visible queue observations from cached landmarks on existing owner turns. Stored the last queue size when it differs from peak service demand. The optional v10 field preserves compatibility. Scheduling, levels, resolver and defaults are unchanged.
 * The [verification run](npc-behaviour-baseline.md#b6-verification) passed 11,357 checks and 420 opportunity trials. All four ORIGINAL saves reproduced the Stage 10 Malton endpoints byte for byte.
 * Corrected REVISED retained all 35 LEGACY and 2 HYBRID injections and stands. Only technician observations changed across the four saves. [Opening-day CPU](world-simulation-baseline.md#b6-verification) measured 36.97 / 16.48 seconds before any technician qualified. Higher mortality than B5, stockouts, short follow-up and later-city CPU still need evaluation.
+
+## Phase II · B7 adaptive progression · 30 December 2026
+
+* [REVISED survivor training](npc-behaviour-design.md#b7--adaptive-progression-under-revised) uses the same local evidence and sheltered purchase checks across all three levels. Return invitations stay within the existing v10 session bounds. No migration, default or rule change.
+* [Verification](npc-behaviour-baseline.md#b7-measurements) passed 11,545 checks and repeated 420 opportunity trials. Twelve Malton weeks reloaded. The Stage 10 and B6 endpoints matched the prior saves. LEGACY / HYBRID coverage rose from 105 / 11 occupied blocks with builders to 255 / 88. Standing humans changed from 3,617 / 3,881 to 3,612 / 3,894.
+* [Opening-day timings](world-simulation-baseline.md#b7-measurements) cover both schedules. LEGACY injections fell from 35 to 10 and both modes lost mobile builders. Keep the defaults pending stronger evidence on service, long-term survival, late CPU and independent seeds.
 
 ## After every stage
 

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Catalog = preload("res://scripts/catalog.gd")
+const Aid = preload("res://scripts/npc_utility/first_aid.gd")
 
 const HUMAN_CORE: Array[String] = ["free_running", "construction"]
 const PISTOL: Array[String] = ["firearms", "pistol_training", "advanced_pistol"]
@@ -65,12 +66,103 @@ static func target_skill(actor: Dictionary, level: int, weapon_track: String, cl
 	return skill if not skill.is_empty() else _next_in(CIVILIAN, owned, level)
 
 
+# Rank useful next steps, including ones the actor is still saving for.
+# Ties follow insertion order. No RNG, routes, remote interiors or role roster.
+static func survivor_goal(s, a: Dictionary, weapon: String) -> String:
+	var owned: Array = a.human_skills
+	var level: int = s.level(a)
+	var here: Dictionary = s.current_block(a)
+	var wall: int = s.barricade_strength(here)
+	var builder := false
+	var medic := false
+	var technician := false
+	var wounded := false
+	for other in s.occupants(here, a.inside):
+		if other.id == a.id or not other.human or other.down: continue
+		builder = builder or s.has_skill(other, "construction")
+		medic = medic or s.has_skill(other, "first_aid")
+		technician = technician or s.has_skill(other, "lab_experience")
+		wounded = wounded or Aid.needs_help(s, a, other, "diagnosis" in owned)
+
+	var clinic: bool = not a.get("npc_known_clinics", []).is_empty()
+	var marker: bool = not a.get("npc_known_markers", []).is_empty()
+	var hospital := false
+	var roof := false
+	for site in s.npc_local_sites(a):
+		var kind: String = s.visible_type(site, a)
+		clinic = clinic or kind == "necrotech_lab"
+		hospital = hospital or kind in ["hospital", "infirmary"]
+		roof = roof or (site.id != here.id and s.is_building(site) and site.ruin == 0)
+		marker = marker or site.revive_point
+
+	var doctor: bool = a.job in ["Doctor", "Medic"]
+	var gunner: bool = a.job in ["Private", "Police Officer", "Guard"]
+	var assistant: bool = a.get("npc_necro_start", false) or a.job in ["NecroTech Lab Assistant", "Scientist"]
+	var scanner: bool = not s.item_kind(a, "dna_extractor").is_empty()
+	var dose: bool = not s.item_kind(a, "syringe").is_empty()
+	var kits := Aid.kits(a)
+	var tools: bool = not s.item_kind(a, "toolbox").is_empty()
+	var danger: bool = a.infected or a.hp <= 35 or here.get("last_pounding", -9999) >= s.minute - 30
+	var gun: bool = weapon in ["pistol", "shotgun"]
+	var accurate: bool = gun and weapon + "_training" in owned
+	var reliable: bool = accurate or (weapon == "axe" and "axe_proficiency" in owned) \
+		or (weapon == "knife" and "knife_combat" in owned) or (scanner and "necro_employment" in owned) \
+		or (kits > 0 and "first_aid" in owned and (hospital or wounded))
+
+	# A weak entrance is a job for the first local builder. A staffed or
+	# over-barricaded shelter makes access and other professions more useful.
+	var scores := {}
+	var weak: bool = a.inside and s.can_barricade(here) and wall < 8
+	scores.construction = 35 + 32 * int(weak) + 16 * int(tools) + 12 * int(reliable) \
+		+ 15 * int(a.job in ["Firefighter", "Engineer"]) + 17 * int(weak and danger) - 43 * int(builder)
+	scores.free_running = 47 + 16 * int(roof) + 24 * int(wall > 10 or not a.inside) + 12 * int(danger)
+	scores.body_building = 42 + 41 * int(danger) + 8 * int(a.hp < s.max_hp(a))
+	if gun:
+		var upgrade := _next_in(PISTOL if weapon == "pistol" else SHOTGUN, owned, level)
+		if not upgrade.is_empty(): scores[upgrade] = (55 if accurate else 89) + 12 * int(gunner)
+	elif weapon == "axe" and "axe_proficiency" not in owned:
+		scores[_next_in(AXE, owned, level)] = 84
+	elif weapon == "knife" and "knife_combat" not in owned:
+		scores[_next_in(KNIFE, owned, level)] = 78
+	else:
+		# Hand-to-Hand cannot raise a proficient axe above its hit cap.
+		scores.hand_to_hand = 36 if reliable or weapon.is_empty() else 73
+
+	var care: int = 26 + 30 * int(doctor) + 17 * int(hospital) + 17 * int(kits > 0) \
+		+ 21 * int(wounded) + 10 * int(reliable) - 18 * int(medic)
+	scores.first_aid = care + 14 * int("diagnosis" in owned)
+	scores.diagnosis = care + 12 * int("first_aid" in owned)
+	if a.inside and here.type in ["hospital", "infirmary"] and s.powered(here):
+		scores.surgery = care + 14
+	var service: int = 20 + 27 * int(clinic) + 18 * int(marker) + 30 * int(scanner or dose) \
+		+ 12 * int(reliable) - 26 * int(technician)
+	scores.necro_employment = service
+	scores.lab_experience = service + 30 + 70 * int(assistant)
+	if "lab_experience" in owned and clinic: scores.necronet = 46 + 20 * int(marker)
+	if here.type == "mall": scores[_next_in(["shopping", "bargain_hunting"], owned, level)] = 69
+	if reliable: scores.headshot = 45
+
+	var goal := ""
+	var affordable := ""
+	for skill: String in scores:
+		if skill.is_empty() or not _eligible(skill, owned, level): continue
+		if goal.is_empty() or scores[skill] > scores[goal]: goal = skill
+		if a.xp >= s.skill_cost(a, skill) and (affordable.is_empty() or scores[skill] > scores[affordable]):
+			affordable = skill
+	# Save for a useful unlock over a marginal purchase, but don't let an
+	# expensive cross-class goal block a practical alternative.
+	if not affordable.is_empty() and scores[affordable] >= 40: return affordable
+	if not goal.is_empty(): return goal
+	return _next_in(CIVILIAN, owned, level)
+
+
+static func _eligible(skill: String, owned: Array, level: int) -> bool:
+	var definition: Dictionary = Catalog.SKILLS[skill]
+	var prerequisite: String = definition.requires
+	return skill not in owned and level >= int(definition.min_level) and (prerequisite.is_empty() or prerequisite in owned)
+
+
 static func _next_in(track: Array[String], owned: Array, level: int) -> String:
 	for skill in track:
-		if skill in owned:
-			continue
-		var definition: Dictionary = Catalog.SKILLS[skill]
-		var prerequisite: String = definition.requires
-		if level >= int(definition.min_level) and (prerequisite.is_empty() or prerequisite in owned):
-			return skill
+		if _eligible(skill, owned, level): return skill
 	return ""

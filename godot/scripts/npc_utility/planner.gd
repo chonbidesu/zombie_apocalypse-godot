@@ -97,6 +97,8 @@ func _turn(s, a: Dictionary) -> int:
 
 
 func progression_goal(s, a: Dictionary) -> String:
+	if a.human and s.behaviour_policy == s.BehaviourPolicy.REVISED:
+		return Progression.survivor_goal(s, a, Supplies.weapon_track(s, a))
 	return Progression.target_skill(a, s.level(a), Supplies.weapon_track(s, a) if a.human else "", _clinician(s, a))
 
 
@@ -296,17 +298,23 @@ func train_before_standing(s, a: Dictionary) -> bool:
 
 
 ## Collective work uses the same progression policy and purchase transaction.
-func train(s, a: Dictionary) -> bool:
-	return _purchase(s, a, _target_skill(s, a))
+func train(s, a: Dictionary, people: Array = []) -> bool:
+	var skill := _target_skill(s, a)
+	if a.human and s.behaviour_policy == s.BehaviourPolicy.REVISED:
+		if people.is_empty(): people = s.occupants(s.current_block(a), a.inside)
+		return _train_sheltered(s, a, people, skill)
+	return _purchase(s, a, skill)
 
 
-# Take the first sheltered turn after funding, even at the rest threshold.
-func qualify(s, a: Dictionary, people: Array) -> bool:
-	if not a.inside or not a.get("npc_necro_start", false) or "lab_experience" in a.human_skills: return false
-	if not s.skill_reason(a, "lab_experience").is_empty(): return false
+# Take a sheltered turn before ordinary work or rest. Never preempt contact
+# or urgent treatment. Outside pressure alone does not prevent learning.
+func _train_sheltered(s, a: Dictionary, people: Array, skill: String) -> bool:
+	if skill.is_empty() or a.down or not a.inside or s.current_block(a).ruin > 0: return false
 	for other in people:
-		if not other.human and not other.down: return false
-	return _purchase(s, a, "lab_experience")
+		if other.down: continue
+		if not other.human or (other.id == 0 and s.hostile_survivor(a)): return false
+		if (other.infected or other.hp <= 12) and not s.item_kind(a, "first_aid_kit").is_empty(): return false
+	return _purchase(s, a, skill)
 
 
 static func _clinician(s, a: Dictionary) -> bool:
@@ -318,9 +326,11 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 	if Combat.active(a) and Combat.resume(s, a, here): return 0
 	if a.prefers_undead and AI.return_to_undeath(s, a):
 		return 0
-	if s.behaviour_policy == s.BehaviourPolicy.REVISED and Field.turn(s, a, here, present): return 0
-	if s.behaviour_policy == s.BehaviourPolicy.REVISED and skill == "lab_experience" and qualify(s, a, present): return 0
-	if s.behaviour_policy == s.BehaviourPolicy.REVISED and Combat.care(s, a, here, present): return 0
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED:
+		if Field.turn(s, a, here, present): return 0
+		if _train_sheltered(s, a, present, skill): return 0
+		if Combat.care(s, a, here, present): return 0
+		skill = "" # No fallback purchase in contact or during withdrawal.
 	# Seek a nearby entrance while there is still AP to reach and enter it.
 	if s.npc_full_recovery and a.ap <= 8:
 		if AI.retreat(s, a, true): return 0

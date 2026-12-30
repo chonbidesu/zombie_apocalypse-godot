@@ -24,6 +24,8 @@ class Observer extends Diagnostic:
 	var treated := {}
 	var lab := {}
 	var revival := {}
+	var first_skills := {}
+	var first_steps := 0
 	# An ID can return more than once. End each episode at its next human
 	# death, including deaths after reaching cover, or censor at the census.
 	var episodes := []
@@ -240,6 +242,9 @@ class Observer extends Diagnostic:
 			settle(r, clock_step)
 			r.working_until = NpcGate.ready_after_action(clock_step)
 			bump(r.group, "purchases")
+			if a.human and r.cohort == "human" and r.human_skill_purchases == 1:
+				bump(first_skills, skill)
+				first_steps += clock_step - opening_step
 			if skill == "lab_experience":
 				stock_change(a)
 				if r.cohort == "human" and a.job == "NecroTech Lab Assistant":
@@ -446,6 +451,10 @@ class Observer extends Diagnostic:
 		var row := super.sample()
 		if row.has("error"): return row
 		var stock := {}
+		var training := {"first_skills":first_skills.duplicate(), "first_steps":first_steps,
+			"unspent":0, "builders":0, "funded":0}
+		var shelters := {}
+		var covered := {}
 		var funnel := revival.duplicate()
 		for episode in episodes:
 			if not episode.has("stand"): continue
@@ -459,6 +468,13 @@ class Observer extends Diagnostic:
 		for a in actors:
 			if not a.id: continue
 			var r := records[a.id]
+			if a.human and not a.down:
+				training.unspent += a.xp
+				if a.xp >= 75 and npc_planner._target_skill(self, a) != "": training.funded += 1
+				if a.inside: shelters[current_block(a).id] = true
+				if has_skill(a, "construction"):
+					training.builders += 1
+					if a.inside: covered[current_block(a).id] = true
 			if r.cohort == "human" and a.job == "NecroTech Lab Assistant":
 				bump(stock, "starters")
 				if not item_kind(a, "dna_extractor").is_empty(): bump(stock, "scanner_carriers")
@@ -489,6 +505,9 @@ class Observer extends Diagnostic:
 				g.xp_per_survivor_day = float(g.get("xp", 0)) * DAY_STEPS / steps
 		if elapsed != (actors.size() - 1) * (clock_step - opening_step): return {"error":"Exposure mismatch"}
 		row.behaviour = snapshot
+		training.shelters = shelters.size()
+		training.covered = covered.size()
+		row.training = training
 		stock.merge(lab)
 		row.necrotech = stock
 		row.revival = funnel

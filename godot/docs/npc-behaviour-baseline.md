@@ -1,10 +1,10 @@
-# NPC behaviour baseline · B0 through B6
+# NPC behaviour baseline · B0 through B7
 
 28 December 2026 · [Definitions](npc-behaviour-design.md) · [Progress](npc-behaviour-progress.md) · [Stage 10 comparison](world-simulation-comparison.md)
 
 **HYBRID survivors earned more XP per AP spent and much less XP per day alive.** They spent 74% of their standing time idle at the AP cap and made far fewer armed contacts. A useful change must be judged against exposure, income, survival and treatment together. B0 introduces no gameplay improvement or regression.
 
-See [B1 measurements](#b1-measurements), [B2 measurements](#b2-measurements), [B3 measurements](#b3-measurements), [B4 measurements](#b4-measurements), [B5 measurements](#b5-measurements) and [B6 measurements](#b6-measurements) for REVISED results. Earlier sections describe the frozen B0 reference.
+See [B1 measurements](#b1-measurements), [B2 measurements](#b2-measurements), [B3 measurements](#b3-measurements), [B4 measurements](#b4-measurements), [B5 measurements](#b5-measurements), [B6 measurements](#b6-measurements) and [B7 measurements](#b7-measurements) for REVISED results. Earlier sections describe the frozen B0 reference.
 
 ## Performance
 
@@ -523,4 +523,61 @@ All 32 corrected daily observations matched the published B6 counters, including
 
 ```powershell
 node godot/tools/verify_npc_behaviour_b6.mjs --replay $originalWeek $revisedWeek $originalLog $revisedLog
+```
+
+## B7 measurements
+
+30 December 2026 · [Adaptive progression](npc-behaviour-design.md#b7--adaptive-progression-under-revised) · [Campaigns](../reports/npc-behaviour-b7-campaigns.jsonl) · [Opportunities](../reports/npc-behaviour-b7-opportunities.jsonl) · [Regression](../reports/npc-behaviour-b7-regression.jsonl) · [Timing](world-simulation-baseline.md#b7-measurements)
+
+### B7 method and controls
+
+Use the same 4,000-NPC Malton opening, stationary vulnerable player, seeds 4815 and 23 and seven days per seed. Each mode starts with 4,000 humans across its two cities. Stage 10 means ORIGINAL. B6 means the verified marker correction. Keep the B4 experiment enabled. The new [observer](../tests/npc_behaviour_diagnostic.gd) runs on all three versions. It records human purchases even if the buyer subsequently dies. Elapsed time starts at city creation. Only actual buyers enter the mean. Earlier purchase time can reflect a different mix of buyers. Unspent XP is the shared balance of standing survivors, including small balances below any unlock. A funded survivor has an affordable planner target at census. It can be unsafe to buy immediately.
+
+Count Construction holders and occupied indoor blocks with a standing builder at census. A mobile builder also owns Free Running. The two counts distinguish training from coverage and travel. The first-skill distribution is one measure of role diversity. The verifier also groups first purchases by starting occupation from the ordered skills in each final save. These eight natural starting jobs each have one human skill. This reconstruction would need adjustment for experienced starts.
+
+All 210 ORIGINAL opportunity results matched B0 after excluding the additive kit-shortage count. Of the 210 REVISED trials, 195 matched B6 exactly. The 15 funded Firefighters learned Construction and First Aid with 200 XP in a hospital. They spent all 200 and reached strength 9–10. The fixture offers a kit, an axe and an unstaffed entrance. The [B7 suite](../tests/npc_progression_test.gd) also changes occupation with identical gear, removes ammunition, adds a visible builder, hides a lab, introduces critical patients and repeats a service return across save and reload. A separate sequence buys skills as a human, a downed seeker and a revived human with a single 300 XP budget.
+
+### Progression and coverage at day seven
+
+| Mode | Stage | First buyers | Mean first day | First skills, distinct | XP held | Funded now | Builders | Also mobile | Covered / occupied |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY | Stage 10 | 374 | 4.308 | 3 | 96,705 | 1 | 99 | 99 | 99 / 2,505 |
+| LEGACY | B6 | 537 | 4.390 | 3 | 91,676 | 2 | 109 | 109 | 105 / 2,693 |
+| LEGACY | B7 | 478 | 4.401 | 10 | 90,429 | 6 | 287 | 49 | 255 / 2,625 |
+| HYBRID | Stage 10 | 41 | 4.676 | 2 | 23,771 | 1 | 1 | 1 | 1 / 2,013 |
+| HYBRID | B6 | 180 | 5.029 | 3 | 84,330 | 3 | 12 | 12 | 11 / 3,058 |
+| HYBRID | B7 | 180 | 5.057 | 10 | 82,690 | 1 | 91 | 1 | 88 / 3,076 |
+
+**Purchases came sooner after funding but slightly later from opening.** Mean wait among completed funding episodes fell from 17.9 to 12.0 minutes in LEGACY and from 78.7 to 31.8 in HYBRID. A changed goal starts a new episode. Death with an outstanding goal ended 16 / 2 episodes against B6's 0 / 6. Workers can still die before reaching shelter. Human XP earned fell from 165,592 / 105,505 to 155,518 / 102,316. Smaller balances alone cannot establish better use of XP. The very low Stage 10 HYBRID balance accompanies 1,148 deaths and just 59,034 human XP.
+
+**Paths broadened unevenly.** Of 309 / 104 Firefighter buyers, 296 / 96 opened with Construction. The others chose Free Running, Body Building or Employment. Unstaffed, weak shelter was a common opportunity. Builders covered 9.7% / 2.9% of occupied blocks, up from 3.9% / 0.36%. Few also had Free Running. Only 80 / 4 starting humans made multiple human purchases, down from 129 / 13. The ten openings in each mode include very small groups. All 80 / 58 assistant buyers chose Lab Experience and all 3 / 1 Doctor buyers chose First Aid. Privates split among pistol, shotgun, melee and mobility. These are purchases, without any guarantee of subsequent work.
+
+### Survival and service by stage
+
+Each cell gives LEGACY / HYBRID. Construction and Lab Experience count purchases, including buyers who subsequently died. Standing humans include successful returns. The earlier rows use [B0](../reports/npc-behaviour-b0-campaigns.jsonl), [B1](../reports/npc-behaviour-b1-campaigns.jsonl), [B2](../reports/npc-behaviour-b2-campaigns.jsonl), [B3](../reports/npc-behaviour-b3-campaigns.jsonl) and the [B4 and B5 week comparison](../reports/npc-behaviour-b5-campaigns.jsonl). Those runs did not retain all the new timing and stock fields.
+
+| Stage | Construction | Lab Experience | Human deaths | Injections | Standing humans |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Stage 10 / B0 | 101 / 1 | 32 / 15 | 477 / 1,148 | 0 / 0 | 3,523 / 2,852 |
+| B1 | 71 / 0 | 109 / 1 | 429 / 507 | 2 / 0 | 3,573 / 3,493 |
+| B2 | 77 / 0 | 121 / 5 | 395 / 80 | 6 / 0 | 3,611 / 3,920 |
+| B3 | 106 / 6 | 122 / 6 | 350 / 107 | 10 / 0 | 3,659 / 3,893 |
+| B4 | 98 / 4 | 95 / 7 | 355 / 103 | 14 / 0 | 3,659 / 3,897 |
+| B5 | 111 / 12 | 106 / 64 | 403 / 120 | 24 / 0 | 3,621 / 3,880 |
+| B6 | 113 / 12 | 114 / 65 | 418 / 121 | 35 / 2 | 3,617 / 3,881 |
+| B7 | 297 / 97 | 80 / 58 | 398 / 107 | 10 / 2 | 3,612 / 3,894 |
+
+**Service regressed.** B7 had 79 / 56 standing technicians against 109 / 65 in B6. LEGACY lost 25 returns while avoiding 20 deaths, ending five humans lower. HYBRID gained 13 standing humans, with both injections again on 4815. By seed, standing humans changed by +11 / +14 on 4815 and −16 / −1 on 23. Early LEGACY losses at day two were 93 against 68 in B6. These pairs cannot isolate individual weights or establish that a specific purchase caused later survival. Retain the defaults.
+
+### B7 verification and reproduction
+
+The 27 headless suites and two REVISED repeats passed 11,545 checks including 188 B7 checks. The REVISED planner and threaded recovery comparisons reproduced 10,093 and 13,434 ordered actions respectively. The search coverage test wrote to isolated user storage. Early assertions incorrectly treated a Volunteer as untrained in Construction, ignored refills before strategic dispatch and asked the full action validator about a second command during cooldown. Corrected the fixtures and checked contextual barricade availability separately from the purchase cooldown.
+
+All twelve campaign endpoints reloaded. The eight reference hashes matched the [B6 verification](../reports/npc-behaviour-b6-verification-campaigns.jsonl). The weeks began before the final guard for long service allowances. It only applies on funded collective service re-entry. No HYBRID technician in either B7 save made a further skill purchase and their maximum balances were 39 and 15 XP, below the 75 XP gate. LEGACY has no collective returns. The funded reload fixture exercises this case directly. Repeated opportunity logs matched both earlier B7 runs byte for byte.
+
+Run `node godot/tools/verify_npc_behaviour_b7.mjs` to check the retained comparison. For new measurements use the [B5 matrix](#b5-verification-and-reproduction) with the [same engine](world-simulation-baseline.md#reproduction) and four campaigns per stage. On revision `5a52afc` copy only B7's observer into `tests/npc_behaviour_diagnostic.gd` and run both ORIGINAL and REVISED. Run REVISED on B7. Keep each summary beside its four run directories. Use the [B0 opportunity loop](#controls-and-replication) on B7 and the isolated day runner on both revisions. From repository root, supply the summaries and logs in this order.
+
+```powershell
+& $console --headless --path godot --audio-driver Dummy --script res://tests/npc_progression_test.gd
+node godot/tools/verify_npc_behaviour_b7.mjs $originalWeek $b6Week $b7Week $originalLog $revisedLog $b6Legacy $b6Hybrid $b7Legacy $b7Hybrid
 ```

@@ -32,6 +32,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | B4 · Proactive first aid | 28 December 2026 | [B4 measurements](#b4-measurements) | Better observed coverage than B3. The intentional attack and heal sequence reduced other-survivor treatments relative to care alone. |
 | B5 · NecroTech | 28 December 2026 | [B5 measurements](#b5-measurements) | More qualifications and stock. Human deaths increased in both modes. |
 | B6 · Revival expeditions | 29 December 2026 | [B6 measurements](#b6-measurements) | 35 LEGACY and two HYBRID injections. Mortality rose against B5. |
+| B7 · Adaptive progression | 30 December 2026 | [B7 measurements](#b7-measurements) | Broader openings and more builders. Fewer builders had Free Running and LEGACY returned fewer patients. |
 
 ## Stage 1 measurements
 
@@ -912,3 +913,18 @@ Repeated the [B6 opening day](#b6-measurements) sequentially before and after th
 | HYBRID | 16.94 | 16.48 | 17.08 | 16.68 | 95,426 |
 
 Within each mode both results reproduced the original B6 opening save, RNG, route queries, detailed decisions and worker counts. With one run per setting and no trained technicians on day one, these differences cannot establish a speedup or measure active service cost. The separately instrumented weeks reproduced the Stage 10 zero-injection result in ORIGINAL and 35 / 2 in REVISED. All four corrected campaigns matched the archived B6 daily counters. Their final saves differed only in 44 actors' service observations.
+
+## B7 measurements
+
+30 December 2026 · [Raw timings](../reports/npc-behaviour-b7-performance.jsonl) · [Daily campaigns](../reports/npc-behaviour-b7-campaigns.jsonl) · [Behaviour and reproduction](npc-behaviour-baseline.md#b7-measurements)
+
+Sequential headless opening days on Windows, Core i5-13400F, 16 logical processors, Godot 4.7.2 stable .NET Debug, project 0.2.4. Original Malton, seed 4815, 4,000 NPCs, natural dormancy, stationary player, REVISED, default deadline clock. Timings exclude setup, diagnostics and serialization. Discarded an initial B6 run after engine errors exposed a missing audio bus layout in the isolated copy. Restored the project layout before collecting all four samples.
+
+| Mode | B6 CPU s | B7 CPU s | B6 wall s | B7 wall s | B6 actions | B7 actions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY | 38.50 | 37.52 | 39.29 | 38.07 | 110,904 | 110,832 |
+| HYBRID | 17.33 | 16.50 | 17.58 | 16.67 | 95,426 | 95,434 |
+
+The [verifier](../tools/verify_npc_behaviour_b7.mjs) matched actions, RNG and route counts with each instrumented first day. HYBRID used 56% less opening-day CPU than LEGACY under B7. Both remain above the [Stage 10 replay](../reports/npc-behaviour-b0-performance.jsonl) at 30.86 / 7.48 CPU seconds with ORIGINAL. One day per setting and few funded workers cannot establish a speedup from B7 or measure later training and service costs.
+
+Across both seven-day seeds, LEGACY / HYBRID deaths fell by 20 / 14 against B6. Returns fell by 25 / 0. The final standing count changed by −5 / +13, with opposite changes by seed. Keep LEGACY and ORIGINAL as defaults.

@@ -210,7 +210,7 @@ func _treat(s, b: Dictionary, pool: Pool) -> bool:
 				pool.technicians.erase(a)
 				pool.medics.erase(a)
 				continue
-			if a.xp >= 75 and not a.has("field_site") and s.npc_planner.qualify(s, a, pool.people): continue
+			if a.inside and a.xp >= 75 and not a.has("field_site") and s.npc_planner.train(s, a, pool.people): continue
 			if Field.turn(s, a, b, pool.people) or Combat.care(s, a, b, pool.people):
 				if s.simulation_levels.level_at(b.id) != _level: return false
 	for worker in pool.technicians:
@@ -262,7 +262,7 @@ func _survivor(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 		if s._try(a, "attack", enemy.id) or s._try(a, "reload"): return
 		s._try(a, "attack", enemy.id, {"unarmed":true})
 		return
-	if a.xp >= 75 and s.npc_planner.train(s, a): return
+	if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and a.xp >= 75 and s.npc_planner.train(s, a): return
 	if a.prefers_undead and AI.return_to_undeath(s, a): return
 	if s.world_events.guide(s, a, b): return
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not siege and outside.threats.is_empty():

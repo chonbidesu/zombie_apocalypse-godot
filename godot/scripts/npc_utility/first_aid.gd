@@ -57,5 +57,9 @@ static func visible_patient(s, a: Dictionary) -> Dictionary:
 
 static func spare_for_xp(s, a: Dictionary) -> bool:
 	if kits(a) < 2: return false
+	# No human skill costs less than 75. A missing root already proves
+	# there's work to fund, without scoring a whole neighbourhood per kit.
+	if a.xp < 75 and ("construction" not in a.human_skills or "free_running" not in a.human_skills):
+		return true
 	var goal: String = s.npc_planner.progression_goal(s, a)
 	return not goal.is_empty() and a.xp < s.skill_cost(a, goal)
