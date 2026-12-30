@@ -163,12 +163,12 @@ func deadlines() -> void:
 		actor.x = 1
 		actor.y = 1
 		actor.next_think = 9000.0
-		slots[Supplies.lab_deadline(s, actor)] = true
+		slots[Supplies.early_deadline(s, actor)] = true
 	check(slots.size() == 60 and slots.keys().max() <= 559, "Bounded, staggered first departures")
 	var a: Dictionary = s.actors[2000]
 	a.human_skills.append("lab_experience")
 	a.prefers_undead = false
-	var due := Supplies.lab_deadline(s, a)
+	var due := Supplies.early_deadline(s, a)
 	check(a.next_trip == 6500 and due >= 500 and due < 560, "High ID ordinary and urgent deadlines")
 	for i in 2: s.give_item(a, "syringe")
 	check(s.wanted_supply(a) == "syringe" and not s.npc_can_spare(a, a.inventory.back()), "Below minimum with two doses")
@@ -183,7 +183,7 @@ func deadlines() -> void:
 	check(s.commands.has("search") and s.trace[0][0] == due * 10, "High ID searches despite two syringes " + str(s.commands))
 	check(not s.illegal and s.trace.all(func(row): return row[1] == a.id), "Only the technician took actions")
 	a.next_trip = s.minute + 60
-	check(Supplies.lab_deadline(s, a) == a.next_trip, "Preserve retreat cooldown")
+	check(Supplies.early_deadline(s, a) == a.next_trip, "Preserve retreat cooldown")
 
 
 func known_labs() -> void:

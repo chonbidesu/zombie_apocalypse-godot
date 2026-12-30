@@ -173,9 +173,22 @@ static func retreat(s,a: Dictionary,forced: bool = false, siege: bool = false) -
  a.home = best.id
  a.supply_goal = best.id
  a.supply_kind = ""
+ if siege and a.inside and s.behaviour_policy == s.BehaviourPolicy.REVISED:
+  # Take the legal adjacent map exit instead of stepping into the pack
+  # on our own doorstep and immediately retreating back into this room.
+  var step := {"dx":best.x-a.x,"dy":best.y-a.y,"free_run":s.can_free_run_between(a,here,best)}
+  s.sessions.approach(s,a,best,"return")
+  if s._try(a,"move",-1,step):
+   a.route.clear()
+   a.avoid_site = here.id
+   a.avoid_until = s.minute+150
+   return true
+  s.sessions.finish(a)
  return go(s,a,best,"return")
 
 static func retreat_target(s,a: Dictionary,here: Dictionary) -> Dictionary:
+ if s.behaviour_policy == s.BehaviourPolicy.REVISED:
+  return local_refuge(s,a,here)
  if s.managed_queries.active:
   var memory: Array = s.npc_planner.memory.shelter_lanes(a.id,s.minute)
   var id: int = s.managed_queries.query(s,&"RetreatTarget",[here.id,a.ap,a.home,memory[0],memory[1]])
@@ -207,6 +220,51 @@ static func retreat_target(s,a: Dictionary,here: Dictionary) -> Dictionary:
     best = site
     best_score = score
  return best
+
+static func clear_for_repair(s,a: Dictionary,site: Dictionary) -> bool:
+ for b in s.npc_local_sites(a):
+  if s.scent_distance(b,site) > 1: continue
+  for other in s.occupants(b,false):
+   if not other.down and not other.human: return false
+ return true
+
+# Visible allies gathering at an entrance and memories of a shared room
+# are leads. Never count residents behind a wall from the street.
+static func local_refuge(s,a: Dictionary,here: Dictionary,join := false) -> Dictionary:
+ var best: Dictionary = {}
+ var score := -INF
+ for site in s.npc_local_sites(a):
+  if site.id == here.id or site.fort != here.fort or site.ruin or not s.is_building(site): continue
+  if site.id == a.avoid_site and a.avoid_until > s.minute: continue
+  var roof: bool = s.can_free_run_between(a,here,site)
+  if site.barricade > 4 and not roof: continue
+  if a.ap < (1 if roof else 2 + int(a.inside)): continue
+  var friends := 0
+  var danger := false
+  for other in s.occupants(site,false):
+   if other.down: continue
+   if not other.human: danger = true
+   else: friends += 1
+  if danger: continue
+  var memory: float = s.npc_planner.memory.lookup(a.id,site.id,Memory.Kind.SHELTER,s.minute)
+  if join and (site.barricade == 0 or (friends == 0 and memory < 0.75)): continue
+  var value: float = mini(10,s.barricade_strength(site)) + 6.0*memory + 3*mini(friends,2)
+  if s.doors_closed(site): value += 1
+  if site.npc_ingress or roof: value += 1
+  if value > score:
+   best = site
+   score = value
+ return best
+
+static func join_refuge(s,a: Dictionary,here: Dictionary) -> bool:
+ if a.ap < 18 or a.supply_goal >= 0 or a.has("ap_session") or here.ruin or here.barricade: return false
+ if not s.sessions.can_depart() or s.minute < a.next_trip: return false
+ var site := local_refuge(s,a,here,true)
+ if site.is_empty() or not go(s,a,site,"return"): return false
+ a.home = site.id
+ a.supply_goal = site.id
+ a.supply_kind = ""
+ return true
 
 static func expected_damage(s,target: Dictionary,stats: Dictionary) -> float:
  return float(stats.hit)/100.0*mini(target.hp,s.attack_damage(target,stats))

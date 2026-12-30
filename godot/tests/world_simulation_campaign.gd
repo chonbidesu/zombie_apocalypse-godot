@@ -8,7 +8,8 @@ const Registry = preload("res://scripts/population_registry.gd")
 const World = preload("res://scripts/world_builder.gd")
 const TOTALS := ["buildings", "ruins", "ransacked", "resources", "labs", "functional_resources",
 	"functional_hospitals", "functional_labs", "powered_resources", "held_safehouses",
-	"constructors", "technicians", "revival_capacity", "ransackers", "seeking", "total"] + Registry.COUNT_KEYS
+	"accessible_safehouses", "connected_refuges", "vsb_entries", "equipped_constructors",
+	"running_constructors", "constructors", "technicians", "revival_capacity", "ransackers", "seeking", "total"] + Registry.COUNT_KEYS
 
 
 class City extends Cohort.Trial:

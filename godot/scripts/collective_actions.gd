@@ -250,6 +250,8 @@ func _survivor(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 	if not enemy.is_empty() and s.behaviour_policy == s.BehaviourPolicy.REVISED and Field.avoid_fight(s, a, b): return
 	var low: bool = s.npc_full_recovery and a.ap <= 8
 	var siege: bool = a.inside and Planner.breach_pressure(outside.attackers.size(), s.barricade_strength(b), pool.builders.size()) >= 0.85
+	if a.inside and not outside.undead.is_empty() and s.behaviour_policy == s.BehaviourPolicy.REVISED:
+		siege = siege or ShelterWork.losing(s, b, pool.people, Field.street_danger(s, b, true))
 	if low or siege or (not enemy.is_empty() and (a.hp <= 22 or pool.threats.size() >= 2.5 * pool.humans.size())):
 		if not low and s.world_events.evacuate(s, a, b): return
 		if AI.retreat(s, a, true, siege): return
@@ -265,6 +267,8 @@ func _survivor(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 	if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and a.xp >= 75 and s.npc_planner.train(s, a): return
 	if a.prefers_undead and AI.return_to_undeath(s, a): return
 	if s.world_events.guide(s, a, b): return
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and a.inside and not siege:
+		if ShelterWork.defend(s, a, b, pool.people): return
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not siege and outside.threats.is_empty():
 		if s.sessions.resume_trip(s, a, b): return
 	if a.inside:
@@ -284,17 +288,17 @@ func _outside(s, a: Dictionary, b: Dictionary, pool: Pool) -> void:
 
 
 func _maintain(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> void:
-	if b.ruin > 0 and (b.ruin < 3 or pool.mechanics.has(a.id)) and s._try(a, "repair"): return
+	if b.ruin > 0 and s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and (b.ruin < 3 or pool.mechanics.has(a.id)) and s._try(a, "repair"): return
 	if b.generator and b.generator_hp < C.GENERATOR_HP and pool.mechanics.has(a.id) and s._try(a, "repair_generator"): return
 	# Take supplies to a visible damaged service building before installing
 	# them in an ordinary room. A siege or unfinished trip takes precedence.
-	if b.ruin == 0 and outside.threats.is_empty() and pool.mechanics.has(a.id) \
+	if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and b.ruin == 0 and outside.threats.is_empty() and pool.mechanics.has(a.id) \
 			and not s.item_kind(a, "portable_generator").is_empty() and not ShelterWork.service(b.type) \
 			and ShelterWork.reclaim(s, a, b, true): return
 	if outside.attackers.size() < 2 or s.barricade_strength(b) >= 8:
 		if not b.generator and not s.item_kind(a, "portable_generator").is_empty() and s._try(a, "generator"): return
 		if b.generator and b.fuel_until - s.minute < 250 and not s.item_kind(a, "fuel_can").is_empty() and s._try(a, "fuel"): return
-	if b.ruin == 0 and pool.builders.has(a.id):
+	if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and b.ruin == 0 and pool.builders.has(a.id):
 		var target: int = s.npc_planner._shelter_target(s, a, b, pool.people, true)
 		if s.barricade_strength(b) < target and s._try(a, "barricade"): return
 	if s.has_doors(b) and not s.doors_closed(b) and s._try(a, "close"): return
@@ -316,10 +320,11 @@ func _maintain(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 	if outside.threats.is_empty() and a.ap > 8:
 		s.observe_npc_landmarks(a)
 		if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and a in pool.technicians and s.npc_planner._service_revive_point(s, a, b): return
-		if b.ruin == 0 and pool.builders.has(a.id) and ShelterWork.maintain_entry(s, a, b): return
+		if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and b.ruin == 0 and pool.builders.has(a.id) and ShelterWork.maintain_entry(s, a, b): return
 		if a.supply_goal >= 0 and s.npc_planner.supplies.run_trip(s, a, b): return
 		if b.ruin == 0:
 			if ShelterWork.reclaim(s, a, b): return
+			if s.behaviour_policy == s.BehaviourPolicy.REVISED and pool.humans.size() == 1 and AI.join_refuge(s, a, b): return
 		elif b.ruin >= 3 and _level == Levels.Level.STRATEGIC:
 			if AI.retreat(s, a, true, true) or _travel(s, a, b): return
 		if (_level == Levels.Level.STRATEGIC or pool.builders.has(a.id) or s.has_skill(a, "lab_experience") \

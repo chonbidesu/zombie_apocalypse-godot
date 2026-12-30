@@ -1,10 +1,10 @@
-# NPC behaviour baseline · B0 through B7
+# NPC behaviour baseline · B0 through B8
 
 28 December 2026 · [Definitions](npc-behaviour-design.md) · [Progress](npc-behaviour-progress.md) · [Stage 10 comparison](world-simulation-comparison.md)
 
 **HYBRID survivors earned more XP per AP spent and much less XP per day alive.** They spent 74% of their standing time idle at the AP cap and made far fewer armed contacts. A useful change must be judged against exposure, income, survival and treatment together. B0 introduces no gameplay improvement or regression.
 
-See [B1 measurements](#b1-measurements), [B2 measurements](#b2-measurements), [B3 measurements](#b3-measurements), [B4 measurements](#b4-measurements), [B5 measurements](#b5-measurements), [B6 measurements](#b6-measurements) and [B7 measurements](#b7-measurements) for REVISED results. Earlier sections describe the frozen B0 reference.
+See [B1 measurements](#b1-measurements), [B2 measurements](#b2-measurements), [B3 measurements](#b3-measurements), [B4 measurements](#b4-measurements), [B5 measurements](#b5-measurements), [B6 measurements](#b6-measurements), [B7 measurements](#b7-measurements) and [B8 measurements](#b8-measurements) for REVISED results. Earlier sections describe the frozen B0 reference.
 
 ## Performance
 
@@ -580,4 +580,91 @@ Run `node godot/tools/verify_npc_behaviour_b7.mjs` to check the retained compari
 ```powershell
 & $console --headless --path godot --audio-driver Dummy --script res://tests/npc_progression_test.gd
 node godot/tools/verify_npc_behaviour_b7.mjs $originalWeek $b6Week $b7Week $originalLog $revisedLog $b6Legacy $b6Hybrid $b7Legacy $b7Hybrid
+```
+
+## B8 measurements
+
+30 December 2026 · [Defence policy and definitions](npc-behaviour-design.md#b8--shelter-defence-and-recovery-under-revised) · [Daily measurements](../reports/npc-behaviour-b8-campaigns.jsonl) · [CPU and wall time](world-simulation-baseline.md#b8-measurements)
+
+**More walls lasted a day, but fewer survivors were standing at the end of the week.** Both effects appeared in HYBRID on both seeds. Keep LEGACY and ORIGINAL as defaults. Compare B7 with B8 under REVISED on Original Malton, seeds 4815 and 23, 4,000 NPCs per city, natural dormancy and a stationary player. The 64 observations include day zero. All eight campaign saves reloaded and all four B7 hashes matched the prior run. Totals combine both seeds within one mode. The [Stage 10 investigation](world-simulation-survivors.md) supplies the earlier reference.
+
+### Starts and retention
+
+| Mode and stage | Day 1 pipes | Day 1 builders | Day 1 losses | Day 1 left | Week pipes | Week builders | Week losses | Day 7 left | Reinforcements |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY Stage 10 | 204 | 0 | 16 | 188 | 1,330 | 217 | 403 | 1,144 | 3,106 |
+| LEGACY B7 | 239 | 4 | 18 | 225 | 1,460 | 505 | 698 | 1,267 | 7,400 |
+| LEGACY B8 | 501 | 6 | 37 | 470 | 2,030 | 760 | 1,112 | 1,678 | 10,134 |
+| HYBRID Stage 10 | 118 | 0 | 47 | 71 | 566 | 4 | 559 | 11 | 194 |
+| HYBRID B7 | 256 | 1 | 132 | 125 | 1,070 | 293 | 1,247 | 116 | 8,314 |
+| HYBRID B8 | 517 | 1 | 247 | 271 | 1,620 | 409 | 1,869 | 160 | 7,552 |
+
+Pipes and builders count starts from zero. A broken wall can be started again. The weekly counts include day one. Each census reconciled starts less losses to the number of positive-strength sites. On day one B8 recorded 24,747 / 27,187 searches whose explicit objective was a pipe in LEGACY / HYBRID. Incidental finds also contributed. The opening increase cannot be attributed to extra training alone.
+
+| Week | Distinct sites started | Spells lasting ≥24 h | Mean hours to loss | Mean age still up, h | Wall site-days | Site-days above one | Above one at day 7 | Occupied walls at day 7 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY B7 | 1,596 | 1,306 | 21.4 | 80.6 | 4,876 | 1,211 | 442 | 652 |
+| LEGACY B8 | 2,269 | 1,809 | 25.3 | 79.6 | 6,742 | 1,706 | 700 | 926 |
+| HYBRID B7 | 695 | 231 | 12.0 | 32.5 | 783 | 225 | 83 | 105 |
+| HYBRID B8 | 1,273 | 398 | 14.3 | 26.5 | 1,288 | 324 | 112 | 129 |
+
+The two means separate lost walls from unfinished observations. Neither estimates eventual lifetime. Both seeds in each mode gained occupied walls and more uninterrupted day-long defences. In HYBRID the share of starts observed to last a day rose from 16.9% to 19.6%, while in LEGACY it slipped from 66.5% to 64.8%. New starts near the end have less time to qualify. The HYBRID loss count still reached 92% of starts. Despite fewer successful reinforcements, more time was spent above strength one. Rebuilding churn remains substantial.
+
+### Access, concentration and recovery
+
+| Day 7 | Accessible | Held | VSB entries | Linked | Builders | With toolbox / runner | Builder suburbs | Staffed by builder / occupied | Sharing / indoors |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY B7 | 5,469 | 2,085 | 278 | 24 | 287 | 211 / 49 | 155 | 255 / 2,625 | 1,177 / 3,293 |
+| LEGACY B8 | 5,073 | 1,831 | 462 | 53 | 272 | 178 / 59 | 148 | 249 / 2,304 | 1,686 / 3,277 |
+| HYBRID B7 | 8,654 | 2,589 | 6 | 0 | 91 | 18 / 1 | 68 | 88 / 3,076 | 1,383 / 3,832 |
+| HYBRID B8 | 8,475 | 2,041 | 14 | 3 | 102 | 19 / 6 | 76 | 94 / 2,401 | 2,092 / 3,698 |
+
+Accessible and held use the suburb assessment, which includes closed doors and excludes invaded rooms and unsafe approaches. Occupied walls and shared rooms can be contested. Builder suburbs count each city separately, out of 200. The two builder qualifications overlap. More people shared fewer rooms. B8 had 43 LEGACY blocks at EHB and none in HYBRID. A marked roof connection alone does not establish EHB protection.
+
+| Week | Suburb losses / recoveries | Functional hospitals | Functional labs | Powered resources | Deaths / outside | Injections / stands | Standing humans |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY B7 | 50 / 0 | 405 | 371 | 19 | 398 / 243 | 10 / 10 | 3,612 |
+| LEGACY B8 | 43 / 0 | 407 | 362 | 40 | 462 / 33 | 49 / 49 | 3,587 |
+| HYBRID B7 | 62 / 1 | 426 | 380 | 86 | 107 / 39 | 2 / 1 | 3,894 |
+| HYBRID B8 | 69 / 1 | 421 | 374 | 100 | 217 / 121 | 7 / 7 | 3,790 |
+
+Neither mode ended with a structural ruin. Both HYBRID recoveries across revisions occurred on seed 4815. Daily band changes cannot establish sustained territorial recovery. Controlled repair succeeded, while the city results show no gain in recovery count. In LEGACY fewer outdoor deaths coincided with many more indoor deaths. In HYBRID outdoor deaths accounted for 82 of the 110 additional losses. Day-seven standing humans changed by −27 / +2 on LEGACY seeds 4815 / 23 and −39 / −65 on HYBRID. Continued exposure, crowding, defence and service interact. These runs do not isolate one cause.
+
+### AP trade-offs
+
+| Week | Pipe-directed searches | Search AP | Travel AP | Build AP | Fight AP | All human AP | Human XP | Skills bought |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY B7 | 0 | 473,897 | 559,142 | 10,937 | 141,993 | 1,212,117 | 155,518 | 564 |
+| LEGACY B8 | 58,672 | 497,612 | 569,898 | 15,572 | 143,965 | 1,255,986 | 163,030 | 633 |
+| HYBRID B7 | 0 | 302,749 | 222,459 | 11,453 | 109,499 | 663,764 | 102,316 | 184 |
+| HYBRID B8 | 66,950 | 340,559 | 247,257 | 11,566 | 141,736 | 760,578 | 119,764 | 220 |
+
+Search counts include repeated attempts and are distinct from actual AP spent. Total human AP includes other activities as well. Building cost under 2% of human AP in all four samples. Supply and travel costs are much larger. Total XP and purchases increased in both modes. More income did not offset mortality. Check later sieges, indoor losses, return routes, service continuity, independent seeds and moving-player exposure before considering any default change.
+
+### B8 controls and reproduction
+
+The [regression log](../reports/npc-behaviour-b8-regression.jsonl) covers 31 suites and two REVISED repeats. All 12,282 checks passed, including 309 [shelter checks](../tests/npc_shelter_test.gd). Ordered planner and threaded recovery comparisons matched 10,596 and 14,115 actions. Search coverage used isolated user storage. ORIGINAL reproduced the 210 B0 controls after excluding the later kit-shortage count. Of 210 [REVISED trials](../reports/npc-behaviour-b8-opportunities.jsonl), only 12 funded and six builder trials differed from B7. Active and LEGACY workers agreed. All 15 supplied pipe trials ended at one. All 30 funded or trained trials reached ten.
+
+The [shelter scenarios](../reports/npc-behaviour-b8-shelters.jsonl) use the normal resolver and seeded search rolls. With an office next to a factory, 2 / 2 / 1 / 2 of 16 Firefighters per schedule started a wall at home within six hours in LEGACY / active / neighbourhood / strategic play. Each trial uses the same fixture with a different search seed. Other supplies and repeated trips can contribute to the recorded search totals. These small counts describe complete trips. The search table determines item probabilities.
+
+* In both collective schedules the linked hospital and entrance reached a combined 31 strength with two held sites and one VSB entry. A real roof trip also restored subsequent damage. A separate five-person garrison held a powered hospital against one attacker. The wounded lone defender facing five attackers died after the breach. Generator destruction, five ransacks and ruin followed.
+* Reclamation moved a real worker across a suburb boundary and paid four AP for a hospital and three for a lab. Both resources became functional and the hospital gained power. In a separate test all four schedules avoided a visible threat, then restored a lab at five AP repair cost, supplied power and reached strength ten. Exterior observations could not reveal a threat beyond sight.
+* The first implementation used the travel health threshold for work indoors. Inspection of a preliminary HYBRID endpoint found injured builders with ample AP inside bare rooms. The final version lets them reinforce after triage and checks the approaches before an optional pipe trip. The comparison above uses the final policy throughout.
+
+To reproduce, use the [headless environment](world-simulation-baseline.md#reproduction). At B7 revision `eb0a74c` use B8's `tests/npc_behaviour_diagnostic.gd` and `tests/world_simulation_campaign.gd` with B7 runtime scripts. Repeat at B8. Keep each campaign summary beside its four raw run directories. Run the opening days sequentially without other campaigns running. Use the [B0 opportunities loop](#controls-and-replication) at B8 for both policies. From repository root, run the following campaign and timing commands on each revision.
+
+```powershell
+$cases = 'LEGACY 4815 malton 4000 7','LEGACY 23 malton 4000 7','HYBRID 4815 malton 4000 7','HYBRID 23 malton 4000 7'
+& godot/tools/world_simulation_campaign.ps1 -GodotPath $engine -BehaviourDiagnostics -BehaviourPolicy REVISED -Workers 4 -Cases $cases
+foreach ($mode in 'LEGACY','HYBRID') {
+    & godot/tools/world_simulation_baseline.ps1 -GodotPath $engine -Populations 4000 -Cases day -Seeds 4815 -SimulationMode $mode -BehaviourPolicy REVISED
+}
+```
+
+At B8, run the shelter tests and pass the resulting paths to the [verifier](../tools/verify_npc_behaviour_b8.mjs). Running the verifier without arguments checks the retained reports. Fresh reduction additionally checks ORIGINAL, the AP and XP ledgers and the final save contents.
+
+```powershell
+& $console --headless --path godot --audio-driver Dummy --script res://tests/npc_shelter_test.gd |
+    Where-Object { $_ -match '^\{' } | Set-Content -Encoding utf8 godot/reports/npc-behaviour-b8-shelters.jsonl
+node godot/tools/verify_npc_behaviour_b8.mjs $b7Week $b8Week $originalLog $revisedLog $b7Legacy $b7Hybrid $b8Legacy $b8Hybrid
 ```

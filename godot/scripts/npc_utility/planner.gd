@@ -1,6 +1,7 @@
 extends RefCounted
 
 const AI = preload("res://scripts/npc_ai.gd")
+const Shelter = preload("res://scripts/shelter_work.gd")
 const Revival = preload("res://scripts/npc_utility/revival_expedition.gd")
 const Field = preload("res://scripts/npc_utility/field_work.gd")
 const Combat = preload("res://scripts/npc_utility/combat_expedition.gd")
@@ -120,12 +121,12 @@ func prepare(s, a: Dictionary) -> Dictionary:
 		var context := _human_context(s, a, here, present)
 		_human_choices(s, a, here, present, context)
 		# An unassigned roof entrance checks all home occupants city-wide.
-		var global_home: bool = a.inside and here.id == a.home and here.npc_entry < 0 and s.barricade_strength(here) >= 10 and s.has_skill(a, "free_running")
+		var global_home: bool = s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and a.inside and here.id == a.home and here.npc_entry < 0 and s.barricade_strength(here) >= 10 and s.has_skill(a, "free_running")
 		var result: Dictionary = {"skill": skill, "human": context, "score": _score, "command": _command,
 			"target": _target, "data": _data, "entry": _shelter_entry, "global_home": global_home}
 		if context.emergency or context.flee > _score or a.ap <= 10:
 			result.retreat = AI.retreat_target(s, a, here)
-		if context.danger < 0.55 and _score < 0.66 and context.allies == 1 and a.supply_goal < 0 and a.ap >= 16 and not _clinician(s, a) and (not a.inside or context.wall < 8):
+		if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and context.danger < 0.55 and _score < 0.66 and context.allies == 1 and a.supply_goal < 0 and a.ap >= 16 and not _clinician(s, a) and (not a.inside or context.wall < 8):
 			result.group = _group_target(s, a, here)
 		if _score < 0.66:
 			result.observations = supplies.observations(s, a, here, context.enemies)
@@ -345,6 +346,8 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 	var danger: float = context.danger
 	var flee: float = context.flee
 	var emergency: bool = context.emergency
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and a.inside and Shelter.losing(s, here, present, Field.street_danger(s, here, true)):
+		if AI.retreat(s, a, true, true): return 0
 	if enemies > 0 and not a.inside and s.behaviour_policy == s.BehaviourPolicy.REVISED and Combat.marked(a, here):
 		Field.withdraw(s, a, here)
 		return 0
@@ -370,6 +373,9 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 		_context = {}
 	# Finish a budgeted trip before scoring a fresh quiet-room activity.
 	# Contact, triage and urgent retreat above can still interrupt it.
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not emergency and enemies == 0:
+		if a.inside and Shelter.defend(s, a, here, present): return 0
+		if not a.inside and Shelter.reclaim(s, a, here): return 0
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not emergency and enemies == 0 and danger < 0.55:
 		if s.sessions.resume_trip(s, a, here): return 0
 		if Field.seek_sample(s, a, here): return 0
@@ -418,13 +424,16 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 						if _outside_hostiles(s, hunting_site) == 1 and _pursue(s, a, hunting_site): return 0
 		if _respond_to_radio(s, a, here, enemies, outside): return 0
 		if _respond_to_call(s, a, here, enemies, outside): return 0
-		if a.inside and a.ap >= 20 and a.supply_goal < 0 and here.id == a.home and here.npc_entry >= 0 and s.has_skill(a, "construction"):
+		if s.behaviour_policy == s.BehaviourPolicy.REVISED and a.inside and outside == 0:
+			if Shelter.reclaim(s, a, here): return 0
+			if allies == 1 and AI.join_refuge(s, a, here): return 0
+		elif s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and a.inside and a.ap >= 20 and a.supply_goal < 0 and here.id == a.home and here.npc_entry >= 0 and s.has_skill(a, "construction"):
 			var entry: Dictionary = s.blocks[here.npc_entry]
 			if entry.ruin == 0 and s.barricade_strength(entry) < 10 and _outside_hostiles(s, entry) == 0 and s.can_free_run_between(a, here, entry):
 				if AI.go(s, a, entry, "reinforce"):
 					a.supply_goal = a.home
 					return 0
-		if allies == 1 and a.supply_goal < 0 and a.ap >= 16 and not _clinician(s, a) and (not a.inside or wall < 8):
+		if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and allies == 1 and a.supply_goal < 0 and a.ap >= 16 and not _clinician(s, a) and (not a.inside or wall < 8):
 			if _join_group(s, a, here): return 0
 		if _supply_turn(s, a, here, danger, maxf(_score, rest)):
 			return 0
@@ -598,10 +607,10 @@ func _ready_weapon(s, a: Dictionary) -> void:
 
 func _indoor_work(s, a: Dictionary, here: Dictionary, present: Array, outside: int, allies: int, breach: float) -> void:
 	var home: bool = a.home == here.id
-	if here.ruin > 0:
+	if here.ruin > 0 and s.behaviour_policy == s.BehaviourPolicy.ORIGINAL:
 		_offer(s, a, 0.77 if here.ruin > 0 and a.ap > 8 else 0.38, "repair")
 	if not home:
-		if here.npc_ingress and a.ap >= 6 and s.barricade_strength(here) < 10:
+		if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and here.npc_ingress and a.ap >= 6 and s.barricade_strength(here) < 10:
 			_offer(s, a, 0.67, "barricade")
 		return
 	if here.generator and here.generator_hp < Catalog.GENERATOR_HP:
@@ -619,7 +628,7 @@ func _indoor_work(s, a: Dictionary, here: Dictionary, present: Array, outside: i
 		_offer(s, a, 0.79 if dark_repair else 0.73, "generator")
 	if can_defend_light and here.generator and here.generator_hp == Catalog.GENERATOR_HP and not s.item_kind(a, "fuel_can").is_empty() and (not s.powered(here) or here.fuel_until - s.minute < 250):
 		_offer(s, a, 0.78 if dark_repair else 0.69, "fuel")
-	if s.has_skill(a, "construction") or not s.item_kind(a, "length_of_pipe").is_empty():
+	if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and (s.has_skill(a, "construction") or not s.item_kind(a, "length_of_pipe").is_empty()):
 		var target: int = _shelter_target(s, a, here, present)
 		var strength: int = s.barricade_strength(here)
 		var build: float = Desire.barricade(strength, target, s.barricade_build_chance(here), 1.0, breach)
@@ -659,16 +668,18 @@ func _indoor_work(s, a: Dictionary, here: Dictionary, present: Array, outside: i
 
 
 func _shelter_target(s, a: Dictionary, here: Dictionary, present: Array, collective := false) -> int:
+	var revised: bool = s.behaviour_policy == s.BehaviourPolicy.REVISED
 	if here.npc_ingress or s.barricade_strength(here) < 10 or not s.has_skill(a, "free_running"):
 		return 10
-	if collective:
+	if collective or revised:
 		if here.type == "gatehouse": return 10
+		if revised: present = s.occupants(here, true)
 		# Leave the ground route open for survivors still on the doorstep.
 		for other in s.occupants(here, false):
 			if other.human and not other.down and not s.has_skill(other, "free_running"): return 10
 	for other in present:
 		if other.human and not other.down and not s.has_skill(other, "free_running"): return 10
-	if here.npc_entry < 0 and not s.npc_local_awareness:
+	if not revised and here.npc_entry < 0 and not s.npc_local_awareness:
 		for other in s.actors:
 			if other.human and not other.down and other.home == here.id and not s.has_skill(other, "free_running"): return 10
 	var best: int = -1
@@ -678,9 +689,10 @@ func _shelter_target(s, a: Dictionary, here: Dictionary, present: Array, collect
 			var site: Dictionary = s.block_at(x, y)
 			if site.id == here.id or site.barricade > 4 or site.ruin > 0 or site.npc_entry >= 0 or site.fort != here.fort: continue
 			if not s.is_building(site) or not s.can_free_run_between(a, site, here): continue
-			if not s.npc_local_awareness and s.occupants(site, true).any(func(t): return not t.human and not t.down): continue
-			var pressure := _outside_hostiles(s, site)
-			if collective and (pressure > 0 or not s.can_free_run_between(a, here, site)
+			if revised and not s.can_barricade(site): continue
+			if not revised and not s.npc_local_awareness and s.occupants(site, true).any(func(t): return not t.human and not t.down): continue
+			var pressure := Field.street_danger(s, site, revised)
+			if (collective or revised) and (pressure > 0 or not s.can_free_run_between(a, here, site)
 					or (site.id == a.avoid_site and s.minute < a.avoid_until)): continue
 			var quality: int = s.barricade_strength(site) - 6 * pressure + (20 if site.npc_ingress else 0)
 			if site.id == int(here.npc_entry): quality += 12
@@ -692,6 +704,7 @@ func _shelter_target(s, a: Dictionary, here: Dictionary, present: Array, collect
 		if not _preparing:
 			here.npc_entry = best
 			s.blocks[best].npc_ingress = true
+			if revised and s.planning_batch.active: s.planning_batch.dirty(s.blocks[best])
 	elif collective:
 		here.npc_entry = -1
 	return Desire.barricade_target(false, best >= 0 and s.barricade_strength(s.blocks[best]) == 10)

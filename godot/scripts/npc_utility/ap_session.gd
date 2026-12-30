@@ -175,6 +175,10 @@ func committed(s, a: Dictionary, command: String, price: int) -> void:
 					if job.due: return
 				finish(a)
 				return
+		"barricade":
+			if job.primary != "reinforce":
+				finish(a)
+				return
 		"attack":
 			if job.primary != "sortie":
 				finish(a)

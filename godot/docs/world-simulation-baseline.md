@@ -928,3 +928,18 @@ Sequential headless opening days on Windows, Core i5-13400F, 16 logical processo
 The [verifier](../tools/verify_npc_behaviour_b7.mjs) matched actions, RNG and route counts with each instrumented first day. HYBRID used 56% less opening-day CPU than LEGACY under B7. Both remain above the [Stage 10 replay](../reports/npc-behaviour-b0-performance.jsonl) at 30.86 / 7.48 CPU seconds with ORIGINAL. One day per setting and few funded workers cannot establish a speedup from B7 or measure later training and service costs.
 
 Across both seven-day seeds, LEGACY / HYBRID deaths fell by 20 / 14 against B6. Returns fell by 25 / 0. The final standing count changed by −5 / +13, with opposite changes by seed. Keep LEGACY and ORIGINAL as defaults.
+
+## B8 measurements
+
+30 December 2026 · [Process timings](../reports/npc-behaviour-b8-performance.jsonl) · [Daily campaigns](../reports/npc-behaviour-b8-campaigns.jsonl) · [Behaviour and reproduction](npc-behaviour-baseline.md#b8-measurements)
+
+Sequential headless opening days on Windows, Core i5-13400F, 16 logical processors, Godot 4.7.2 stable .NET Debug, project 0.2.4. Original Malton, 4,000 NPCs, seed 4815, natural dormancy, stationary player, REVISED, deadline clock and default radii. The B7 script copy came from `eb0a74c`. Measurements exclude initialization, diagnostic campaigns and serialization. The [verifier](../tools/verify_npc_behaviour_b8.mjs) matched first-day actions, route counts and RNG with the corresponding observed campaign.
+
+| Mode | B7 CPU s | B8 CPU s | B7 wall s | B8 wall s | B7 actions | B8 actions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY | 36.11 | 36.30 | 36.44 | 36.57 | 110,832 | 131,930 |
+| HYBRID | 15.98 | 19.34 | 16.11 | 19.60 | 95,434 | 120,850 |
+
+LEGACY CPU changed by +0.5% and HYBRID by +21.0%. HYBRID used 46.7% less CPU than LEGACY with B8. The [Stage 10 replay](../reports/npc-behaviour-b0-performance.jsonl) measured 30.86 / 7.48 seconds with ORIGINAL. These are single opening days. They do not measure late-city rebuilding, rendered stalls or establish the significance of a small difference.
+
+Across two Malton weeks in each mode, day-one starts rose from 243 / 257 to 507 / 518, LEGACY / HYBRID. Wall site-days rose from 4,876 / 783 to 6,742 / 1,288. End-of-week occupied accessible shelters fell from 2,085 / 2,589 to 1,831 / 2,041. Standing humans fell by 25 / 104. Retain LEGACY and ORIGINAL.

@@ -2772,6 +2772,7 @@ func supply_needed_by(a: Dictionary, kind: String) -> bool:
    "first_aid_kit":
     if a.infected or has_skill(a,"diagnosis") or has_skill(a,"surgery"): return true
    "flak_jacket": return true
+   "length_of_pipe": return not has_skill(a,"construction")
    "fire_axe": return a.job == "Firefighter" or has_skill(a,"axe_proficiency")
    "pistol": return a.job in ["Private","Police Officer","Guard","Medic"] or has_skill(a,"firearms")
    "shotgun": return has_skill(a,"shotgun_training")

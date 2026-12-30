@@ -83,6 +83,11 @@ func _observation_values(s, a: Dictionary, here: Dictionary, site: Dictionary, h
 	var inside: bool = site.id == here.id and a.inside
 	var values := PackedByteArray([0, 0, 0, 0, 0])
 	values[Memory.Kind.SHELTER] = (120 + 6 * s.barricade_strength(site)) if inside and hostile == 0 and site.ruin == 0 else 0
+	if values[Memory.Kind.SHELTER] and s.behaviour_policy == s.BehaviourPolicy.REVISED:
+		for other in s.occupants(site, true):
+			if other.id != a.id and other.human and not other.down:
+				values[Memory.Kind.SHELTER] = 255
+				break
 	var profile: Dictionary = a if inside else {}
 	var known_type: String = site.type if inside else s.visible_type(site, a)
 	var observed_site: Dictionary = site if known_type == site.type else {"type": known_type, "generator": false, "ruin": 0, "fuel_until": 0}
@@ -238,7 +243,7 @@ static func syringe_target(s, a: Dictionary) -> int:
 
 # Only fold the original ID-based opening deadline. Preserve subsequent
 # retries, retreat and revival deadlines, including on older saves.
-static func lab_deadline(s, a: Dictionary) -> int:
+static func early_deadline(s, a: Dictionary) -> int:
 	if a.next_trip != 500 + 3 * a.id: return a.next_trip
 	return mini(a.next_trip, 500 + posmod(37 * a.id + s.world_seed, 60))
 
@@ -253,7 +258,7 @@ func lab_trip(s, a: Dictionary, here: Dictionary) -> bool:
 	if count >= syringe_target(s, a) or _hostile_street(s, here, true): return false
 	if local:
 		if here.id == a.avoid_site and a.avoid_until > s.minute: return false
-	elif count >= s.syringe_minimum or a.ap < 13 or s.minute < lab_deadline(s, a) or here.barricade > 4:
+	elif count >= s.syringe_minimum or a.ap < 13 or s.minute < early_deadline(s, a) or here.barricade > 4:
 		return false
 	if not s.acquisition_reason(a).is_empty() and cleanup_item(s, a, true).is_empty(): return false
 	var goal: int = here.id
@@ -280,6 +285,40 @@ static func lab_action(s, a: Dictionary, here: Dictionary, reserve: int) -> Stri
 	return "search" if chance > 0.0 else ""
 
 
+# One short hardware run after medical and combat opportunities. Prefer
+# searching in place. Don't send the whole room to fetch the first pipe.
+func pipe_trip(s, a: Dictionary, here: Dictionary) -> bool:
+	if here.barricade or not s.can_barricade(here) or a.ap < 30 or a.hp < 40 or a.infected: return false
+	if not s.sessions.can_depart() or a.avoid_until > s.minute or s.minute < early_deadline(s, a): return false
+	if s.has_skill(a, "construction") or not s.item_kind(a, "length_of_pipe").is_empty(): return false
+	if _hostile_street(s, here, true) or here.get("last_breach", -9999) > s.minute - 60: return false
+	for other in s.occupants(here, true):
+		if not other.human and not other.down: return false
+		if other.id == a.id or other.down: continue
+		if s.has_skill(other, "construction") or other.supply_kind == "length_of_pipe": return false
+	var goal := -1
+	var best := 0.0
+	for site in s.npc_local_sites(a):
+		if site.fort != here.fort or site.ruin or site.barricade > 4: continue
+		var kind: String = s.visible_type(site, a)
+		if not s.search_tables.get(kind, {}).has("length_of_pipe") or _hostile_street(s, site, true): continue
+		var chance: float = s.item_search_chance(site, "length_of_pipe", a if site.id == here.id else {})
+		if site.id == here.id: chance *= 3.0
+		if chance > best:
+			best = chance
+			goal = site.id
+	if goal < 0: return false
+	# For an optional street trip, check the approaches as well as both
+	# doors. A search in the current room need not expose the worker.
+	if goal != here.id:
+		for site in s.npc_local_sites(a):
+			if _hostile_street(s, site, true): return false
+	if not s.acquisition_reason(a).is_empty() and cleanup_item(s, a).is_empty(): return false
+	a.supply_kind = "length_of_pipe"
+	a.supply_goal = goal
+	return run_trip(s, a, here)
+
+
 # A safe worker can search the current shelter without a travel invitation.
 # For a trip use B2's observed sources, shortlist, trip deadline and budget.
 func combat_trip(s, a: Dictionary, here: Dictionary, best: Dictionary, effective: bool) -> bool:
@@ -295,7 +334,8 @@ func combat_trip(s, a: Dictionary, here: Dictionary, best: Dictionary, effective
 		if s.has_skill(a, "axe_proficiency"): wants.append("fire_axe")
 		wants.append("pistol")
 		if "fire_axe" not in wants: wants.append("fire_axe")
-	if wants.is_empty() or _hostile_street(s, here): return false
+	if wants.is_empty(): return pipe_trip(s, a, here)
+	if _hostile_street(s, here): return false
 	if not s.acquisition_reason(a).is_empty() and cleanup_item(s, a).is_empty(): return false
 	for kind in wants:
 		if _stocked(s, a, kind): continue
@@ -305,6 +345,7 @@ func combat_trip(s, a: Dictionary, here: Dictionary, best: Dictionary, effective
 		a.supply_kind = kind
 		a.supply_goal = here.id
 		return run_trip(s, a, here)
+	if not Aid.trained(a) and pipe_trip(s, a, here): return true
 	if s.minute < a.next_trip or here.barricade > 4 or a.ap < 18: return false
 	var normal: String = s.wanted_supply(a)
 	if normal in ["syringe", "first_aid_kit", "toolbox"]: return false
@@ -329,7 +370,7 @@ func _plan_search(s, a: Dictionary, here: Dictionary, site: Dictionary, home: Di
 		found = AI.expedition_weapon(s, a, weapon)
 	var visible: bool = s.npc_site_visible(a, site)
 	var lab: bool = a.supply_kind == "syringe"
-	var blocked: bool = visible and (site.ruin >= 3 or _hostile_street(s, site, lab) or (
+	var blocked: bool = visible and (site.ruin >= 3 or _hostile_street(s, site, lab or a.supply_kind == "length_of_pipe") or (
 		site.barricade > 4 and not (a.inside and (site.id == here.id or s.can_free_run_between(a, here, site)))))
 	var out := _walk(s, here.id, site.id)
 	var back := _walk(s, site.id, home.id)

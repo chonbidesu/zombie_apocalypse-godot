@@ -2,7 +2,7 @@
 
 [Design and constraints](world-simulation-design.md) · [Benchmark baseline](world-simulation-baseline.md) · [Raw Stage 0 measurements](../reports/world-simulation-baseline.jsonl)
 
-**Phase II status · B7 adaptive progression measured.** [NPC progress](npc-behaviour-progress.md) · [Survivor diagnosis and staged plan](world-simulation-survivors.md) · [Earlier balance experiments](world-simulation-balance.md). REVISED is experimental. ORIGINAL retains the reference decisions. No default change is recommended.
+**Phase II status · B8 shelter defence and recovery measured.** [NPC progress](npc-behaviour-progress.md) · [Survivor diagnosis and staged plan](world-simulation-survivors.md) · [Earlier balance experiments](world-simulation-balance.md). REVISED is experimental. ORIGINAL retains the reference decisions. No default change is recommended.
 
 **Current status · Stage 10 validation complete.** The [comparison report](world-simulation-comparison.md) recommends retaining LEGACY. Balance, wake stalls and original v1/v2 save verification remain open. Both modes use the [deadline-aware clock](world-simulation-design.md#stage-9--deadline-aware-advancement) by default. Sleep still targets 32× with an optional 64× setting. LEGACY remains the default and runs utility AI citywide. HYBRID coordinates persistent world events across active utility AI, neighbourhood work and strategic suburb assessments. Every NPC remains indexed at a real block. Saves use v10 and load v1–v9. Suburb classifications remain internal diagnostics. The [starting XP](starting-xp-balance.md) and [staggered experience](experienced-city-balance.md) investigations remain separate from new-game settings and skill priorities.
 
@@ -230,6 +230,12 @@ Completed 27 December 2026.
 * [REVISED survivor training](npc-behaviour-design.md#b7--adaptive-progression-under-revised) uses the same local evidence and sheltered purchase checks across all three levels. Return invitations stay within the existing v10 session bounds. No migration, default or rule change.
 * [Verification](npc-behaviour-baseline.md#b7-measurements) passed 11,545 checks and repeated 420 opportunity trials. Twelve Malton weeks reloaded. The Stage 10 and B6 endpoints matched the prior saves. LEGACY / HYBRID coverage rose from 105 / 11 occupied blocks with builders to 255 / 88. Standing humans changed from 3,617 / 3,881 to 3,612 / 3,894.
 * [Opening-day timings](world-simulation-baseline.md#b7-measurements) cover both schedules. LEGACY injections fell from 35 to 10 and both modes lost mobile builders. Keep the defaults pending stronger evidence on service, long-term survival, late CPU and independent seeds.
+
+## Phase II · B8 shelter defence and recovery · 30 December 2026
+
+* Shared [REVISED decisions](npc-behaviour-design.md#b8--shelter-defence-and-recovery-under-revised) for finding pipes, reinforcing occupied rooms, maintaining entrances, withdrawing and recovering service buildings. Reused the owner, legal commands and v10 objectives. No migration or default change.
+* [Regression and paired weeks](npc-behaviour-baseline.md#b8-measurements) passed 12,282 checks and 420 opportunity trials. Eight campaigns reloaded. B7 matched all prior endpoint hashes. In LEGACY / HYBRID day-long defences increased from 1,306 / 231 to 1,809 / 398. Human deaths rose from 398 / 107 to 462 / 217. Controlled defence, collapse and reclamation all occurred. Observed suburb recoveries remained 0 / 1.
+* [Opening-day CPU](world-simulation-baseline.md#b8-measurements) rose from 36.11 / 15.98 to 36.30 / 19.34 seconds. Keep the defaults. Follow up on crowded rooms, outdoor travel, late sieges, access and long-run recovery before promotion. Moving-player runs, rendered performance and independent seeds remain open.
 
 ## After every stage
 

@@ -26,6 +26,10 @@ class Observer extends Diagnostic:
 	var revival := {}
 	var first_skills := {}
 	var first_steps := 0
+	var defended := {}
+	var reinforced := {}
+	var started := {}
+	var defence := {"lost_steps":0, "reinforced_steps":0, "day_holds":0}
 	# An ID can return more than once. End each episode at its next human
 	# death, including deaths after reaching cover, or censor at the census.
 	var episodes := []
@@ -38,6 +42,9 @@ class Observer extends Diagnostic:
 	func prepare() -> void:
 		super.prepare()
 		opening_step = clock_step
+		for site in blocks:
+			if site.barricade > 0: defended[site.id] = clock_step
+			if site.barricade > 1: reinforced[site.id] = clock_step
 		for a in actors:
 			if not a.id: continue
 			var r := records[a.id]
@@ -285,6 +292,23 @@ class Observer extends Diagnostic:
 				bump(revival, "new_waits")
 		stock_change(a)
 
+	# Measure continuous spells, including time above strength one across
+	# partial damage. Never close a surviving spell at a daily boundary.
+	func wall_change(id: int, before: int, after: int) -> void:
+		if before == after: return
+		if before == 0:
+			defended[id] = clock_step
+			started[id] = true
+		if after == 0:
+			var duration: int = clock_step - defended[id]
+			defence.lost_steps += duration
+			if duration >= DAY_STEPS: defence.day_holds += 1
+			defended.erase(id)
+		if before <= 1 and after > 1: reinforced[id] = clock_step
+		if before > 1 and after <= 1:
+			defence.reinforced_steps += clock_step - reinforced[id]
+			reinforced.erase(id)
+
 	func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictionary = {}) -> void:
 		if not a.id:
 			super.execute(a, command, target_id, data)
@@ -315,7 +339,10 @@ class Observer extends Diagnostic:
 		bump(g, "commands")
 		bump(g, "spent_ap", price)
 		bump(g, "ap_" + SPEND.get(command, "other"), price)
+		var wall: int = here.barricade
+		if command == "search" and a.supply_kind == "length_of_pipe": bump(defence, "pipe_searches")
 		super.execute(a, command, target_id, data)
+		if wall != here.barricade: wall_change(here.id, wall, here.barricade)
 		if service:
 			if command == "leave":
 				bump(revival, "departures")
@@ -455,6 +482,7 @@ class Observer extends Diagnostic:
 			"unspent":0, "builders":0, "funded":0}
 		var shelters := {}
 		var covered := {}
+		var districts := {}
 		var funnel := revival.duplicate()
 		for episode in episodes:
 			if not episode.has("stand"): continue
@@ -471,8 +499,9 @@ class Observer extends Diagnostic:
 			if a.human and not a.down:
 				training.unspent += a.xp
 				if a.xp >= 75 and npc_planner._target_skill(self, a) != "": training.funded += 1
-				if a.inside: shelters[current_block(a).id] = true
+				if a.inside: bump_occupancy(shelters, current_block(a).id)
 				if has_skill(a, "construction"):
+					districts[regions.by_site[current_block(a).id]] = true
 					training.builders += 1
 					if a.inside: covered[current_block(a).id] = true
 			if r.cohort == "human" and a.job == "NecroTech Lab Assistant":
@@ -508,12 +537,30 @@ class Observer extends Diagnostic:
 		training.shelters = shelters.size()
 		training.covered = covered.size()
 		row.training = training
+		var d := defence.duplicate()
+		d.unique_sites = started.size()
+		d.open_steps = 0
+		d.builder_suburbs = districts.size()
+		d.sharing = 0
+		d.held_walls = 0
+		for n in shelters.values():
+			if n > 1: d.sharing += n
+		for id in defended:
+			var age: int = clock_step - defended[id]
+			d.open_steps += age
+			if age >= DAY_STEPS: d.day_holds += 1
+			if shelters.has(id): d.held_walls += 1
+		for since in reinforced.values(): d.reinforced_steps += clock_step - since
+		row.defence = d
 		stock.merge(lab)
 		row.necrotech = stock
 		row.revival = funnel
 		row.observed_patients = patients.size()
 		row.treated_patients = treated.size()
 		return row
+
+	func bump_occupancy(shelters: Dictionary, id: int) -> void:
+		shelters[id] = shelters.get(id, 0) + 1
 
 
 func create_city() -> City:

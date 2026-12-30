@@ -31,11 +31,11 @@ static func seek_sample(s, a: Dictionary, here: Dictionary) -> bool:
 	return false
 
 
-static func street_danger(s, site: Dictionary) -> int:
+static func street_danger(s, site: Dictionary, all_standing := false) -> int:
 	var count := 0
 	for id in s.spatial.get(site.id, []):
 		var other: Dictionary = s.actors[id]
-		if not other.human and not other.down and not other.inside and not other.wants_revive: count += 1
+		if not other.human and not other.down and not other.inside and (all_standing or not other.wants_revive): count += 1
 	return count
 
 

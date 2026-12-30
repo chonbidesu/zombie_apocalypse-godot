@@ -2,7 +2,7 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed after NPC behaviour B7 · 30 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed after NPC behaviour B8 · 30 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
@@ -369,6 +369,12 @@ The landmark cache tracks geography and graffiti. On each existing observation a
 ## Phase II · B7 adaptive progression
 
 Under REVISED, [survivor training](npc-behaviour-design.md#b7--adaptive-progression-under-revised) uses a common deterministic scorer across individual and collective turns. It reads current capabilities, visible peers and local opportunities. The owner still commits one legal transaction at a time. A funded return may use an unspent invitation under the existing v10 return objective, including after reload. No new writer, distant utility pass, migration or policy setting. ORIGINAL keeps Stage 10 decisions, including both skill trees and their shared XP. The defaults remain LEGACY and ORIGINAL. See [measurements](world-simulation-baseline.md#b7-measurements).
+
+## Phase II · B8 shelter defence and recovery
+
+The [REVISED shelter decisions](npc-behaviour-design.md#b8--shelter-defence-and-recovery-under-revised) share local repair, threat and maintenance checks across all three levels. Use B2 supply and reinforcement invitations for real workers. The owner rechecks the room, doors and two-way roof connection before heavy work. Prepared utility offers cannot independently commit another wall or assign the final entrance. Neither the analysis of wall lifetime nor the suburb classifications feed back into decisions.
+
+The same v10 actors, blocks, objectives and AP deadlines persist. No migration, new clock, independent action writer or player rule change. Keep LEGACY and ORIGINAL as defaults. See [measurements](world-simulation-baseline.md#b8-measurements).
 
 ## Questions reserved for later stages
 
