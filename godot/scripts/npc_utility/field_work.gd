@@ -4,6 +4,40 @@ extends RefCounted
 const AI = preload("res://scripts/npc_ai.gd")
 const C = preload("res://scripts/catalog.gd")
 const RESERVE := 8 # Keep the ordinary low-AP recovery margin after entry.
+const MAX_NOTICES := 4
+
+
+# A brief report to the departure room, never a query for the worker's
+# current location, inventory or future plans. A blind marker trip (-1)
+# cannot suppress a newly observed individual. Treatment in reach wins.
+static func dispatched(s, a: Dictionary, site: int, patient: int) -> bool:
+	if not a.inside: return false
+	var home: Dictionary = s.current_block(a)
+	if not home.has("service_trips"): return false
+	for trip in home.service_trips:
+		if trip.site == site and trip.patient == patient and trip.at > s.minute - (30 if patient < 0 else 9):
+			return true
+	return false
+
+
+static func announce(s, home: Dictionary, site: int, patient: int) -> void:
+	if not home.has("service_trips"): home.service_trips = []
+	var trips: Array = home.service_trips
+	if trips.size() >= MAX_NOTICES: trips.pop_front()
+	trips.append({"at":s.minute, "site":site, "patient":patient})
+
+
+static func valid_notices(trips: Variant, city: Dictionary) -> bool:
+	if not trips is Array or trips.size() > MAX_NOTICES: return false
+	var limits := {"at":int(city.get("minute", -1)), "site":city.blocks.size()-1, "patient":city.actors.size()-1}
+	for trip in trips:
+		if not trip is Dictionary: return false
+		for key in limits:
+			var value = trip.get(key)
+			if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or value != int(value): return false
+			if value < (-1 if key == "patient" else 0) or value > limits[key]: return false
+			trip[key] = int(value)
+	return true
 
 
 static func can_sample(s, a: Dictionary, z: Dictionary) -> bool:
@@ -100,12 +134,14 @@ static func budget(s, a: Dictionary, site: Dictionary, command: String, target :
 
 static func depart(s, a: Dictionary, site: Dictionary) -> bool:
 	var here: Dictionary = s.current_block(a)
+	var dispatch: bool = a.inside and not a.has("field_site")
 	if not a.inside and here.id == site.id: return false
 	if not s.npc_site_visible(a, site) or (a.avoid_site == site.id and a.avoid_until > s.minute): return false
 	var target := -1
 	var command := "extract"
 	for z in s.occupants(site, false):
-		if z.human: continue
+		if z.human or z.down or z.dormant: continue
+		if dispatch and dispatched(s, a, site.id, z.id): continue
 		if (z.id == 0 or s.dna_human_training(z)) and s.has_skill(a, "lab_experience") and not s.item_kind(a, "syringe").is_empty():
 			target = z.id
 			command = "revive"
@@ -113,7 +149,9 @@ static func depart(s, a: Dictionary, site: Dictionary) -> bool:
 		if target < 0 and can_sample(s, a, z): target = z.id
 	if target < 0 or not budget(s, a, site, command, target, true): return false
 	var started: bool = s._try(a, "leave") if here.id == site.id else AI.go(s, a, site)
-	if started and not a.down: a.field_site = site.id
+	if started and not a.down:
+		a.field_site = site.id
+		if dispatch: announce(s, here, site.id, target)
 	else:
 		s.sessions.finish(a)
 		a.avoid_site = site.id

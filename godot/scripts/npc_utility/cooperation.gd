@@ -5,6 +5,7 @@ const AI = preload("res://scripts/npc_ai.gd")
 const C = preload("res://scripts/catalog.gd")
 const Aid = preload("res://scripts/npc_utility/first_aid.gd")
 const Field = preload("res://scripts/npc_utility/field_work.gd")
+const Pref = preload("res://scripts/npc_utility/preferences.gd")
 const PEERS := 8
 const STOCK := ["first_aid_kit", "syringe", "dna_extractor", "toolbox", "pistol_clip", "shotgun_shell", "fuel_can", "portable_generator", "fire_axe"]
 
@@ -54,6 +55,15 @@ static func turn(s, a: Dictionary, here: Dictionary, people: Array) -> bool:
 	return share(s, a, people)
 
 
+## Only at a quiet stop, after care and defence. Never strand a worker
+## mid-trip or alter the clock, refill target or low-AP escape threshold.
+static func ready_to_rest(s, a: Dictionary, here: Dictionary) -> bool:
+	if not s.npc_full_recovery or a.ap > 14 or not a.inside or here.ruin or not here.barricade: return false
+	if a.infected or a.supply_goal >= 0 or a.has("ap_session") or a.has("field_site"): return false
+	if s.world_events.event_for(a.id) != null or Field.street_danger(s, here, true): return false
+	return C.AP_CAP - a.ap >= Pref.session_size(s, a)
+
+
 static func share(s, a: Dictionary, people: Array) -> bool:
 	if not s.ApSessions.funded(a, s.cost(a, "give"), 0, 0, Field.RESERVE): return false
 	var offers := {}
@@ -62,7 +72,7 @@ static func share(s, a: Dictionary, people: Array) -> bool:
 		if item.kind == Aid.KIT and Aid.kits(a) < 2: continue
 		if s.npc_can_spare(a, item): offers[item.kind] = item.uid
 	if offers.is_empty(): return false
-	var priority := 0
+	var priority := -1
 	var target := -1
 	var uid := -1
 	for offset in mini(PEERS, people.size()):
@@ -72,7 +82,17 @@ static func share(s, a: Dictionary, people: Array) -> bool:
 			return s._try(a, "heal", t.id)
 		if not s.acquisition_reason(t).is_empty(): continue
 		for kind in offers:
-			if not s.supply_needed_by(t, kind) or not s.item_kind(t, kind).is_empty(): continue
+			if not s.supply_needed_by(t, kind): continue
+			if not s.item_kind(t, kind).is_empty():
+				# A generous donor can equip a provider for a second patient.
+				# Keep two so the same kit cannot be offered straight back.
+				if kind != Aid.KIT or not Aid.trained(t) or Aid.kits(t) != 1 or Aid.kits(a) < 3 \
+						or Pref.level(s, a, Pref.Trait.CARE) < 2: continue
+				if priority < 0:
+					priority = 0
+					target = t.id
+					uid = offers[kind]
+				continue
 			var value := 3 if t.supply_kind == kind else (2 if kind in [Aid.KIT, "syringe", "toolbox"] else 1)
 			if value > priority:
 				priority = value

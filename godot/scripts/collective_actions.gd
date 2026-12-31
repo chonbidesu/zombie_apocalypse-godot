@@ -288,6 +288,9 @@ func _survivor(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and a.inside and not siege:
 		if ShelterWork.defend(s, a, b, pool.people): return
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not siege and outside.threats.is_empty():
+		if Planner.Team.ready_to_rest(s, a, b):
+			s._begin_npc_recovery(a)
+			return
 		if s.sessions.resume_trip(s, a, b): return
 		if not a.inside and ShelterWork.patrol(s,a,b): return
 	if a.inside:

@@ -1,6 +1,7 @@
 extends RefCounted
 const C = preload("res://scripts/catalog.gd")
 const Memory = preload("res://scripts/npc_utility/location_memory.gd")
+const Pref = preload("res://scripts/npc_utility/preferences.gd")
 
 class Routes extends AStar2D:
  func _compute_cost(_from_id: int,_to_id: int) -> float: return 1.0
@@ -277,6 +278,7 @@ static func local_refuge(s,a: Dictionary,here: Dictionary,join := false) -> Dict
 static func join_refuge(s,a: Dictionary,here: Dictionary) -> bool:
  if a.ap < 18 or a.supply_goal >= 0 or a.has("ap_session") or here.ruin or here.barricade: return false
  if not s.sessions.can_depart() or s.minute < a.next_trip: return false
+ if a.ap < Pref.migrate_ap(s,a,here): return false
  var site := local_refuge(s,a,here,true)
  if site.is_empty() or not go(s,a,site,"return"): return false
  a.home = site.id

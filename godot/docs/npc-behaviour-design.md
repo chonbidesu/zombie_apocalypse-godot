@@ -1,6 +1,6 @@
-# NPC behaviour · B9 zombie sessions, scheduling and strategic balance
+# NPC behaviour · B10 preferences and local coordination
 
-30 December 2026 · [Progress](npc-behaviour-progress.md) · [Baseline and reproduction](npc-behaviour-baseline.md) · [World architecture](world-simulation-design.md)
+31 December 2026 · [B10 decisions](#b10-preferences-and-local-coordination) · [Progress](npc-behaviour-progress.md) · [Baseline and reproduction](npc-behaviour-baseline.md) · [World architecture](world-simulation-design.md)
 
 ## What runs in the game
 
@@ -228,3 +228,28 @@ Every daily census records each district's existing classification in row-major 
 * Hunters use seeded choices among equivalent doors and resume exploration after interruptions. They remember net progress against a rebuilt barricade across AP recovery for up to one day. After 36 attempts without net loss they can look elsewhere, even in a group. They retain Scent Trail through a failed siege, but an unchanged address no longer renews it every decision. Movement of the source, a visibly weaker wall, direct prey or a new call can change the decision. The existing short unsupported-failure rule remains separate. No decision consults the population ratio or distance to the player to weaken combat.
 
 The study varies XP for full release and can stop after a sampled collapse. Neither setting runs in production. Daily data separate hunter AP, travel, standing and work after movement. A productive arrival is the first attack, wall strike, generator attack, ransack or ruin after one or more moves. It measures contact, not route optimality or a successful hit. The queue count includes standing outdoor seekers at marked points and religious meeting sites. This is a proxy for waiting, not a service roster.
+
+## B10 preferences and local coordination
+
+Implemented 31 December 2026 under REVISED. [Preferences](../scripts/npc_utility/preferences.gd) derive eleven two-bit values on demand from Godot's hash of the world seed, integer roster ID and occupation. The saved inputs outlive moves, injuries, promotions, deaths and returns. No RNG consumption, mutable profile, extra scheduler or per-city assignment pass. Keep the enum order and hash stable for replay on this engine. Occupational bonuses add one level up to three for combat, care, revival or defence. They confer no skill.
+
+| Preference | Decision under REVISED |
+| --- | --- |
+| Risk tolerance | Require 40–43 HP to start a voluntary attack outing. Emergency retreat and patient care retain their own checks. |
+| Session size | Aim to spend 36–42 AP from a full bar. At a quiet barricaded stop a worker without a trip or event can rest with 8–14 AP left. Ordinary recovery still determines wake time. |
+| Emergency reserve | Keep 8–10 AP beyond travel, work and re-entry on attack outings. Record the margin in the existing job. |
+| Combat enthusiasm | Limit a deliberate sortie to 6–9 strikes. Lost contact, injury, ammunition, invitation or budget limits can end it earlier. |
+| Medical altruism | Influence training and voluntary provision of a second kit. Direct treatment and requests for missing equipment come first. |
+| Whack n' FAK | The least inclined clinicians want three kits for a deliberate attack and heal. Others still need two. Preserve the switch, eligible professions, lack of a patient, XP need and rechecks after the hit. |
+| Stockpiling | Select among four points in the configured syringe range and aim for two or three compatible ammunition items. |
+| Safehouse attachment and willingness to migrate | Add 0–3 AP for leaving one's own home and 0–3 AP for reluctance to move. The 18–24 AP threshold applies only to voluntary relocation from a bare room to a visible or remembered gathering place. |
+| Revival service | Add 0–3 AP to the personal departure margin for an unconfirmed marker. Remembered demand and treatment use the established field budget. |
+| Defensive specialization | Reserve up to three more AP before quiet optional construction for less committed builders. Keep the old minimum, pressure response, ongoing work and street entry limits. |
+
+The [progression policy](../scripts/npc_utility/progression.gd) adjusts the existing Construction, First Aid, Diagnosis, Employment and Lab Experience scores by −4 to +5. Ordinary skill prices, prerequisites, emergency priority, XP and cooldown apply. Zombie decisions, seekers, the player and ORIGINAL retain their existing paths.
+
+**Local evidence.** After a successful departure or search at home, [supply workers](../scripts/npc_utility/supplies.gd) leave separate 45-minute generator and fuel notices. A colleague in that room can still seek the other component. A successful [roof trip](../scripts/shelter_work.gd) leaves a 15-minute notice so a second builder can keep working at home. These extend the B8 pipe precedent. [Sharing](../scripts/npc_utility/cooperation.gd) uses the bounded peer sample and the same paid give transaction. The optional second kit goes to a trained colleague with one kit, leaving the donor at least two.
+
+**Service.** A visible single patient can be handled individually. A [collective party](../scripts/world_event_plans.gd) for a marked queue needs two observable leads. The [departure room](../scripts/npc_utility/field_work.gd) remembers up to four actual dispatches. Skip the same observed patient at that site for nine minutes or another speculative trip to the same remembered marker for 30 minutes. A new patient can still draw a worker. No actor is located by the notice. Arrivals check the live street, DNA, equipment, AP and resolver. No notice locks a patient or prevents in-person care. Separate rooms can duplicate effort and a failed trip can delay relief until expiry.
+
+**Continuity.** Optional v10 block fields `last_generator_trip`, `last_fuel_trip`, `last_entry_trip` and `service_trips` use validated minutes, site and patient references. Patient −1 denotes a marker lead. Missing fields mean no reports. No migration or default change. Use the same behaviour policy for continuation. See [tests](../tests/npc_preferences_test.gd) and [measurements](npc-behaviour-baseline.md#b10-measurements).

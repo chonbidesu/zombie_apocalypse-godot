@@ -2,6 +2,7 @@ extends RefCounted
 
 const Catalog = preload("res://scripts/catalog.gd")
 const Aid = preload("res://scripts/npc_utility/first_aid.gd")
+const Pref = preload("res://scripts/npc_utility/preferences.gd")
 
 const HUMAN_CORE: Array[String] = ["free_running", "construction"]
 const PISTOL: Array[String] = ["firearms", "pistol_training", "advanced_pistol"]
@@ -155,6 +156,16 @@ static func survivor_goal(s, a: Dictionary, weapon: String) -> String:
 		scores.diagnosis = maxi(scores.diagnosis, 52)
 		if "axe_proficiency" not in owned and not axe: scores[_next_in(AXE, owned, level)] = 64
 		if gunner: scores[_next_in(PISTOL, owned, level)] = 75
+
+	# Break close choices after accounting for the shelter's current needs.
+	# The ordinary eligibility and purchase checks still own every unlock.
+	scores.construction += 3 * Pref.level(s, a, Pref.Trait.DEFENCE) - 4
+	var medicine := 3 * Pref.level(s, a, Pref.Trait.CARE) - 4
+	scores.first_aid += medicine
+	scores.diagnosis += medicine
+	var revival := 3 * Pref.level(s, a, Pref.Trait.REVIVAL) - 4
+	scores.necro_employment += revival
+	scores.lab_experience += revival
 
 	var goal := ""
 	var affordable := ""

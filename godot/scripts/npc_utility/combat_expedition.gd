@@ -5,6 +5,7 @@ const AI = preload("res://scripts/npc_ai.gd")
 const C = preload("res://scripts/catalog.gd")
 const Field = preload("res://scripts/npc_utility/field_work.gd")
 const Aid = preload("res://scripts/npc_utility/first_aid.gd")
+const Pref = preload("res://scripts/npc_utility/preferences.gd")
 const START_HP := 40
 const RETREAT_HP := 35
 
@@ -78,11 +79,14 @@ static func quiet(s, a: Dictionary, here: Dictionary) -> bool:
 	var effective := AI.expedition_weapon(s, a, best)
 	# Behind a holding wall, let the strongest weapons take the risk.
 	if effective and here.barricade and not _worth_exposing(s,a,best): ready = false
-	if effective and ready:
+	if effective and ready and a.hp >= START_HP + 3 - Pref.level(s, a, Pref.Trait.RISK):
 		var z := _isolated(s, a)
 		if not z.is_empty():
 			var phase := "attack"
-			if s.whack_n_fak and Aid.spare_for_xp(s, a) and (provider or Aid.visible_patient(s, a).is_empty()): phase = "whack"
+			if s.whack_n_fak and Aid.spare_for_xp(s, a) and (provider or Aid.visible_patient(s, a).is_empty()):
+				# Reluctant clinicians want a second spare before planning
+				# a strike. A committed follow-up still honours the original plan.
+				if Pref.level(s, a, Pref.Trait.WHACK) > 0 or Aid.kits(a) >= 3: phase = "whack"
 			if _depart(s, a, here, z, phase): return true
 	return s.npc_planner.supplies.combat_trip(s, a, here, best, effective)
 
@@ -114,8 +118,9 @@ static func _depart(s, a: Dictionary, here: Dictionary, target: Dictionary, phas
 	var out: int = s.cost(a, "leave") + walk
 	var back: int = walk + s.cost(street, "enter")
 	var price := _price(s, street, phase)
-	if not s.ApSessions.funded(a, price, out, back, Field.RESERVE): return false
-	s.sessions.plan(s, a, "sortie", site.id, phase, here.id, price, out, back, Field.RESERVE, target.id)
+	var margin := Field.RESERVE if phase == "aid" else Pref.reserve(s, a, Field.RESERVE)
+	if not s.ApSessions.funded(a, price, out, back, margin): return false
+	s.sessions.plan(s, a, "sortie", site.id, phase, here.id, price, out, back, margin, target.id)
 	if s._try(a, "leave"): return true
 	s.sessions.finish(a)
 	return false
@@ -170,10 +175,11 @@ static func resume(s, a: Dictionary, here: Dictionary) -> bool:
 	# A collective invitation is a chance to act, not AP. Reserve both the
 	# commands and their costs for getting back through the door.
 	var turns: int = int(walk > 0) + 1 + int(site.id != shelter.id) + int(job.secondary == "whack")
-	if accessible and job.secondary != "return" and job.strikes < s.ApSessions.MAX_STRIKES \
+	var margin := maxi(Field.RESERVE, job.emergency_ap)
+	if accessible and job.secondary != "return" and job.strikes < Pref.strikes(s, a) \
 			and a.hp > RETREAT_HP and not a.infected and (s.npc_in_detail(a) or job.remaining >= turns) \
-			and s.npc_site_visible(a, site) and s.ApSessions.funded(a, price, walk, back, Field.RESERVE):
-		s.sessions.plan(s, a, "sortie", site.id, job.secondary, shelter.id, price, walk, back, Field.RESERVE, job.target)
+			and s.npc_site_visible(a, site) and s.ApSessions.funded(a, price, walk, back, margin):
+		s.sessions.plan(s, a, "sortie", site.id, job.secondary, shelter.id, price, walk, back, margin, job.target)
 		if _work(s, a, site, walk): return true
 		# Do not immediately repeat a failed lead after reaching shelter.
 		a.avoid_site = site.id

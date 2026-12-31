@@ -3,6 +3,7 @@ extends RefCounted
 const Field = preload("res://scripts/npc_utility/field_work.gd")
 const Memory = preload("res://scripts/npc_utility/location_memory.gd")
 const Supplies = preload("res://scripts/npc_utility/supplies.gd")
+const Pref = preload("res://scripts/npc_utility/preferences.gd")
 const RANGE := 8
 const MAX_QUEUE := 5
 const RETRY := 180
@@ -153,6 +154,8 @@ static func depart(s, a: Dictionary, here: Dictionary) -> bool:
 		if id == fallback:
 			if not note.is_empty() and age < (1440 if sampling else (720 if note.blocked else RETRY)): continue
 		elif note.get("blocked", false) or age < RETRY: continue
+		var demand_seen: int = note.get("remaining_demand", note.get("demand", 0))
+		if not demand_seen and Field.dispatched(s, a, id, -1): continue
 		var out := _path(s, here.id, id)
 		var home := _path(s, id, here.id)
 		if out.is_empty() or home.is_empty():
@@ -161,9 +164,12 @@ static func depart(s, a: Dictionary, here: Dictionary) -> bool:
 		if _crowded(s, s.blocks[out[1]]): continue
 		var travel: int = s.cost(a, "leave") + (out.size() - 1) * s.cost(street, "move")
 		var reserve: int = s.cost(street, "enter") + (home.size() - 1) * s.cost(street, "move")
-		if not s.ApSessions.funded(a, price, travel, reserve, Field.RESERVE): continue
+		# Require extra slack to investigate an unconfirmed queue. Visible
+		# patients and the actual treatment retain the ordinary field budget.
+		var margin := Field.RESERVE if demand_seen else Pref.service_margin(s, a, Field.RESERVE)
+		if not s.ApSessions.funded(a, price, travel, reserve, margin): continue
 		if out.size() + home.size() + 1 > s.ApSessions.SERVICE_FOLLOWUPS: continue
-		var capacity := mini(stock, floori(float(a.ap - travel - reserve - Field.RESERVE) / price))
+		var capacity := mini(stock, floori(float(a.ap - travel - reserve - margin) / price))
 		var demand := mini(capacity, note.get("demand", 0))
 		var value: float = (5 * demand - 6 * note.get("risk", 0)) * Memory.confidence(s.minute - note.get("seen", 0))
 		value += minf(1.0, age / 720.0) - 0.35 * distance - 0.5 * (travel + reserve)
@@ -177,7 +183,9 @@ static func depart(s, a: Dictionary, here: Dictionary) -> bool:
 	a.ap_session.departure_hp = a.hp
 	a.ap_session.demand = 0
 	a.route.clear()
-	if s._try(a, "leave"): return true
+	if s._try(a, "leave"):
+		Field.announce(s, here, best, -1)
+		return true
 	s.sessions.finish(a)
 	return false
 

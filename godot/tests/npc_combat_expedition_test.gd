@@ -3,6 +3,7 @@ extends "res://tests/survivor_opportunities.gd"
 ## simulation owns every command, cooldown, cost, combat roll and movement.
 const Combat = preload("res://scripts/npc_utility/combat_expedition.gd")
 const SAVE := "user://b3-sortie.json"
+const FIREFIGHTER_STRIKES := 7 # B10, seed 23, actor 1
 var checks := 0
 var failures := 0
 
@@ -86,10 +87,10 @@ func outing(schedule: String, distance: int) -> void:
 	check(a.ap_session.target == z.id and a.ap_session.safe_site == a.home and a.ap_session.return_ap == distance + 1, "Observed lead and return")
 	if not until(s, "enter"): return
 	var hits: int = 50 - z.hp
-	check(s.commands.get("attack", 0) == s.ApSessions.MAX_STRIKES and s.commands.get("move", 0) == distance * 2, "Bounded attacks " + str(s.trace))
+	check(s.commands.get("attack", 0) == FIREFIGHTER_STRIKES and s.commands.get("move", 0) == distance * 2, "Bounded attacks " + str(s.trace))
 	check(a.xp == hits and hits % 3 == 0 and s.weapon_for_action(a).kind == "fire_axe", "Real axe XP")
 	check(a.inside and s.current_block(a).id == a.home and a.ap >= 8 and not a.has("ap_session"), "Closed outing")
-	check(s.spent == 2 + distance * 2 + s.ApSessions.MAX_STRIKES and s.sessions.arrivals.due_step(1) < 0, "Paid both legs")
+	check(s.spent == 2 + distance * 2 + FIREFIGHTER_STRIKES and s.sessions.arrivals.due_step(1) < 0, "Paid both legs")
 	audit(s, schedule)
 	var tight := setup()
 	a = tight.actors[1]
@@ -199,7 +200,7 @@ func handoff() -> void:
 	s.retain_simulation_detail(s.current_block(a).id, 40)
 	check(s.sessions.arrivals.due_step(1) == -1 and Combat.active(a), "Promotion adopts the observed lead")
 	if not until(s, "enter"): return
-	check(s.turns > 0 and s.strategic.actions > 2 and s.commands.get("attack") == s.ApSessions.MAX_STRIKES and not s.illegal,
+	check(s.turns > 0 and s.strategic.actions > 2 and s.commands.get("attack") == FIREFIGHTER_STRIKES and not s.illegal,
 		"Promotion and demotion keep one strike limit " + str(s.trace))
 	check(s.population_errors().is_empty() and not Combat.active(a), "No duplicate work after handoff")
 

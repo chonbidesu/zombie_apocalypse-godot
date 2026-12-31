@@ -2,7 +2,7 @@
 
 [Design and metric definitions](npc-behaviour-design.md) · [Performance and balance baseline](npc-behaviour-baseline.md) · [World simulation history](world-simulation-progress.md)
 
-**Current status · B9 finalized.** LEGACY and ORIGINAL remain the defaults. The [paired campaigns](npc-behaviour-baseline.md#b9-strategic-balance) are the reference for later balance tuning. REVISED remains experimental.
+**Current status · B10 implemented.** LEGACY and ORIGINAL remain the defaults. [B10 measurements](npc-behaviour-baseline.md#b10-measurements) cover preferences and local coordination. Retain the [B9 strategic reference](npc-behaviour-baseline.md#b9-strategic-balance) for later balance tuning. REVISED remains experimental.
 
 ## B0 · Diagnostics and reproducible reference · 28 December 2026
 
@@ -113,3 +113,10 @@
 ## B9 · Final decision · 31 December 2026
 
 Accept the observed outcomes as the B9 baseline. Eventual collapse is a valid outcome. Future tuning should extend the time during which a player can still change the outcome by defending key buildings, restoring services or clearing revival queues. We expect a player to use AP more effectively than an NPC. The player-absent campaigns leave that advantage unmeasured. No release setting was selected for gameplay.
+
+## B10 · Preferences and local coordination · 31 December 2026
+
+* Added [eleven deterministic preferences](npc-behaviour-design.md#b10-preferences-and-local-coordination) shared by REVISED detailed and collective decisions. Added room notices for power, entry maintenance and field service, queue-aware party selection and voluntary second-kit transfers. Optional v10 data, no migration or change to gameplay prices, actions, recovery, zombie policy or defaults.
+* [39 runs](../reports/npc-behaviour-b10-regression.jsonl) passed 12,887 checks including 162 [new checks](../tests/npc_preferences_test.gd). Corrected an early version that let a keen builder spend below the B8 quiet reserve. Updated the seed-23 fighter to expect seven paid strikes and supplied the tight B6 budget fixture with remembered demand. Verified all 210 ORIGINAL opportunities and REVISED active parity.
+* [Paired weeks](npc-behaviour-baseline.md#b10-measurements) raised LEGACY / HYBRID gifts from 104 / 92 to 134 / 133 and held safehouses from 84 / 73 to 85 / 84. Human losses rose from 3 / 0 to 4 / 2. XP per AP fell and no patient returned during these weeks. Individual and queue tests confirmed separate dispatches and treatment. The [verifier](../tools/verify_npc_behaviour_b10.mjs) covers 64 daily observations, eight terminal records and eight timed days.
+* [Opening-day CPU](world-simulation-baseline.md#b10-measurements) changed from 41.08 / 25.81 to 41.09 / 25.47 seconds on the same logical processor. Ordinary scheduling produced large variation. Watch stale notices, repeated searches, mortality and scarce service in longer studies. Independent maps, player intervention and rendered frame costs remain open.

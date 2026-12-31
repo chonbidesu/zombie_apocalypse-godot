@@ -65,7 +65,10 @@ static func survival(s, b: Dictionary, ids: Array[int], pool, outside) -> Array:
 			var a: Dictionary = s.actors[id]
 			if a.hp <= 22 or a.infected: continue
 			if a in pool.technicians:
-				var marker: Dictionary = s.npc_planner.service_target(s, a)
+				# A single visible patient only needs the ordinary individual
+				# dispatch. Form a pair for a queue, with separate targets.
+				var minimum := 2 if s.behaviour_policy == s.BehaviourPolicy.REVISED else 1
+				var marker: Dictionary = s.npc_planner.service_target(s, a, minimum)
 				if not marker.is_empty(): return [Event.REVIVE, marker.id, id]
 			if pool.mechanics.has(id):
 				var damage := Shelter.reclaim_target(s, a, b)

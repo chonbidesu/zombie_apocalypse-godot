@@ -132,6 +132,9 @@ func queue(schedule: String, condition: String) -> void:
 			expected = 2
 		"reserve":
 			# Exactly enough for one scan, one injection and a safe return.
+			# Give the worker a remembered queue rather than a speculative trip.
+			Service._note(s, a, MARK, 1, 0, false)
+			a.service_memory[str(MARK)].at -= Service.RETRY
 			a.ap = 18
 			expected = 1
 	start(s, schedule)

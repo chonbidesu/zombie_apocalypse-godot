@@ -383,6 +383,7 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 		if not a.inside and Shelter.patrol(s,a,here): return 0
 		if not a.inside and Shelter.reclaim(s, a, here): return 0
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not emergency and enemies == 0 and danger < 0.55:
+		if Team.ready_to_rest(s, a, here): return Catalog.AP_CAP
 		if s.sessions.resume_trip(s, a, here): return 0
 		if Field.seek_sample(s, a, here): return 0
 		if Revival.depart(s, a, here): return 0
@@ -747,7 +748,7 @@ func _service_revive_point(s, a: Dictionary, here: Dictionary) -> bool:
 	return a.inside and s._try(a, "leave")
 
 
-func service_target(s, a: Dictionary) -> Dictionary:
+func service_target(s, a: Dictionary, minimum := 1) -> Dictionary:
 	if a.ap < 12 or not s.has_skill(a, "lab_experience") or s.item_kind(a, "syringe").is_empty(): return {}
 	var can_sample: bool = s.has_skill(a,"necro_employment") and not s.item_kind(a,"dna_extractor").is_empty()
 	var best: Dictionary = {}
@@ -759,9 +760,15 @@ func service_target(s, a: Dictionary) -> Dictionary:
 		if s.npc_local_awareness and d > 1: continue
 		if d >= distance: continue
 		var people: Array = s.npc_seen_occupants(a,site) if s.npc_local_awareness else s.occupants(site,false)
-		if not people.any(func(t: Dictionary): return not t.human and (t.id == 0 or s.dna_human_training(t) or (
-			can_sample and not t.down and t.tagged_until <= s.minute and (
-				s.behaviour_policy == s.BehaviourPolicy.ORIGINAL or Field.can_sample(s, a, t))))): continue
+		var needed := minimum
+		for t: Dictionary in people:
+			if t.human: continue
+			if s.behaviour_policy == s.BehaviourPolicy.REVISED and (t.down or t.dormant or Field.dispatched(s, a, site.id, t.id)): continue
+			if t.id == 0 or s.dna_human_training(t) or (can_sample and not t.down and t.tagged_until <= s.minute \
+					and (s.behaviour_policy == s.BehaviourPolicy.ORIGINAL or Field.can_sample(s, a, t))):
+				needed -= 1
+				if not needed: break
+		if needed: continue
 		best = site
 		distance = d
 	return best

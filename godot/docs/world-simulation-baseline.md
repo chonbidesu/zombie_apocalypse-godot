@@ -35,6 +35,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | B7 · Adaptive progression | 30 December 2026 | [B7 measurements](#b7-measurements) | Broader openings and more builders. Fewer builders had Free Running and LEGACY returned fewer patients. |
 | B8 · Shelter and cooperation | 30 December 2026 | [Shelter](#b8-measurements) and [balance](#b8-balance-measurements) | Fewer deaths after cooperation, but distant walls remained fragile. |
 | B9 · Zombie sessions | 30 December 2026 | [B9 measurements](#b9-measurements) | Improved hunter XP per AP in Malton. Both small LEGACY maps lost all standing human NPCs. |
+| B10 · Preferences | 31 December 2026 | [B10 measurements](#b10-measurements) | Similar fixed-processor CPU time, more sharing and mixed survival results. |
 
 ## Stage 1 measurements
 
@@ -1005,3 +1006,18 @@ Windows, Godot 4.7.2 .NET headless, dummy audio, REVISED, 180 NPCs, 600 strategi
 HYBRID used 10.0% more CPU for 24.6% more actions. LEGACY used 0.5% more for 16.9% more actions. Each mode has one observation. The mix of work changed, so this cannot isolate planner overhead. HYBRID still used about 38% less CPU than current LEGACY. Reproduce with the existing baseline runner, `-Populations 4000 -Cases day -Seeds 4815 -BehaviourPolicy REVISED` and each simulation mode.
 
 The [paired strategic study](npc-behaviour-baseline.md#b9-strategic-balance) uses much smaller cities and additional diagnostics. Its [summaries](../reports/npc-behaviour-b9-balance-summary.csv) include concurrent elapsed advancement in microseconds, variable stopping days and save verification flags. The 100 XP final runs spent 127–180 seconds advancing to days 48–58. These timings include contention. The [regression report](../reports/npc-behaviour-b9-balance-regression.jsonl) covers 38 suites and 12,725 checks.
+
+## B10 measurements
+
+31 December 2026. Windows, i5-13400F, 16 logical processors, Godot 4.7.2 stable .NET headless, project 0.2.4. [Eight timed days](../reports/npc-behaviour-b10-performance.jsonl) compare B9 at `1e05173` with B10. Fresh Original Malton starts, 4,000 NPCs, seed 4815, REVISED, DEADLINE, 14,400 steps. The [B9 archive](../reports/npc-behaviour-b9-balance-performance.jsonl) and both B9 repetitions have identical save hashes within each mode. Both B10 repetitions also matched within each mode. Each run passed the index check.
+
+| Mode | CPU seconds B9 → B10 | Wall seconds B9 → B10 | Actions B9 → B10 |
+| --- | ---: | ---: | ---: |
+| LEGACY, ordinary scheduling | 74.30 → 77.84 | 76.69 → 79.85 | 158,327 → 156,906 |
+| HYBRID, ordinary scheduling | 25.33 → 48.66 | 25.61 → 50.29 | 150,008 → 147,682 |
+| LEGACY, affinity mask 4 | 41.08 → 41.09 | 44.19 → 43.93 | 158,327 → 156,906 |
+| HYBRID, affinity mask 4 | 25.81 → 25.47 | 27.66 → 27.67 | 150,008 → 147,682 |
+
+The first timings varied substantially even against archived B9 days of 39.78 and 24.52 CPU seconds. Repeat with both revisions on logical processor 2 to reduce scheduling variation. Under that constraint CPU changed by +0.04% and −1.33% respectively, with 0.9% and 1.6% fewer actions. One sample per configuration and a changed action mix cannot establish a precise per-decision cost. The ordinary HYBRID slowdown did not reproduce with fixed affinity. No change to runtime affinity settings.
+
+Use the [baseline runner](../tools/world_simulation_baseline.ps1) with `-Populations 4000 -Cases day -Seeds 4815 -BehaviourPolicy REVISED` and each simulation mode. For the controlled repeat, set `$engineProcess.ProcessorAffinity = [IntPtr] 4` in a temporary runner immediately after launch, before the ready/go handshake. Run B9 then B10 serially in HYBRID then LEGACY. The [behaviour comparisons](npc-behaviour-baseline.md#b10-measurements) use separate instrumented campaigns. [39 regression runs](../reports/npc-behaviour-b10-regression.jsonl) passed 12,887 checks, including REVISED versions of parallel planner and threaded sleep.

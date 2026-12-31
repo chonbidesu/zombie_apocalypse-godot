@@ -5,6 +5,7 @@ extends RefCounted
 const AI = preload("res://scripts/npc_ai.gd")
 const C = preload("res://scripts/catalog.gd")
 const Field = preload("res://scripts/npc_utility/field_work.gd")
+const Pref = preload("res://scripts/npc_utility/preferences.gd")
 const Suburbs = preload("res://scripts/suburb_index.gd")
 const VSB: int = C.BARRICADE_MAX_STRENGTH[4]
 
@@ -48,6 +49,8 @@ static func defend(s, a: Dictionary, here: Dictionary, people: Array) -> bool:
 	var pressure := Field.street_danger(s, here, true)
 	var wall: int = s.barricade_strength(here)
 	var reserve := 10 if pressure or here.npc_ingress else (16 if wall < VSB else 24)
+	if builder and not pressure and not here.npc_ingress and not continuing:
+		reserve += 3 - Pref.level(s, a, Pref.Trait.DEFENCE)
 	var price: int = s.cost(a, "barricade")
 	var back := int(continuing and here.id != job.safe_site)
 	if s.ApSessions.funded(a, price, 0, back, reserve) and not losing(s, here, people, pressure):
@@ -85,8 +88,10 @@ static func maintain_entry(s, a: Dictionary, here: Dictionary) -> bool:
 	if not entry.npc_ingress or entry.ruin != 0 or s.scent_distance(here, entry) != 1: return false
 	if s.barricade_strength(entry) >= VSB or Field.street_danger(s, entry, s.behaviour_policy == s.BehaviourPolicy.REVISED) > 0: return false
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and (not s.can_barricade(entry) or here.id != a.home): return false
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and here.get("last_entry_trip", -9999) > s.minute - 15: return false
 	if not s.can_free_run_between(a, here, entry) or not s.can_free_run_between(a, entry, here): return false
 	if not AI.go(s, a, entry, "reinforce"): return false
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED: here.last_entry_trip = s.minute
 	# Use the normal return trip after the entry's own maintenance pass.
 	a.home = here.id
 	a.supply_goal = here.id

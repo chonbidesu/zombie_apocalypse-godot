@@ -40,7 +40,8 @@ var behaviour_policy := BehaviourPolicy.REVISED if ProjectSettings.get_setting(
    sessions.reset()
    for a in actors: a.erase("ap_session")
   behaviour_policy = value
-const SUBURB_EVENTS := ["last_secured", "last_breach", "last_repaired", "last_pipe_trip"]
+const SUBURB_EVENTS := ["last_secured", "last_breach", "last_repaired", "last_pipe_trip",
+ "last_generator_trip", "last_fuel_trip", "last_entry_trip"]
 const DAY_STEPS := 1440 * C.CLOCK_STEPS_PER_MINUTE
 const SAVE_PATH = "user://prototype-save.json"
 const DEFAULT_SEED = 4815
@@ -2403,6 +2404,7 @@ func load_from(path: String) -> String:
    if not b.has(key): return "Incomplete block."
   if b.id != i or b.x != i%loaded_width or b.y != int(i/loaded_width) or b.type not in C.BUILDINGS+C.OUTDOORS: return "Invalid block identity."
   if version >= 6 and not _valid_block_clock(b.get("last_simulated_step"),int(parsed.clock_step)): return "Invalid block clock."
+  if b.has("service_trips") and (version < 10 or not NpcPlanner.Field.valid_notices(b.service_trips,parsed)): return "Invalid service notices."
   # Sparse evidence only. A missing timestamp means no known event.
   for key in SUBURB_EVENTS:
    if not b.has(key): continue
@@ -2870,8 +2872,10 @@ func wanted_supply(a: Dictionary) -> String:
  if a.job in ["Private","Police Officer","Guard","Medic"] and item_kind(a,"pistol").is_empty() and item_kind(a,"shotgun").is_empty() and (not revised or has_skill(a,"pistol_training")): return "pistol"
  if a.job == "Firefighter" and item_kind(a,"fire_axe").is_empty(): return "fire_axe"
  if home_visible and AI.shelter_worker(self,a):
-  if not home.generator and item_kind(a,"portable_generator").is_empty(): return "portable_generator"
-  if (not powered(home) or home.fuel_until-minute < 360) and item_kind(a,"fuel_can").is_empty(): return "fuel_can"
+  if not home.generator and item_kind(a,"portable_generator").is_empty():
+   if not revised or not NpcPlanner.Supplies.staffed(self,a,home,"portable_generator"): return "portable_generator"
+  if (not powered(home) or home.fuel_until-minute < 360) and item_kind(a,"fuel_can").is_empty():
+   if not revised or not NpcPlanner.Supplies.staffed(self,a,home,"fuel_can"): return "fuel_can"
  var armed = a.inventory.any(func(item): return C.ITEMS[item.kind].has("damage") and not C.ITEMS[item.kind].get("fragile",false))
  if not armed:
   return "crowbar" if a.job == "Engineer" else "baseball_bat"

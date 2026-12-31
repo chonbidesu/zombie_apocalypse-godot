@@ -3,6 +3,7 @@ extends RefCounted
 const Catalog = preload("res://scripts/catalog.gd")
 const AI = preload("res://scripts/npc_ai.gd")
 const Aid = preload("res://scripts/npc_utility/first_aid.gd")
+const Pref = preload("res://scripts/npc_utility/preferences.gd")
 const Desire = preload("res://scripts/npc_utility/desire.gd")
 const Memory = preload("res://scripts/npc_utility/location_memory.gd")
 const OBSERVED_ITEMS = [[], ["first_aid_kit"], ["pistol_clip", "shotgun_shell", "pistol", "shotgun"],
@@ -234,7 +235,7 @@ static func _stocked(s, a: Dictionary, kind: String) -> bool:
 		var count := 0
 		for item in a.inventory:
 			if item.kind == kind: count += 1
-		return count >= 2
+		return count >= 2 + int(Pref.level(s, a, Pref.Trait.STOCK) == 3)
 	return not s.item_kind(a, kind).is_empty()
 
 
@@ -248,6 +249,8 @@ static func syringes(a: Dictionary) -> int:
 static func syringe_target(s, a: Dictionary) -> int:
 	var low := clampi(maxi(s.syringe_minimum, s.syringe_desired_min), 0, Catalog.INVENTORY_ITEM_LIMIT)
 	var high := clampi(s.syringe_desired_max, low, Catalog.INVENTORY_ITEM_LIMIT)
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and a.id:
+		return low + roundi((high - low) * Pref.level(s, a, Pref.Trait.STOCK) / 3.0)
 	return low + posmod(a.id + s.world_seed, high - low + 1)
 
 
@@ -462,7 +465,27 @@ func _plan_search(s, a: Dictionary, here: Dictionary, site: Dictionary, home: Di
 	return ""
 
 
+const POWER_TRIPS := {"portable_generator":"last_generator_trip", "fuel_can":"last_fuel_trip"}
+
+
+static func staffed(s, a: Dictionary, home: Dictionary, kind: String) -> bool:
+	return a.inside and s.current_block(a).id == home.id and home.get(POWER_TRIPS[kind], -9999) > s.minute - 45
+
+
 func run_trip(s, a: Dictionary, here: Dictionary) -> bool:
+	# Announce only a real search or departure from the shared room.
+	# A worker continuing the trip never renews their own notice.
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and a.inside and here.id == a.home \
+			and a.supply_kind in POWER_TRIPS and not a.has("ap_session"):
+		var kind: String = a.supply_kind
+		var started := _run_trip(s, a, here)
+		if started and a.supply_kind == kind and a.last_action in ["leave", "move", "search"]:
+			here[POWER_TRIPS[kind]] = s.minute
+		return started
+	return _run_trip(s, a, here)
+
+
+func _run_trip(s, a: Dictionary, here: Dictionary) -> bool:
 	if a.supply_goal < 0:
 		return false
 	var home: Dictionary = s.blocks[a.home]

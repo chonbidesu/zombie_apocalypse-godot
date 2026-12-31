@@ -1,4 +1,6 @@
-# NPC behaviour baseline · B0 through B9
+# NPC behaviour baseline · B0 through B10
+
+[B10 preferences and local coordination](#b10-measurements) · 31 December 2026
 
 [B9 paired campaigns and scheduling audit](#b9-measurements) · [Survivor follow-up](#b9-follow-up) · [Strategic-only study](#b9-strategic-only-campaigns) · 30 December 2026
 
@@ -1140,3 +1142,42 @@ node godot/tools/verify_npc_strategic.mjs --balance @trials
 ```
 
 The [archive](../reports/npc-behaviour-b9-balance-summary.csv) covers 92 starts, including 24 partial observations and 68 terminal save checks. The 16 final runs all verified their saves. No human fist attack or injection of a dedicated zombie was recorded across 682,489 final human attacks and 1,602 completed returns. See [performance and regression evidence](world-simulation-baseline.md#b9-strategic-balance-follow-up).
+
+## B10 measurements
+
+31 December 2026. [Decisions](npc-behaviour-design.md#b10-preferences-and-local-coordination) · [Paired observations](../reports/npc-behaviour-b10-campaigns.jsonl) · [Opportunities](../reports/npc-behaviour-b10-opportunities.jsonl) · [CPU](world-simulation-baseline.md#b10-measurements) · [Regression](../reports/npc-behaviour-b10-regression.jsonl)
+
+Replayed B9 at `1e05173` and B10 under REVISED on generated Medium 30×20 maps, seeds 4815 and 307, stationary Private, seven days, 90 human and 90 zombie NPCs per start. Each column sums two campaigns. Counts are cumulative except held safehouses, which use the day-seven census. All eight saves reloaded. The [verifier](../tools/verify_npc_behaviour_b10.mjs) checked matching opening RNG, population, elapsed actor time, AP and XP accounting over 64 observations. No changes to starting conditions or release settings.
+
+| Measure | LEGACY B9 → B10 | HYBRID B9 → B10 |
+| --- | ---: | ---: |
+| Human deaths | 3 → 4 | 0 → 2 |
+| Held safehouses | 84 → 85 | 73 → 84 |
+| Gifts | 104 → 134 | 92 → 133 |
+| Care for other human NPCs | 141 → 171 | 135 → 129 |
+| Human searches | 19,119 → 20,681 | 19,453 → 19,345 |
+| Generator trips | 170 → 159 | 58 → 55 |
+| Fuel trips | 22 → 36 | 9 → 6 |
+| Service departures | 115 → 100 | 105 → 106 |
+| Empty service arrivals / arrivals | 88/94 → 77/82 | 77/85 → 71/75 |
+| Human AP spent | 80,695 → 84,799 | 65,508 → 70,051 |
+| Human sessions | 5,235 → 5,634 | 4,306 → 4,554 |
+| Human XP | 13,653 → 13,999 | 10,099 → 10,545 |
+| Human XP per AP | 0.1692 → 0.1651 | 0.1542 → 0.1505 |
+| Human skills bought | 74 → 71 | 44 → 49 |
+
+Sharing increased and both modes held more refuges. XP rose with spending, while XP efficiency declined. LEGACY losses changed from 3 to 1 on 4815 and 0 to 3 on 307. HYBRID lost one survivor per map. No week saw an injection or return. Fewer empty arrivals came with fewer total arrivals and a slightly higher empty fraction. Generator departures fell, but overall LEGACY search volume rose. These totals do not identify duplicate trips or isolate the effect of one preference.
+
+The [focused tests](../tests/npc_preferences_test.gd) check all four levels of each preference among 256 same-occupation identities, save and ownership continuity, the RNG stream, strike counts, elective exposure, Whack n' FAK, paid gifts, dispatch expiry and invalid saves. In LEGACY, ACTIVE, NEIGHBOURHOOD and STRATEGIC two technicians left once for one visible patient and twice for two different patients. Each treatment used a real sample and injection. Distant cases recorded no detailed turns. The 210 ORIGINAL opportunity records matched B0 after removing the later kit shortage counter. All 42 ACTIVE cases matched LEGACY in the 210 REVISED trials.
+
+**Reproduction.** Use the [Windows setup](world-simulation-baseline.md#reproduction) for each revision. Pass the following cases to [the campaign runner](../tools/world_simulation_campaign.ps1) in each checkout. Keep the two summary paths. Repeat the [opportunity commands](#controls-and-replication) on B10. Run the verifier without arguments to check the published archive or with the four files to repeat the full accounting and refresh the two behaviour reports.
+
+```powershell
+$cases = foreach ($mode in 'LEGACY','HYBRID') {
+    foreach ($seed in 4815,307) { "$mode $seed random medium 7" }
+}
+./godot/tools/world_simulation_campaign.ps1 -GodotPath $engine -Workers 4 -BehaviourDiagnostics -BehaviourPolicy REVISED -Cases $cases
+node godot/tools/verify_npc_behaviour_b10.mjs $b9 $b10 "$dir/ORIGINAL.log" "$dir/REVISED.log"
+```
+
+Short paired weeks cannot establish long-term viability or benefits to a moving player. Unobserved trips from other rooms can overlap and stale notices can delay replacement. Leave the independent holdouts, longer player intervention studies and rendered timing for later work.
