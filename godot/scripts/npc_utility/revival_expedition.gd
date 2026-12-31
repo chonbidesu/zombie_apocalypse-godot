@@ -12,6 +12,24 @@ static func active(a: Dictionary) -> bool:
 	return a.has("ap_session") and a.ap_session.primary in ["service", "recover"]
 
 
+# Random districts lack Malton's advertised meeting places. Residents can
+# agree on a churchyard from public geography without knowing who is there.
+static func meeting(s, a: Dictionary) -> int:
+	if s.world_mode != "random" or not a.get("npc_known_markers", []).is_empty(): return -1
+	var home: Dictionary = s.blocks[a.home]
+	var centre := Vector2i(home.x / 10,home.y / 10) * 10 + Vector2i(4,4)
+	var best := -1
+	var distance := 100
+	for id in s.district_services.get(s.neighbourhood_key(home.x,home.y), []):
+		var b: Dictionary = s.blocks[id]
+		if b.type not in ["church","cemetery","cathedral"]: continue
+		var d := centre.distance_squared_to(Vector2i(b.x,b.y))
+		if d < distance:
+			best = id
+			distance = d
+	return best
+
+
 static func _entrance(s, site: Dictionary) -> bool:
 	return s.is_building(site) and site.fort.is_empty() and site.ruin == 0 and site.barricade <= 4
 
@@ -33,7 +51,8 @@ static func _crowded(s, site: Dictionary) -> bool:
 
 
 # Only use visible behaviour, current samples and the worker's own injuries.
-# A queue alone isn't an attack. A large unscreened crowd is too risky.
+# A queue alone isn't an attack. Treat overt aggression or evidence
+# of dedicated zombies in a large crowd as a reason to pull back.
 static func _survey(s, site: Dictionary) -> Dictionary:
 	var count := 0
 	var risk := 0
@@ -45,7 +64,7 @@ static func _survey(s, site: Dictionary) -> Dictionary:
 			risk += 2
 		if z.tagged_until <= s.minute or s.dna_human_training(z): demand += 1
 		else: risk += 1
-	if count > MAX_QUEUE: risk += 2
+	if count > MAX_QUEUE and risk: risk += 2
 	return {"count":count, "risk":risk, "demand":demand}
 
 
@@ -103,12 +122,13 @@ static func valid(records: Variant, city: Dictionary) -> bool:
 
 
 static func depart(s, a: Dictionary, here: Dictionary) -> bool:
-	if not a.inside or a.ap < Field.RESERVE + 7 or a.hp < 40 or a.infected or a.prefers_undead: return false
-	if not s.has_skill(a, "lab_experience") or not s.has_skill(a, "necro_employment"): return false
+	if not a.inside or a.ap < Field.RESERVE + 7 or a.hp < 30 or a.infected or a.prefers_undead: return false
+	if not s.has_skill(a, "necro_employment"): return false
 	if a.has("ap_session") or a.has("field_site") or a.supply_goal >= 0 or not s.sessions.can_depart(): return false
 	if s.world_events.event_for(a.id) != null or not _entrance(s, here): return false
 	var stock := Supplies.syringes(a)
-	if not stock or s.item_kind(a, "dna_extractor").is_empty() or _crowded(s, here): return false
+	var sampling: bool = not s.has_skill(a,"lab_experience") or not stock
+	if s.item_kind(a, "dna_extractor").is_empty() or _crowded(s, here): return false
 	for other in s.occupants(here, true):
 		if not other.human and not other.down: return false
 	s.observe_npc_landmarks(a)
@@ -118,8 +138,11 @@ static func depart(s, a: Dictionary, here: Dictionary) -> bool:
 	var back := 0
 	var street := a.duplicate()
 	street.inside = false
-	var price: int = s.cost(street, "extract") + s.cost(street, "revive")
-	for id: int in a.get("npc_known_markers", []):
+	var price: int = s.cost(street, "extract") + (0 if sampling else s.cost(street, "revive"))
+	var fallback := meeting(s,a)
+	if sampling and fallback < 0: return false
+	var leads: Array = [fallback] if fallback >= 0 else a.get("npc_known_markers", [])
+	for id: int in leads:
 		if id < 0 or id >= s.blocks.size() or (a.avoid_site == id and a.avoid_until > s.minute): continue
 		var site: Dictionary = s.blocks[id]
 		var distance: int = s.scent_distance(a, site)
@@ -127,7 +150,9 @@ static func depart(s, a: Dictionary, here: Dictionary) -> bool:
 		if distance <= 1 or distance > RANGE: continue
 		var note: Dictionary = a.get("service_memory", {}).get(str(id), {})
 		var age: int = s.minute - note.at if note.get("at", -1) >= 0 else 1440
-		if note.get("blocked", false) or age < RETRY: continue
+		if id == fallback:
+			if not note.is_empty() and age < (1440 if sampling else (720 if note.blocked else RETRY)): continue
+		elif note.get("blocked", false) or age < RETRY: continue
 		var out := _path(s, here.id, id)
 		var home := _path(s, id, here.id)
 		if out.is_empty() or home.is_empty():
@@ -169,6 +194,12 @@ static func _walk(s, a: Dictionary, path: PackedInt64Array, allow_queue: bool) -
 static func _treat(s, a: Dictionary, here: Dictionary, back: int) -> bool:
 	var job: Dictionary = a.ap_session
 	var people: Array = s.occupants(here, false)
+	# A freshly standing patient can still be infected. Use a real kit
+	# while in reach, before scanning the next person in line.
+	if not s.item_kind(a,"first_aid_kit").is_empty():
+		for t in people:
+			if not t.human or t.down or not t.infected: continue
+			if s.ApSessions.funded(a,s.cost(a,"heal",t.id),0,back,Field.RESERVE) and s._try(a,"heal",t.id): return true
 	# Current DNA is stronger evidence than another untested lead. Recheck
 	# compartment, standing state, sample, price and resolver after every action.
 	for command in ["revive", "extract"]:
@@ -178,7 +209,7 @@ static func _treat(s, a: Dictionary, here: Dictionary, back: int) -> bool:
 			if command == "extract" and z.tagged_until > s.minute: continue
 			if not s.reason(a, command, z.id).is_empty(): continue
 			var price: int = s.cost(a, command, z.id)
-			if command == "extract": price += s.cost(a, "revive")
+			if command == "extract" and s.has_skill(a,"lab_experience") and Supplies.syringes(a): price += s.cost(a, "revive")
 			if not s.ApSessions.funded(a, price, 0, back, Field.RESERVE): continue
 			if not s.npc_in_detail(a) and job.remaining < back + int(command == "extract"): continue
 			s.sessions.plan(s, a, "service", here.id, "revive", job.safe_site, price, 0, back, Field.RESERVE, z.id)
@@ -199,7 +230,11 @@ static func resume(s, a: Dictionary, here: Dictionary) -> bool:
 	var hurt: bool = a.hp < job.departure_hp or a.infected or a.grasped_by >= 0
 	var supplied: bool = Supplies.syringes(a) > 0 and s.has_skill(a, "lab_experience")
 	var safe: bool = not hurt and supplied and (not s.npc_site_visible(a, home) or (_entrance(s, home) and not _crowded(s, home)))
-	if seen and not site.revive_point:
+	var fallback: bool = site.id == meeting(s,a)
+	if fallback and not supplied:
+		safe = not hurt and not s.item_kind(a, "dna_extractor").is_empty() \
+			and (not s.npc_site_visible(a,home) or (_entrance(s,home) and not _crowded(s,home)))
+	if seen and not site.revive_point and not fallback:
 		s.observe_npc_landmarks(a)
 		_note(s, a, site.id, 0, 0, true)
 	elif at_marker:

@@ -31,17 +31,28 @@ static func care(s, a: Dictionary, here: Dictionary, people: Array) -> bool:
 	return false
 
 
-# Look at streets only, including the shelter doorstep. A second standing
-# zombie anywhere in sight vetoes the outing, irrespective of private intent.
+# Keep fights off service queues. A lone opponent on the doorstep can
+# still be engaged from cover when a different street is occupied.
 static func _isolated(s, a: Dictionary) -> Dictionary:
 	var lone: Dictionary = {}
+	var home: int = a.ap_session.safe_site if active(a) else s.current_block(a).id
+	var doorstep: Dictionary = {}
+	var count := 0
+	var meeting := -2
 	for site in s.npc_local_sites(a):
 		for id in s.spatial.get(site.id, []):
 			var z: Dictionary = s.actors[id]
 			if z.inside or z.human or z.down or z.dormant: continue
-			if not lone.is_empty() or marked(a, site): return {}
+			if meeting == -2: meeting = s.Revival.meeting(s,a)
+			if marked(a,site) or s.dna_human_training(z) or site.id == meeting:
+				if site.id == home: return {}
+				continue
+			count += 1
+			if site.id == home:
+				if not doorstep.is_empty(): return {}
+				doorstep = z
 			lone = z
-	return lone
+	return lone if count <= 1 else doorstep
 
 
 # After urgent work, prepare for the street without assuming a target's
@@ -58,11 +69,15 @@ static func quiet(s, a: Dictionary, here: Dictionary) -> bool:
 			# Don't spend the stock on an XP outing while a patient needs it.
 			ready = false
 	var best := AI.best_weapon(s, a, {})
+	if s.has_skill(a,"axe_proficiency") and s.item_kind(a,"fire_axe").is_empty() and s.search_tables.get(here.type,{}).has("fire_axe"):
+		if s.npc_planner.supplies.combat_trip(s,a,here,best,false): return true
 	if not best.is_empty():
 		if a.equipped != best.uid: return s._try(a, "equip", -1, {"uid":best.uid})
 		var def: Dictionary = C.ITEMS[best.kind]
 		if def.has("capacity") and best.ammo + def.reload_amount <= def.capacity and s._try(a, "reload"): return true
 	var effective := AI.expedition_weapon(s, a, best)
+	# Behind a holding wall, let the strongest weapons take the risk.
+	if effective and here.barricade and not _worth_exposing(s,a,best): ready = false
 	if effective and ready:
 		var z := _isolated(s, a)
 		if not z.is_empty():
@@ -70,6 +85,11 @@ static func quiet(s, a: Dictionary, here: Dictionary) -> bool:
 			if s.whack_n_fak and Aid.spare_for_xp(s, a) and (provider or Aid.visible_patient(s, a).is_empty()): phase = "whack"
 			if _depart(s, a, here, z, phase): return true
 	return s.npc_planner.supplies.combat_trip(s, a, here, best, effective)
+
+
+static func _worth_exposing(s, a: Dictionary, weapon: Dictionary) -> bool:
+	var stats: Dictionary = s.attack_stats(a, {}, "attack", weapon)
+	return stats.hit * stats.damage >= 70.0
 
 
 static func _clear_streets(s, a: Dictionary) -> bool:

@@ -7,7 +7,11 @@ param(
     [switch]$BehaviourDiagnostics,
     [switch]$DisableWhack,
     [switch]$Holdout,
-    [ValidateSet('ORIGINAL','REVISED')][string]$BehaviourPolicy = 'ORIGINAL'
+    [ValidateSet('ORIGINAL','REVISED')][string]$BehaviourPolicy = 'ORIGINAL',
+    [ValidateSet('control','labs','cold','xp','skills')][string]$CollapseStudy,
+    [switch]$StrategicOnly,
+    [switch]$StopOnCollapse,
+    [ValidateRange(100,5000)][int]$FullReleaseXP = 100
 )
 $ErrorActionPreference = 'Stop'
 $engine = (Resolve-Path -LiteralPath $GodotPath).Path
@@ -31,6 +35,15 @@ if (!$Cases) {
     }
 }
 $scriptName = if ($BehaviourDiagnostics) { 'npc_behaviour_diagnostic' } elseif ($SurvivorDiagnostics) { 'survivor_diagnostic' } else { 'world_simulation_campaign' }
+if ($CollapseStudy) { $scriptName = 'npc_collapse_study' }
+if ($StopOnCollapse -and !$StrategicOnly) { throw 'Early stop requires -StrategicOnly.' }
+if ($FullReleaseXP -ne 100 -and (!$StrategicOnly -or $CollapseStudy -ne 'skills')) { throw 'Release experiments require -StrategicOnly -CollapseStudy skills.' }
+if ($StrategicOnly) {
+    if (!$CollapseStudy -or $Holdout -or ($Cases -match '^LEGACY ')) {
+        throw 'Use -StrategicOnly with -CollapseStudy and explicit HYBRID cases.'
+    }
+    $scriptName = 'npc_strategic_study'
+}
 $batch = 'campaign_' + [guid]::NewGuid().ToString('N')
 $results = Join-Path $project ".runtime/$batch.jsonl"
 Write-Output "Results in $results"
@@ -50,12 +63,20 @@ $files = 0..($Cases.Count-1) | ForEach-Object -ThrottleLimit $Workers -Parallel 
     $info.Environment['APPDATA'] = $dir
     $info.Environment['LOCALAPPDATA'] = Join-Path $dir 'local'
     if ($using:DisableWhack) { $info.Environment['NPC_DISABLE_WHACK'] = '1' }
+    if ($using:CollapseStudy) { $info.Environment['NPC_COLLAPSE_STUDY'] = $using:CollapseStudy }
+    if ($using:StopOnCollapse) { $info.Environment['NPC_STOP_ON_COLLAPSE'] = '1' }
+    $info.Environment['NPC_FULL_RELEASE_XP'] = [string]$using:FullReleaseXP
     $info.Arguments = "--headless --audio-driver Dummy --log-file .runtime/$id/engine.log --script res://tests/$using:scriptName.gd -- $case $id $using:BehaviourPolicy"
     $process = [Diagnostics.Process]::Start($info)
     $process.WaitForExit()
     $path = Join-Path $dir 'daily.jsonl'
+    $days = [int]$case.Split(' ')[4]
+    if ($using:StopOnCollapse -and (Test-Path $path)) {
+        $last = Get-Content $path -Tail 1 | ConvertFrom-Json
+        if ($last.collapsed -and $last.save_sha256 -and $last.day -lt $days) { $days = $last.day }
+    }
     if ($process.ExitCode -ne 0 -or (Select-String -Path "$dir/engine.log" -Pattern 'SCRIPT ERROR|^ERROR:') -or
-        !(Test-Path $path) -or (Get-Content $path).Count -ne 1 + [int]$case.Split(' ')[4]) {
+        !(Test-Path $path) -or (Get-Content $path).Count -ne 1 + $days) {
         throw "Campaign failed for $case, see $dir"
     }
     Write-Host "Verified $case"

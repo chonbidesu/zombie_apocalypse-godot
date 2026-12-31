@@ -58,7 +58,10 @@ func _pipe(mode: String) -> void:
 		var a: Dictionary = s.actors[1]
 		a.next_trip = s.minute
 		_start(s, mode)
-		s.advance(360)
+		# Inspect the actual placement before another supply trip can start.
+		for minute in 360:
+			s.advance(1)
+			if home.barricade: break
 		_audit(s, mode)
 		_check(s.commands.has("search"), mode + " seeks hardware on a quiet street")
 		searches += s.commands.get("search", 0)

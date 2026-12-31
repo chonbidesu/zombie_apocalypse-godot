@@ -121,6 +121,10 @@ func create_city() -> City:
 	return City.new()
 
 
+func create_reload_city() -> Cohort.Sim:
+	return Cohort.Sim.new()
+
+
 func _initialize() -> void:
 	var args := OS.get_cmdline_user_args()
 	if args.size() not in [6, 7] or args[0] not in ["LEGACY", "HYBRID"] or not args[1].is_valid_int() \
@@ -159,12 +163,12 @@ func _initialize() -> void:
 			"whack_n_fak":city.whack_n_fak,
 			"policy":Cohort.Sim.BehaviourPolicy.find_key(city.behaviour_policy),
 			"advance_us":elapsed if day else 0, "static_bytes":OS.get_static_memory_usage()})
-		if day == int(args[4]):
+		if day == int(args[4]) or row.get("collapsed", false):
 			var path := "user://campaign.json"
 			if city.save_to(path) != OK: return _fail("Save failed")
 			row.save_bytes = FileAccess.open(path, FileAccess.READ).get_length()
 			row.save_sha256 = FileAccess.get_sha256(path)
-			var loaded := Cohort.Sim.new()
+			var loaded := create_reload_city()
 			loaded.whack_n_fak = city.whack_n_fak
 			loaded.behaviour_policy = city.behaviour_policy
 			loaded.configure_simulation_levels(mode)
@@ -179,6 +183,7 @@ func _initialize() -> void:
 				return _fail("Round trip failed " + error)
 		output.store_line(JSON.stringify(row))
 		output.flush()
+		if row.get("collapsed", false): break
 	output.close()
 	quit(0)
 

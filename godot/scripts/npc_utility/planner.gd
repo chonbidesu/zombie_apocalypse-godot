@@ -1,6 +1,7 @@
 extends RefCounted
 
 const AI = preload("res://scripts/npc_ai.gd")
+const Hunt = preload("res://scripts/npc_utility/zombie_session.gd")
 const Shelter = preload("res://scripts/shelter_work.gd")
 const Revival = preload("res://scripts/npc_utility/revival_expedition.gd")
 const Field = preload("res://scripts/npc_utility/field_work.gd")
@@ -76,8 +77,9 @@ func _turn(s, a: Dictionary) -> int:
 	if a.has("ap_session") and s.behaviour_policy == s.BehaviourPolicy.REVISED: s.sessions.begin(s, a)
 	var player: Dictionary = s.player()
 	if s.hostile_survivor(a) and not player.down and s.nearby(a,player):
+		if s.behaviour_policy == s.BehaviourPolicy.REVISED and AI.equip_best(s,a,player): return 0
 		if s.weapon_for_action(a).get("kind","") != "newspaper" and s._try(a,"attack",player.id): return 0
-		if s._try(a,"reload") or s._try(a,"attack",player.id,{"unarmed":true}): return 0
+		if s._try(a,"reload") or (s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and s._try(a,"attack",player.id,{"unarmed":true})): return 0
 	if s.npc_local_awareness: s.observe_npc_landmarks(a)
 	s._maybe_speak(a)
 	_context = prepared
@@ -324,6 +326,7 @@ static func _clinician(s, a: Dictionary) -> bool:
 
 
 func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -> int:
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and a.infected and s._try(a,"heal",a.id): return 0
 	if Revival.active(a) and Revival.resume(s, a, here): return 0
 	if Combat.active(a) and Combat.resume(s, a, here): return 0
 	if a.prefers_undead and AI.return_to_undeath(s, a):
@@ -377,6 +380,7 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 	# Contact, triage and urgent retreat above can still interrupt it.
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not emergency and enemies == 0:
 		if a.inside and Shelter.defend(s, a, here, present): return 0
+		if not a.inside and Shelter.patrol(s,a,here): return 0
 		if not a.inside and Shelter.reclaim(s, a, here): return 0
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not emergency and enemies == 0 and danger < 0.55:
 		if s.sessions.resume_trip(s, a, here): return 0
@@ -428,6 +432,7 @@ func _human(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -
 		if _respond_to_call(s, a, here, enemies, outside): return 0
 		if s.behaviour_policy == s.BehaviourPolicy.REVISED and a.inside and outside == 0:
 			if Shelter.reclaim(s, a, here): return 0
+			if Shelter.patrol(s,a,here): return 0
 			if allies == 1 and AI.join_refuge(s, a, here): return 0
 		elif s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and a.inside and a.ap >= 20 and a.supply_goal < 0 and here.id == a.home and here.npc_entry >= 0 and s.has_skill(a, "construction"):
 			var entry: Dictionary = s.blocks[here.npc_entry]
@@ -592,6 +597,7 @@ func _ready_weapon(s, a: Dictionary) -> void:
 	var best_value: float = 0.0
 	var best: Dictionary = {}
 	for item in a.inventory:
+		if s.behaviour_policy == s.BehaviourPolicy.REVISED and not AI.usable_weapon(a, item): continue
 		var def: Dictionary = Catalog.ITEMS[item.kind]
 		if not def.has("damage") or def.get("fragile", false) or def.get("single_use", false): continue
 		var stats: Dictionary = s.attack_stats(a, {}, "attack", item)
@@ -748,7 +754,7 @@ func service_target(s, a: Dictionary) -> Dictionary:
 	var distance: int = 7
 	var sites: Array = s.npc_local_sites(a) if s.npc_local_awareness else s.revive_site_ids().map(func(id): return s.blocks[id])
 	for site: Dictionary in sites:
-		if not site.revive_point: continue
+		if not site.revive_point and (s.behaviour_policy != s.BehaviourPolicy.REVISED or site.id != Revival.meeting(s,a)): continue
 		var d: int = s.scent_distance(a, site)
 		if s.npc_local_awareness and d > 1: continue
 		if d >= distance: continue
@@ -762,7 +768,8 @@ func service_target(s, a: Dictionary) -> Dictionary:
 
 
 func _seek_revival(s, a: Dictionary, here: Dictionary) -> int:
-	if a.ap < s.cost(a, "move"): return s.cost(a, "move")
+	var revised: bool = s.behaviour_policy == s.BehaviourPolicy.REVISED
+	if not revised and a.ap < s.cost(a, "move"): return s.cost(a, "move")
 	var best: Dictionary = {}
 	var rot: bool = s.has_skill(a, "brain_rot")
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not rot and here.revive_point and not a.inside:
@@ -779,8 +786,10 @@ func _seek_revival(s, a: Dictionary, here: Dictionary) -> int:
 			a.memory = best.id
 			a.memory_until = s.minute + 90
 	if best.is_empty():
+		if a.ap < s.cost(a, "move"): return s.cost(a, "move")
 		AI.seek_revival(s, a)
 	elif here.id != best.id:
+		if revised and a.ap < s.cost(a, "move"): return s.cost(a, "move")
 		if not AI.go(s, a, best, "treatment"):
 			a.avoid_site = best.id
 			a.avoid_until = s.minute + 90
@@ -788,6 +797,10 @@ func _seek_revival(s, a: Dictionary, here: Dictionary) -> int:
 	elif a.inside and not rot:
 		if not s._try(a, "leave"): _ground_exit(s, a)
 	elif rot and not a.inside:
+		if revised and Hunt.locked(s, a, here):
+			Hunt.abandon(s, a, here)
+			s._wander(a, true)
+			return 0
 		if not s._try(a, "enter"): s._try(a, "break")
 	return 0 if a.busy_until > s.now() else mini(50, int(a.ap) + 1)
 
@@ -853,6 +866,9 @@ func _local_revival_target(s, a: Dictionary, rot: bool) -> Dictionary:
 				score = value
 	if not best.is_empty(): return best
 	# Remembered landmarks are leads, not live reports about staff or power.
+	if not rot and s.behaviour_policy == s.BehaviourPolicy.REVISED:
+		var fallback := Revival.meeting(s,a)
+		if fallback >= 0 and fallback != avoid: return s.blocks[fallback]
 	var known: Array = a.get("npc_known_clinics", []).duplicate()
 	if not rot: known.append_array(a.get("npc_known_markers", []))
 	known.sort()
@@ -916,6 +932,7 @@ static func _outside_hostiles(s, site: Dictionary) -> int:
 
 
 func _zombie(s, a: Dictionary, here: Dictionary, present: Array, skill: String) -> int:
+	var revised: bool = s.behaviour_policy == s.BehaviourPolicy.REVISED
 	var pack: int = 1
 	var humans: int = 0
 	_focus.clear()
@@ -926,7 +943,7 @@ func _zombie(s, a: Dictionary, here: Dictionary, present: Array, skill: String) 
 			pack += 1
 			if other.grasp_target >= 0: _focus[other.grasp_target] = _focus.get(other.grasp_target, 0) + 1
 	if humans > 0:
-		if pack < 3 and a.ap <= 2 and not present.any(func(t): return t.human and not t.down and t.hp <= 12 and s.has_skill(a, "scent_fear")):
+		if not revised and pack < 3 and a.ap <= 2 and not present.any(func(t): return t.human and not t.down and t.hp <= 12 and s.has_skill(a, "scent_fear")):
 			return 8
 		for other in present:
 			if not other.human or other.down: continue
@@ -941,7 +958,8 @@ func _zombie(s, a: Dictionary, here: Dictionary, present: Array, skill: String) 
 				_offer(s, a, 0.96, "drag", other.id)
 		if pack < humans + 1 and AI.can_call(s, a, present):
 			var bellow: bool = s.has_skill(a, "bellow") and ((humans >= 25 and a.ap >= 10) or not s.has_skill(a, "feeding_groan"))
-			_offer(s, a, 0.97, "bellow" if bellow else "groan")
+			var call := Hunt.support_call(s, a, humans) if revised else ("bellow" if bellow else "groan")
+			if not call.is_empty(): _offer(s, a, 0.97, call)
 		if not _command.is_empty() and s._try(a, _command, _target, _data):
 			if _command in ["groan", "bellow"]: a.next_groan = s.minute + 180
 			return 0
@@ -949,7 +967,7 @@ func _zombie(s, a: Dictionary, here: Dictionary, present: Array, skill: String) 
 	if s.has_skill(a, "digestion") and a.hp <= s.max_hp(a) - 4:
 		for body in present:
 			if body.down: _offer(s, a, 0.40, "feed", body.id)
-	var prey: Dictionary = s.scent_trail_target(a)
+	var prey: Dictionary = Hunt.trail(s,a) if revised else s.scent_trail_target(a)
 	if not prey.is_empty():
 		a.memory = s.current_block(prey).id
 		a.memory_until = s.minute + 60
@@ -977,24 +995,39 @@ func _zombie(s, a: Dictionary, here: Dictionary, present: Array, skill: String) 
 			var strength: float = 0.85 if a.npc_signal == "groan" else (0.55 if a.npc_signal == "scent" else 0.72)
 			cue = strength * Desire.unit((a.memory_until - s.minute) / (45.0 if a.npc_signal == "scent" else 60.0))
 			hunt = Desire.hunt(cue, 0.0, false, s.scent_distance(a, goal), pack)
+	if revised and prey.is_empty() and not goal.is_empty() and s.npc_site_visible(a, goal) \
+			and (not Hunt.investigate(s, a, goal) or (a.inside and goal.id == here.id)):
+		Hunt.abandon(s, a, goal)
+		goal = {}
+		cue = 0.0
+		hunt = 0.0
 	var light: Dictionary = s.nearby_light(a)
+	if revised and not light.is_empty() and (not goal.is_empty() or not Hunt.investigate(s, a, light)):
+		light = {}
 	if not light.is_empty():
 		var attraction: float = Desire.hunt(0.0, 0.0, true, s.scent_distance(a, light), pack)
 		if attraction > hunt:
 			goal = light
 			cue = 0.50
 			hunt = attraction
+	if revised and goal.is_empty():
+		goal = Hunt.wall_lead(s, a, here)
+		if not goal.is_empty():
+			cue = 0.55
+			hunt = Desire.hunt(cue, 0.0, false, s.scent_distance(a, goal), pack)
 	if a.inside:
 		_offer(s, a, Desire.vandalize(1.0 if here.generator else 0.6, here.ransack_hits > 0), "destroy_generator" if here.generator else ("ruin" if here.ransack_hits >= 5 else "ransack"))
 		if goal.get("id", -1) == here.id and exit_for_prey: _offer(s, a, hunt, "leave")
 	else:
 		var wall: int = s.barricade_strength(here)
 		if wall > 0 and goal.get("id", -1) == here.id:
-			if pack < 3 and a.ap <= 2: return 10
+			if not revised and pack < 3 and a.ap <= 2: return 10
 			var stats: Dictionary = s.barricade_attack_stats(a, {"unarmed": true})
 			var work: float = wall / maxf(0.01, stats.hit * stats.structural / 100.0)
 			_offer(s, a, Desire.breach(cue, work, pack), "break", -1, {"unarmed": true})
-		elif wall == 0 and (goal.get("id", -1) == here.id or (s.has_skill(a, "memories") and s.doors_closed(here) and s.rng.randf() < 0.95) or (here.ruin < 3 and s.can_be_ransacked(here) and s.has_skill(a, "ransack"))):
+		elif wall == 0 and (not revised or goal.get("id", -1) == here.id or (goal.is_empty() and Hunt.investigate(s, a, here))) \
+				and (goal.get("id", -1) == here.id or (s.has_skill(a, "memories") and s.doors_closed(here) and s.rng.randf() < 0.95) \
+				or (here.ruin < 3 and s.can_be_ransacked(here) and s.has_skill(a, "ransack"))):
 			var local_cue: float = cue if goal.get("id", -1) == here.id else (0.9 if s.doors_closed(here) and s.has_skill(a, "memories") else 0.0)
 			_offer(s, a, maxf(0.16, Desire.breach(local_cue, 0.0, pack)), "enter")
 	var wander: float = Desire.wander(cue, 0.65)
@@ -1003,12 +1036,15 @@ func _zombie(s, a: Dictionary, here: Dictionary, present: Array, skill: String) 
 	if goal.is_empty() and _score <= wander and a.ap < 5:
 		return 5
 	if not goal.is_empty() and goal.id != here.id and hunt > maxf(_score, wander):
+		if revised and not Hunt.can_reach(s, a, goal): return Catalog.AP_CAP
 		if not prey.is_empty() or (goal.id == a.memory and s.minute <= a.memory_until):
 			if _pursue(s, a, goal): return 0
 		elif AI.go(s, a, goal, "hunt"): return 0
+		if revised: Hunt.abandon(s, a, goal)
 	if _score > wander and s._try(a, _command, _target, _data): return 0
 	if a.ap < s.cost(a, "move") and not a.inside: return s.cost(a, "move")
-	if a.inside and goal.get("id", -1) == here.id: a.memory = -1
+	if revised and a.inside: Hunt.abandon(s, a, here)
+	elif a.inside and goal.get("id", -1) == here.id: a.memory = -1
 	s._wander(a, true)
 	return 0
 

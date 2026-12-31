@@ -12,6 +12,7 @@ const NpcGate = preload("res://scripts/npc_utility/action_gate.gd")
 const NpcSchedule = preload("res://scripts/npc_utility/scheduler.gd")
 const Revival = preload("res://scripts/npc_utility/revival_expedition.gd")
 const ApSessions = preload("res://scripts/npc_utility/ap_session.gd")
+const ZombieSession = preload("res://scripts/npc_utility/zombie_session.gd")
 const NpcPlanner = preload("res://scripts/npc_utility/planner.gd")
 const PlanningBatch = preload("res://scripts/npc_utility/planning_batch.gd")
 const ManagedQueries = preload("res://scripts/npc_utility/managed_queries.gd")
@@ -78,6 +79,7 @@ var world_title: String = "Dulston"
 var world_config: Dictionary = {}
 var geography_source: Dictionary = {}
 var sites_by_type: Dictionary = {}
+var district_services := {}
 var mast_sites: Array = []
 var complex_bounds: Dictionary = {}
 
@@ -272,6 +274,7 @@ func _read_names() -> Dictionary:
 
 func rebuild_geography_index() -> void:
  sites_by_type.clear()
+ district_services.clear()
  mast_sites.clear()
  complex_bounds.clear()
  for b in blocks:
@@ -282,8 +285,33 @@ func rebuild_geography_index() -> void:
   if b.mast: mast_sites.append(b)
   if not sites_by_type.has(b.type): sites_by_type[b.type] = []
   sites_by_type[b.type].append(b)
+  # Public addresses only. No current access, occupants or hidden labs.
+  if b.type in ["hospital","church","cathedral","cemetery","factory","auto_repair","office","necrotech_lab"]:
+   var district := neighbourhood_key(b.x,b.y)
+   if not district_services.has(district): district_services[district] = []
+   district_services[district].append(b.id)
  navigation = AI.build_navigation(self)
  if simulation_levels != null: strategic.rebuild(self)
+
+# Consult only static addresses in the neighbourhood and adjacent districts.
+# Office and NecroTech addresses are deliberately indistinguishable here.
+func npc_addresses(a: Dictionary, kind: String, radius: int) -> Array[int]:
+ var ids: Array[int] = []
+ for y in range(maxi(0,a.y-radius)/10, mini(height-1,a.y+radius)/10+1):
+  for x in range(maxi(0,a.x-radius)/10, mini(width-1,a.x+radius)/10+1):
+   for id in district_services.get(neighbourhood_key(10*x,10*y),[]):
+    var site: Dictionary = blocks[id]
+    if scent_distance(a,site) > radius: continue
+    match kind:
+     "office":
+      if site.type not in ["office","necrotech_lab"]: continue
+     "hospital":
+      if site.type != "hospital": continue
+     "hardware":
+      if site.type not in ["auto_repair","factory"]: continue
+     _: continue
+    ids.append(id)
+ return ids
 
 func _start_geography(geography: Dictionary, occupation: String, config: Dictionary) -> void:
  width = int(geography.width)
@@ -1638,6 +1666,7 @@ func _dirty_planner_inputs(a: Dictionary, mirror: bool = true) -> void:
  if mirror and managed_queries.is_ready(): managed_queries.dirty(current_block(a),a.id)
 
 func die(a: Dictionary, penalty: int = 0) -> void:
+ a.erase("siege_observation")
  if a.has("ap_session"): sessions.finish(a)
  if not sleeping and (a.id == 0 or nearby(a,player())): sound_requested.emit("human_death" if a.human else "zombie_death")
  if a.human and a.id > 0:
@@ -2004,17 +2033,26 @@ func _collective_work() -> void:
   sessions.tick(self)
 
 func _try(a: Dictionary, command: String, target_id: int = -1, data: Dictionary = {}) -> bool:
+ if a.id and a.human and behaviour_policy == BehaviourPolicy.REVISED and command == "attack":
+  if data.get("unarmed",false) or not AI.usable_weapon(a,weapon_for_action(a,data)): return false
  if command == "break" and not a.human: data = {"unarmed":true}
  var ready_step = ceili(float(a.busy_until)*C.CLOCK_STEPS_PER_MINUTE-0.00001)
  var action_cost: int = cost(a,command,target_id,data)
+ # An infected survivor can wait for help. Only a self-cure clears the
+ # infection before damage. A downed patient has no standing HP yet.
+ if a.id and a.human and a.infected and not a.down and behaviour_policy == BehaviourPolicy.REVISED:
+  if action_cost >= a.hp and not (command == "heal" and target_id == a.id): return false
  if not NpcGate.can_act(a.ap,action_cost,clock_step,ready_step): return false
  var rejection = reason(a, command, target_id, data, false, action_cost)
  if not rejection.is_empty():
   if rejection == BRAIN_ROT_REVIVAL_BLOCKED: start_scent_trail(actors[target_id],a)
   return false
+ var pounding: bool = command == "break" and not a.human and not a.wants_revive and behaviour_policy == BehaviourPolicy.REVISED
+ var strength := barricade_strength(current_block(a)) if pounding else 0
  execute(a, command, target_id, data)
- if a.has("ap_session") and behaviour_policy == BehaviourPolicy.REVISED:
-  sessions.committed(self,a,command,action_cost)
+ if behaviour_policy == BehaviourPolicy.REVISED:
+  if pounding: ZombieSession.pounding(self,a,current_block(a),strength)
+  if a.has("ap_session") or strategic.resolving: sessions.committed(self,a,command,action_cost)
  metrics.npc_actions += 1
  return true
 
@@ -2342,6 +2380,13 @@ func load_from(path: String) -> String:
   if a.id != id: return "Invalid character identity."
   if a.has("ap_session") and (version < 10 or id == 0 or not ApSessions.valid(a.ap_session,parsed)):
    return "Invalid NPC session."
+  if a.has("siege_observation") and (version < 10 or id == 0 or not ZombieSession.valid(a.siege_observation,parsed)):
+   return "Invalid siege observation."
+  if a.has("patrol_day"):
+   var day = a.patrol_day
+   if id == 0 or typeof(day) not in [TYPE_FLOAT,TYPE_INT] or day != int(day) or day < 0 or day > int(parsed.minute)/1440:
+    return "Invalid patrol day."
+   a.patrol_day = int(day)
   if a.has("service_memory") and (version < 10 or id == 0 or not Revival.valid(a.service_memory,parsed)):
    return "Invalid service observations."
   if a.has("field_site"):
@@ -2773,7 +2818,7 @@ func supply_needed_by(a: Dictionary, kind: String) -> bool:
     if a.infected or has_skill(a,"diagnosis") or has_skill(a,"surgery"): return true
    "flak_jacket": return true
    "length_of_pipe": return not has_skill(a,"construction")
-   "fire_axe": return a.job == "Firefighter" or has_skill(a,"axe_proficiency")
+   "fire_axe": return true
    "pistol": return a.job in ["Private","Police Officer","Guard","Medic"] or has_skill(a,"firearms")
    "shotgun": return has_skill(a,"shotgun_training")
    "binoculars": return a.job == "Scout"
@@ -2819,9 +2864,10 @@ func wanted_supply(a: Dictionary) -> String:
  var home = blocks[a.home]
  var home_visible: bool = not npc_local_awareness or a.id == 0 or npc_site_visible(a, home)
  if item_kind(a,"toolbox").is_empty() and has_skill(a,"construction"): return "toolbox"
- if not item_kind(a,"pistol").is_empty() and item_kind(a,"pistol_clip").is_empty(): return "pistol_clip"
- if not item_kind(a,"shotgun").is_empty() and item_kind(a,"shotgun_shell").is_empty(): return "shotgun_shell"
- if a.job in ["Private","Police Officer","Guard","Medic"] and item_kind(a,"pistol").is_empty() and item_kind(a,"shotgun").is_empty(): return "pistol"
+ var revised: bool = behaviour_policy == BehaviourPolicy.REVISED and a.id != 0
+ if not item_kind(a,"pistol").is_empty() and item_kind(a,"pistol_clip").is_empty() and (not revised or has_skill(a,"pistol_training")): return "pistol_clip"
+ if not item_kind(a,"shotgun").is_empty() and item_kind(a,"shotgun_shell").is_empty() and (not revised or has_skill(a,"shotgun_training")): return "shotgun_shell"
+ if a.job in ["Private","Police Officer","Guard","Medic"] and item_kind(a,"pistol").is_empty() and item_kind(a,"shotgun").is_empty() and (not revised or has_skill(a,"pistol_training")): return "pistol"
  if a.job == "Firefighter" and item_kind(a,"fire_axe").is_empty(): return "fire_axe"
  if home_visible and AI.shelter_worker(self,a):
   if not home.generator and item_kind(a,"portable_generator").is_empty(): return "portable_generator"

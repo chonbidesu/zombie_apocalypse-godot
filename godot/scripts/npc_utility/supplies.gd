@@ -123,7 +123,7 @@ func choose_site(s, a: Dictionary, here: Dictionary, kind: String, threat: float
 	var max_distance: int = mini(9, maxi(0, (a.ap - TRIP_RESERVE - 3) / 2))
 	var avoid: int = a.avoid_site if a.avoid_until > s.minute else -1
 	var count: int = memory.shortlist(a.id, origin, channel, s.minute, max_distance, _ids, _scores, avoid)
-	var lab: bool = kind == "syringe" and s.behaviour_policy == s.BehaviourPolicy.REVISED
+	var lab: bool = kind in ["syringe","dna_extractor"] and s.behaviour_policy == s.BehaviourPolicy.REVISED
 	# The landmark list outlives detailed stock observations. A name alone
 	# reveals neither current lighting nor the state of the building.
 	var clinics: Array = a.get("npc_known_clinics", []) if lab else []
@@ -181,8 +181,9 @@ func choose_site(s, a: Dictionary, here: Dictionary, kind: String, threat: float
 		if value > best:
 			best = value
 			best_id = id
-	if best_id < 0 and max_distance >= 2 and not lab:
-		var known: Dictionary = _public_source(s, a, origin, kind, mini(max_distance, 6), avoid)
+	if max_distance >= 2 and not lab and (best_id < 0 or (s.behaviour_policy == s.BehaviourPolicy.REVISED and kind in ["first_aid_kit","fire_axe","toolbox"])):
+		if best_id >= 0 and s.blocks[best_id].type in ["hospital","auto_repair","factory","mall"]: return Vector2(best_id,best)
+		var known: Dictionary = _public_source(s, a, origin, kind, mini(max_distance, 8 if s.behaviour_policy == s.BehaviourPolicy.REVISED else 6), avoid)
 		if not known.is_empty():
 			var outward: PackedInt64Array = s.query_route(here.id, known.id)
 			var back: PackedInt64Array = s.query_route(known.id, a.home)
@@ -195,6 +196,14 @@ func choose_site(s, a: Dictionary, here: Dictionary, kind: String, threat: float
 static func _public_source(s, a: Dictionary, origin: Vector2i, kind: String, radius: int, avoid: int) -> Dictionary:
 	var best: Dictionary = {}
 	var distance: int = radius + 1
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and kind in ["fire_axe","first_aid_kit","toolbox"]:
+		for id in s.npc_addresses(a, "hospital" if kind == "first_aid_kit" else "hardware", radius):
+			var site: Dictionary = s.blocks[id]
+			var d: int = s.scent_distance(a, site)
+			if d <= 1 or d >= distance or id == avoid: continue
+			best = site
+			distance = d
+		if not best.is_empty(): return best
 	if s.npc_local_awareness: radius = mini(radius, 1)
 	# Public landmarks supply a lead about stock type. The NPC learns access and
 	# current search conditions when it reaches the building.
@@ -220,6 +229,7 @@ static func _walk(s, origin: int, goal: int) -> int:
 static func _stocked(s, a: Dictionary, kind: String) -> bool:
 	if kind == "syringe": return syringes(a) >= syringe_target(s, a)
 	if kind == Aid.KIT and Aid.trained(a): return Aid.kits(a) >= Aid.STOCK
+	if kind == Aid.KIT and s.behaviour_policy == s.BehaviourPolicy.REVISED: return Aid.kits(a) >= 2
 	if kind in ["pistol_clip", "shotgun_shell"]:
 		var count := 0
 		for item in a.inventory:
@@ -251,27 +261,60 @@ static func early_deadline(s, a: Dictionary) -> int:
 # Travel below the minimum. Once at a lab, work towards the personal target
 # even when the travel window is closed. Reuse the normal trip and AP limits.
 func lab_trip(s, a: Dictionary, here: Dictionary) -> bool:
-	if not a.inside or not s.has_skill(a, "lab_experience") or a.infected or a.hp < 30 or here.ruin != 0: return false
+	if not a.inside or not s.has_skill(a, "necro_employment") or a.infected or a.hp < 30 or here.ruin != 0: return false
 	if a.supply_goal >= 0 or a.has("ap_session") or not s.sessions.can_depart(): return false
 	var local: bool = here.type == "necrotech_lab"
 	var count := syringes(a)
-	if count >= syringe_target(s, a) or _hostile_street(s, here, true): return false
+	var scanner: bool = s.item_kind(a,"dna_extractor").is_empty()
+	if not scanner and (not s.has_skill(a, "lab_experience") or count >= syringe_target(s, a)): return false
+	if _hostile_street(s, here): return false
 	if local:
 		if here.id == a.avoid_site and a.avoid_until > s.minute: return false
-	elif count >= s.syringe_minimum or a.ap < 13 or s.minute < early_deadline(s, a) or here.barricade > 4:
+	elif (not scanner and count >= s.syringe_minimum) or a.ap < 13 or s.minute < early_deadline(s, a) or here.barricade > 4:
 		return false
 	if not s.acquisition_reason(a).is_empty() and cleanup_item(s, a, true).is_empty(): return false
 	var goal: int = here.id
 	if not local:
 		s.observe_npc_landmarks(a)
 		observe(s, a, here, 0)
-		goal = int(choose_site(s, a, here, "syringe", 0.0).x)
+		goal = int(choose_site(s, a, here, "dna_extractor" if scanner else "syringe", 0.0).x)
+		if goal < 0 and a.ap >= 30:
+			# Scout public office addresses in rotation. Labs look identical
+			# until within recognition range. Never inspect remote condition.
+			var offices: Array = s.npc_addresses(a,"office",8)
+			for i in offices.size():
+				var id: int = offices[(a.id + s.minute / 180 + i) % offices.size()]
+				if id in a.npc_known_clinics or (a.avoid_site == id and a.avoid_until > s.minute): continue
+				var office: Dictionary = s.blocks[id]
+				if s.npc_site_visible(a,office): continue
+				goal = id
+				break
 		if goal < 0:
 			a.next_trip = s.minute + 30 + int(a.id) % 20
 			return false
-	a.supply_kind = "syringe"
+	a.supply_kind = "dna_extractor" if scanner else "syringe"
 	a.supply_goal = goal
 	return run_trip(s, a, here)
+
+
+# Infection costs HP for every paid step. Do not reject the one supply
+# trip that can cure it. Prefer on-site treatment and never budget a find.
+func seek_cure(s, a: Dictionary, here: Dictionary) -> bool:
+	if not a.infected: return false
+	if s._try(a, "heal", a.id): return true
+	if not a.inside or a.hp <= 1 or a.ap <= TRIP_RESERVE or a.has("field_site"): return false
+	if a.supply_kind == Aid.KIT and a.supply_goal >= 0: return run_trip(s,a,here)
+	if not s.acquisition_reason(a).is_empty() and cleanup_item(s,a).is_empty(): return false
+	var goal: int = here.id
+	if here.type not in ["hospital","infirmary"] and s.item_search_chance(here,Aid.KIT,a) < 0.03:
+		if not s.sessions.can_depart() or here.barricade > 4 or _hostile_street(s,here): return false
+		observe(s,a,here,0)
+		goal = int(choose_site(s,a,here,Aid.KIT,0.0).x)
+		if goal < 0 or a.hp <= _walk(s,here.id,goal) + 4: return false
+	s.sessions.finish(a)
+	a.supply_kind = Aid.KIT
+	a.supply_goal = goal
+	return run_trip(s,a,here)
 
 
 # Compare the expected AP for one successful search with a guaranteed
@@ -331,16 +374,14 @@ func pipe_trip(s, a: Dictionary, here: Dictionary) -> bool:
 func combat_trip(s, a: Dictionary, here: Dictionary, best: Dictionary, effective: bool) -> bool:
 	if a.ap < 13 or here.id != a.home or (here.id == a.avoid_site and a.avoid_until > s.minute): return false
 	var wants := []
-	if Aid.trained(a) and not _stocked(s, a, Aid.KIT): wants.append(Aid.KIT)
+	if s.item_kind(a, "fire_axe").is_empty() and (not effective or s.has_skill(a,"axe_proficiency") or a.job in ["Private","Police Officer","Guard","Consumer","Scout","Firefighter"]):
+		wants.append("fire_axe")
+	if (Aid.trained(a) or effective or a.hp < 43) and not _stocked(s, a, Aid.KIT): wants.push_front(Aid.KIT)
 	if not best.is_empty() and Catalog.ITEMS[best.kind].has("capacity"):
 		var ammo: String = Catalog.ITEMS[best.kind].ammo_kind
 		if not _stocked(s, a, ammo): wants.append(ammo)
 	elif not effective:
-		for kind in ["pistol", "shotgun"]:
-			if not s.item_kind(a, kind).is_empty(): wants.append(Catalog.ITEMS[kind].ammo_kind)
-		if s.has_skill(a, "axe_proficiency"): wants.append("fire_axe")
-		wants.append("pistol")
-		if "fire_axe" not in wants: wants.append("fire_axe")
+		wants.append_array(["baseball_bat","crowbar"])
 	if wants.is_empty(): return pipe_trip(s, a, here)
 	if _hostile_street(s, here): return false
 	if not s.acquisition_reason(a).is_empty() and cleanup_item(s, a).is_empty(): return false
@@ -348,6 +389,7 @@ func combat_trip(s, a: Dictionary, here: Dictionary, best: Dictionary, effective
 		if _stocked(s, a, kind): continue
 		var store := store_for(s, a, here, kind)
 		if store.is_empty() and not s.search_tables.get(here.type, {}).has(kind): continue
+		if kind == Aid.KIT and here.type not in ["hospital","mall","infirmary"] and a.hp >= 43: continue
 		if s.item_search_chance(here, kind, a, store) <= 0: continue
 		a.supply_kind = kind
 		a.supply_goal = here.id
@@ -355,7 +397,7 @@ func combat_trip(s, a: Dictionary, here: Dictionary, best: Dictionary, effective
 	if not Aid.trained(a) and pipe_trip(s, a, here): return true
 	if s.minute < a.next_trip or here.barricade > 4 or a.ap < 18: return false
 	var normal: String = s.wanted_supply(a)
-	if normal in ["syringe", "first_aid_kit", "toolbox"]: return false
+	if normal in ["syringe", "toolbox"] and effective and a.hp >= 43: return false
 	observe(s, a, here, 0)
 	for kind in wants:
 		if _stocked(s, a, kind): continue
@@ -372,12 +414,16 @@ func _plan_search(s, a: Dictionary, here: Dictionary, site: Dictionary, home: Di
 	var old: Dictionary = a.get("ap_session", {})
 	var attempts: int = old.get("searches", 0) if old.get("goal") == site.id else 0
 	var found := _stocked(s, a, a.supply_kind)
-	if not found and attempts > 0 and a.supply_kind in ["pistol", "fire_axe", "baseball_bat", "crowbar"]:
+	if not found and attempts > 0 and a.supply_kind in ["pistol", "baseball_bat", "crowbar"]:
 		var weapon := AI.best_weapon(s, a, {})
 		found = AI.expedition_weapon(s, a, weapon)
 	var visible: bool = s.npc_site_visible(a, site)
-	var lab: bool = a.supply_kind == "syringe"
-	var blocked: bool = visible and (site.ruin >= 3 or _hostile_street(s, site, lab or a.supply_kind == "length_of_pipe") or (
+	var lab: bool = a.supply_kind in ["syringe","dna_extractor"]
+	# Repair a resource on the way to resupply if we can still afford the
+	# whole trip. Recheck the room for occupants after entering it.
+	var restore: bool = visible and site.ruin > 0 and s.has_skill(a,"construction") and not s.item_kind(a,"toolbox").is_empty() \
+		and not s.is_dark_building(site) and AI.clear_for_repair(s,a,site)
+	var blocked: bool = visible and ((site.ruin >= 3 and not restore) or _hostile_street(s, site, lab or a.supply_kind == "length_of_pipe") or (
 		site.barricade > 4 and not (a.inside and (site.id == here.id or s.can_free_run_between(a, here, site)))))
 	var out := _walk(s, here.id, site.id)
 	var back := _walk(s, site.id, home.id)
@@ -389,19 +435,22 @@ func _plan_search(s, a: Dictionary, here: Dictionary, site: Dictionary, home: Di
 	var reserve := back + (2 if back > 0 else 0)
 	var command := "search"
 	if lab:
-		if visible and (site.ruin != 0 or s.visible_type(site, a) != "necrotech_lab"): blocked = true
+		if visible and ((site.ruin != 0 and not restore) or s.visible_type(site, a) != "necrotech_lab"): blocked = true
 		if there and not blocked and not found:
 			for other in s.occupants(site, true):
 				if not other.human and not other.down: blocked = true
 			if s.acquisition_reason(a).is_empty():
-				command = lab_action(s, a, here, reserve)
+				if a.supply_kind == "syringe": command = lab_action(s, a, here, reserve)
 				if command.is_empty(): blocked = true
 	var price: int = s.cost(a, command) if there and not blocked else 1
+	if restore: price += s.repair_cost(site)
 	var exhausted: bool = attempts >= s.ApSessions.MAX_SEARCHES or old.get("free", 0) >= s.ApSessions.MAX_FREE
 	# Reserve the last invitations for withdrawal after a productive attempt.
 	# Running out of invitations is neither a failed lead nor a lack of AP.
 	var turn_back: bool = attempts > 0 and back > 0 and not s.npc_in_detail(a) and old.remaining < reserve
-	if not (found or blocked or exhausted or turn_back or a.infected or a.hp <= 22 or out < 0 or back < 0) \
+	var too_hurt: bool = a.hp <= 22 and a.supply_kind != Aid.KIT
+	if a.infected: too_hurt = a.supply_kind != Aid.KIT or a.hp <= travel + price
+	if not (found or blocked or exhausted or turn_back or too_hurt or out < 0 or back < 0) \
 			and s.ApSessions.funded(a, price, travel, reserve, TRIP_RESERVE):
 		s.sessions.plan(s, a, "supply", site.id, "return", home.id, price, travel, reserve, TRIP_RESERVE)
 		return command
@@ -420,6 +469,7 @@ func run_trip(s, a: Dictionary, here: Dictionary) -> bool:
 	var site: Dictionary = s.blocks[a.supply_goal]
 	var command := "search"
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED:
+		if s.has_skill(a,"necro_employment"): s.observe_npc_landmarks(a)
 		if not a.supply_kind.is_empty():
 			command = _plan_search(s, a, here, site, home)
 			site = s.blocks[a.supply_goal]
@@ -476,6 +526,10 @@ static func cleanup_item(s, a: Dictionary, lab := false) -> Dictionary:
 			# Spare durable tools can go. Extra doses and ammunition still
 			# have a use, as do loaded or equipped weapons.
 			if not s.npc_can_spare(a, item): continue
+			if Catalog.ITEMS[item.kind].get("damage", 0) > 0 and not Catalog.ITEMS[item.kind].has("capacity"):
+				if s.item_kind(a, item.kind).uid != item.uid: return item
+				if not s.supply_needed_by(a, item.kind) and not s.item_kind(a,"fire_axe").is_empty(): return item
+				continue
 			if item.kind not in ["toolbox", "dna_extractor", "radio", "binoculars", "flak_jacket"]:
 				if s.supply_needed_by(a, item.kind) or Catalog.ITEMS[item.kind].get("damage", 0) > 0: continue
 			return item

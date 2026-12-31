@@ -203,7 +203,9 @@ func known_labs() -> void:
 		check(depart == (condition in ["known", "ruined"]), condition + " use remembered lead only")
 		if not depart: continue
 		check(a.supply_goal == site.id and a.supply_kind == "syringe", condition + " selected known lab")
-		s.advance(50)
+		# Eight searches plus outward and return legs now take up to
+		# seventeen 3-minute follow-ups from a three-block departure.
+		s.advance(51)
 		check(s.commands.has("search") == (condition == "known"), condition + " recheck visible condition")
 		check(a.inside and s.current_block(a).id == a.home and not s.illegal, condition + " returned with reserve")
 

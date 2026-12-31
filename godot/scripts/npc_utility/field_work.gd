@@ -12,10 +12,10 @@ static func can_sample(s, a: Dictionary, z: Dictionary) -> bool:
 		and s.has_skill(a, "necro_employment") and not s.item_kind(a, "dna_extractor").is_empty()
 
 
-# Starting assistants can use the same short, observed sampling outing
+# Any trained scanner can use the same short, observed sampling outing
 # at every level. No route to a remembered marker or unseen patient.
 static func seek_sample(s, a: Dictionary, here: Dictionary) -> bool:
-	if not a.get("npc_necro_start", false) or "lab_experience" in a.human_skills: return false
+	if not s.has_skill(a,"necro_employment"): return false
 	if not a.inside or here.ruin != 0 or a.hp < 30 or a.infected or a.ap < RESERVE + 3: return false
 	if a.has("ap_session") or a.supply_goal >= 0 or not s.sessions.can_depart(): return false
 	if s.item_kind(a, "dna_extractor").is_empty(): return false
@@ -122,20 +122,35 @@ static func depart(s, a: Dictionary, site: Dictionary) -> bool:
 
 
 static func avoid_fight(s, a: Dictionary, here: Dictionary) -> bool:
-	if a.inside and a.job not in ["Doctor", "Medic"] and not s.has_skill(a, "necro_employment"): return false
+	# A fresh bite turns a protracted exchange into a losing fight. Spend
+	# the escape reserve while a route out is still possible.
+	if a.infected or a.hp <= 30:
+		if s._try(a, "heal", a.id): return true
+		if not a.inside: return withdraw(s,a,here)
+		# With a weapon and no safe exit, keep defending the room.
+		if AI.retreat(s,a,true): return true
 	for item in a.inventory:
+		if not AI.usable_weapon(a, item): continue
 		var definition: Dictionary = C.ITEMS[item.kind]
 		if definition.get("damage", 0) <= 0 or definition.get("fragile", false): continue
-		if definition.has("capacity") and item.ammo == 0: continue
+		if definition.has("capacity") and item.ammo == 0 and (a.ap < 2 or s.item_kind(a,definition.ammo_kind).is_empty()): continue
 		return false
-	if a.infected and s._try(a, "heal", a.id): return true
 	if not a.inside: return withdraw(s, a, here)
+	return escape_room(s, a, here)
+
+
+static func escape_room(s, a: Dictionary, here: Dictionary) -> bool:
 	# A breach is observable from inside. Don't turn around and re-enter on
 	# the next turn if ordinary navigation first puts us on this street.
 	if not AI.retreat(s, a, true):
 		# There may be no other building in sight. A legal ground exit onto
 		# a quiet neighbouring street is still better than punching.
 		if not _break_contact(s, a, here): return false
+		# The old home is now the known breach. Reassess entrances from
+		# the new street on the next invitation, even for a former resident.
+		a.supply_goal = -1
+		a.supply_kind = ""
+		s.sessions.finish(a)
 	a.avoid_site = here.id
 	a.avoid_until = s.minute + 150
 	if not a.inside: a.field_site = -1

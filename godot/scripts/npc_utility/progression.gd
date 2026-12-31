@@ -141,6 +141,20 @@ static func survivor_goal(s, a: Dictionary, weapon: String) -> String:
 	if "lab_experience" in owned and clinic: scores.necronet = 46 + 20 * int(marker)
 	if here.type == "mall": scores[_next_in(["shopping", "bargain_hunting"], owned, level)] = 69
 	if reliable: scores.headshot = 45
+	# Specialise first. Keep a path into the other professions even when
+	# the room already has a worker or the current weapon is exhausted.
+	var fighter: bool = gunner or a.job in ["Firefighter","Consumer","Scout"]
+	var axe: bool = not s.item_kind(a, "fire_axe").is_empty()
+	if "axe_proficiency" not in owned and axe:
+		scores[_next_in(AXE, owned, level)] = 108 if fighter else 73
+	if owned.size() >= 3:
+		scores.construction = maxi(scores.construction, 91)
+		scores.first_aid = maxi(scores.first_aid, 62)
+		scores.necro_employment = maxi(scores.necro_employment, 76)
+		scores.lab_experience = maxi(scores.lab_experience, 82)
+		scores.diagnosis = maxi(scores.diagnosis, 52)
+		if "axe_proficiency" not in owned and not axe: scores[_next_in(AXE, owned, level)] = 64
+		if gunner: scores[_next_in(PISTOL, owned, level)] = 75
 
 	var goal := ""
 	var affordable := ""

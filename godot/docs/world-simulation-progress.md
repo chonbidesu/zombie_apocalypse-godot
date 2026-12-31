@@ -2,7 +2,7 @@
 
 [Design and constraints](world-simulation-design.md) · [Benchmark baseline](world-simulation-baseline.md) · [Raw Stage 0 measurements](../reports/world-simulation-baseline.jsonl)
 
-**Phase II status · B8 balance follow-up measured.** [NPC progress](npc-behaviour-progress.md) · [Current assessment](npc-behaviour-baseline.md#why-distant-defence-still-fails) · [Earlier balance experiments](world-simulation-balance.md). REVISED is experimental. ORIGINAL retains the reference decisions. No default change is recommended.
+**Phase II status · B9 finalized.** [NPC progress](npc-behaviour-progress.md) · [Current assessment](npc-behaviour-baseline.md#b9-strategic-balance) · [Earlier balance experiments](world-simulation-balance.md). REVISED is experimental. ORIGINAL retains the reference decisions. Balance tuning is deferred.
 
 **Current status · Stage 10 validation complete.** The [comparison report](world-simulation-comparison.md) recommends retaining LEGACY. Balance, wake stalls and original v1/v2 save verification remain open. Both modes use the [deadline-aware clock](world-simulation-design.md#stage-9--deadline-aware-advancement) by default. Sleep still targets 32× with an optional 64× setting. LEGACY remains the default and runs utility AI citywide. HYBRID coordinates persistent world events across active utility AI, neighbourhood work and strategic suburb assessments. Every NPC remains indexed at a real block. Saves use v10 and load v1–v9. Suburb classifications remain internal diagnostics. The [starting XP](starting-xp-balance.md) and [staggered experience](experienced-city-balance.md) investigations remain separate from new-game settings and skill priorities.
 
@@ -242,6 +242,27 @@ Completed 27 December 2026.
 * [Shared REVISED decisions](npc-behaviour-design.md#b8-balance--survivor-cooperation-under-revised) coordinate inventory, pre-rest shelter, withdrawal and travelling work parties. One optional block timestamp prevents simultaneous pipe runs from a shared room. No new clock, save migration or change to ORIGINAL, defaults or zombie mechanics.
 * [34 regression runs](../reports/npc-behaviour-b8-balance-regression.jsonl) passed 12,369 checks. Both 210-row opportunities matched their controls. [Matched campaigns and pressure trials](npc-behaviour-baseline.md#b8-balance-measurements) showed fewer deaths in both modes, a large HYBRID transfer increase and persistent strategic wall churn. B8's 32 daily reference hashes matched.
 * [Opening-day CPU](world-simulation-baseline.md#b8-balance-measurements) changed from 37.47 to 38.91 seconds in LEGACY and from 20.39 to 20.67 in HYBRID. Retain LEGACY and ORIGINAL. Test bounded follow-through and local relief before considering broader timing changes. Later-city cost, holdout seeds and player movement remain untested.
+
+## Phase II · B9 zombie sessions and scheduling · 30 December 2026
+
+* [Shared REVISED decisions](npc-behaviour-design.md#b9--zombie-sessions-and-strategic-follow-up-under-revised) account for stand and travel expenses, live targets, calls, stalled wall attacks, dispersal and treatment. A bounded strategic invitation supports local work and permits ready opponents to respond. No new simulation owner, global interval change or save migration.
+* [35 runs](../reports/npc-behaviour-b9-regression.jsonl) passed 12,493 checks. Both policies completed 210 opportunity trials each. [18 matched campaigns](npc-behaviour-baseline.md#b9-measurements) reloaded. All 260 ORIGINAL checkpoints matched Stage 10. Strategic survivor and hunter attacks resumed within three minutes 92.0% and 87.7% of the time when AP remained in B9 Malton.
+* [Opening-day CPU](world-simulation-baseline.md#b9-measurements) rose to 39.59 / 22.11 seconds in LEGACY / HYBRID. Both small LEGACY cities lost all standing humans by day 51. Keep the defaults. Assess the role of repeated siege pressure, losses during recovery, healer availability, post-entry waits and late performance before reconsidering adoption. Moving players and independent validation remain open.
+
+## Phase II · B9 survivor follow-up · 30 December 2026
+
+* [32 matched campaigns](npc-behaviour-baseline.md#b9-follow-up) traced recovery in contact and loss of shelter and medical supplies. REVISED now spends the travel reserve on withdrawal or final reinforcement and gives nearby repairs priority in secure conditions. No changes to scheduling, combat, generation, persistence or defaults. Profession and reanimation variants remain diagnostic.
+* [36 test runs](../reports/npc-behaviour-b9-followup-regression.jsonl) passed 12,552 checks. All 32 terminal saves reloaded. [Opening CPU](world-simulation-baseline.md#b9-follow-up) was 39.59 / 22.28 seconds for LEGACY / HYBRID. Day 60 humans rose from 15 / 27 to 63 / 87 in HYBRID. LEGACY retained only one human across both cities. Sustained medical supply, late repairs, independent seeds and longer Malton validation remain open.
+
+## Phase II · B9 strategic-only study · 30 December 2026
+
+* Added a player-absent [campaign variant](../tests/npc_strategic_study.gd) and matching reload factory. [Eight long campaigns](npc-behaviour-baseline.md#b9-strategic-only-campaigns) produced 7,480 common daily records. All eight terminal saves verified with strategic membership. Five suites passed 453 checks. [Instrumented times](world-simulation-baseline.md#b9-strategic-only-diagnostic) include concurrent workers.
+* Sweeping losses and prolonged low-contact openings both occurred. Dead starters sought revival. Mixed district conditions were brief. Keep the study separate from production. Player interactions, larger maps and long-term contact patterns remain open.
+
+## Phase II · B9 strategic balance follow-up · 30 December 2026
+
+* Updated the [shared decisions](npc-behaviour-design.md#b9-strategic-balance-follow-up), route leads, AP intentions and test-only release and early stopping controls. Preserved the reference, scheduler, authoritative action resolver and population. Optional observations use the existing save format.
+* [38 regression runs](../reports/npc-behaviour-b9-balance-regression.jsonl) passed 12,725 checks. [Paired results](npc-behaviour-baseline.md#b9-strategic-balance) show day-40 buyers rising from 19 to 276 and returns from zero to 51 at the original pace across four seeds. All four cities still met collapse criteria. [Timing and limitations](world-simulation-baseline.md#b9-strategic-balance-follow-up) distinguish concurrent study runs from the opening benchmark. Late service access, regional rebuilding and transfer to Malton remain open. No B10 work.
 
 ## After every stage
 

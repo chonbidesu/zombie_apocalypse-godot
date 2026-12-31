@@ -159,7 +159,7 @@ func decline(schedule: String, scenario: String) -> void:
 	begin(s, schedule)
 	check(a.get("ap_session", {}).get("secondary") != "whack", schedule + " decline " + scenario)
 	if scenario in ["low", "disabled"] and until(s, "enter"):
-		check(s.commands.get("attack") == 5 and not s.commands.has("heal"), "Ordinary sortie intact")
+		check(s.commands.get("attack") == 6 and s.item_kind(a,"pistol").ammo == 0 and not s.commands.has("heal"), "Ordinary sortie spends one magazine")
 	if scenario in ["budget", "marker"]: check(a.inside, "Stay home " + scenario)
 	audit(s, schedule)
 
@@ -216,7 +216,11 @@ func interrupt(schedule: String, seed_value: int, change: String) -> void:
 		"switch": s.whack_n_fak = false
 	var before := Aid.kits(a)
 	if not until(s, "enter"): return
-	check(a.inside and not s.commands.has("heal") and Aid.kits(a) == before and s.commands.attack == 1, "Withdraw " + change + str(s.trace))
+	if change == "infection":
+		check(a.inside and not a.infected and s.commands.get("heal") == 1 and Aid.kits(a) == before - 1
+			and s.commands.attack == 1 and s.trace.any(func(e): return e[2] == "heal" and e[3] == a.id), "Cure self and withdraw " + str(s.trace))
+	else:
+		check(a.inside and not s.commands.has("heal") and Aid.kits(a) == before and s.commands.attack == 1, "Withdraw " + change + str(s.trace))
 	audit(s, schedule)
 
 

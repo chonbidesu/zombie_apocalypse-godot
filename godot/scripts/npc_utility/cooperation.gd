@@ -2,14 +2,17 @@ extends RefCounted
 ## Owner-side decisions after essential care. Collective pools hold live
 ## references, so a volunteer may already have left or fallen this round.
 const AI = preload("res://scripts/npc_ai.gd")
+const C = preload("res://scripts/catalog.gd")
 const Aid = preload("res://scripts/npc_utility/first_aid.gd")
 const Field = preload("res://scripts/npc_utility/field_work.gd")
 const PEERS := 8
-const STOCK := ["first_aid_kit", "syringe", "dna_extractor", "toolbox", "pistol_clip", "shotgun_shell", "fuel_can", "portable_generator"]
+const STOCK := ["first_aid_kit", "syringe", "dna_extractor", "toolbox", "pistol_clip", "shotgun_shell", "fuel_can", "portable_generator", "fire_axe"]
 
 
 static func turn(s, a: Dictionary, here: Dictionary, people: Array) -> bool:
 	var tired: bool = s.npc_full_recovery and a.ap <= Field.RESERVE
+	if a.infected and not people.any(func(t): return not t.human and not t.down and not t.wants_revive):
+		if s.npc_planner.supplies.seek_cure(s,a,here): return true
 	if not a.inside:
 		# A returning worker should break contact before a chance encounter
 		# turns into an unfunded duel. Deliberate outings have their own budget.
@@ -27,7 +30,12 @@ static func turn(s, a: Dictionary, here: Dictionary, people: Array) -> bool:
 	var company := false
 	for t in people:
 		if t.id == a.id or t.down or not s.nearby(a, t): continue
-		if not t.human: return false
+		if not t.human:
+			# Spend the return reserve before committing to full recovery
+			# in contact, even when no intact entrance is visible here.
+			if not tired: return false
+			if not t.wants_revive: return Field.escape_room(s, a, here)
+			continue
 		company = true
 	if tired:
 		# Recovery can last most of a day. Prefer a real wall or a known
@@ -35,6 +43,11 @@ static func turn(s, a: Dictionary, here: Dictionary, people: Array) -> bool:
 		if not company and not here.barricade and a.ap >= 3:
 			var refuge := AI.local_refuge(s, a, here)
 			if not refuge.is_empty() and refuge.barricade and AI.relocate(s, a, here, refuge): return true
+		# Already at the overnight stop. Keep enough for an emergency
+		# exit and entry, and leave ground access open for other workers.
+		if not a.infected and not here.ruin and s.barricade_strength(here) < C.BARRICADE_MAX_STRENGTH[4] \
+				and s.has_skill(a, "construction") and a.ap >= 3 + s.cost(a, "barricade") \
+				and s._try(a, "barricade"): return true
 		if s.has_doors(here) and not s.doors_closed(here): return s._try(a, "close")
 		return false
 	if not company or here.ruin or Field.street_danger(s, here, true) > 0: return false

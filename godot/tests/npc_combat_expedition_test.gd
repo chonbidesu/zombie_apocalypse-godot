@@ -11,6 +11,7 @@ class Store extends Fixture:
 	var stock := ""
 
 	func roll_search(b: Dictionary, a: Dictionary = {}, store: String = "") -> String:
+		if stock.is_empty(): return super.roll_search(b,a,store)
 		assert(item_search_chance(b, stock, a, store) > 0)
 		return stock
 
@@ -109,8 +110,8 @@ func prepare_weapon(schedule: String) -> void:
 	begin(s, schedule)
 	if not until(s, "enter"): return
 	check(s.trace[0][2] == "equip" and s.trace[1][2] == "reload" and s.trace[1][5] and s.trace[2][2] == "leave", "Ready indoors " + str(s.trace))
-	check(s.item_kind(a, "pistol_clip").is_empty() and gun.ammo == 1 and s.commands.get("attack") == 5, "One magazine, five rounds")
-	check(s.spent == 8 and a.inside, "Reload, outing and return charged")
+	check(s.item_kind(a, "pistol_clip").is_empty() and gun.ammo == 0 and s.commands.get("attack") == 6, "One magazine, no unarmed follow-up")
+	check(s.spent == 9 and a.inside, "Reload, outing and return charged")
 	audit(s, schedule)
 
 
@@ -198,7 +199,7 @@ func handoff() -> void:
 	s.retain_simulation_detail(s.current_block(a).id, 40)
 	check(s.sessions.arrivals.due_step(1) == -1 and Combat.active(a), "Promotion adopts the observed lead")
 	if not until(s, "enter"): return
-	check(s.turns > 0 and s.strategic.actions > 2 and s.commands.get("attack") == 5 and not s.illegal,
+	check(s.turns > 0 and s.strategic.actions > 2 and s.commands.get("attack") == s.ApSessions.MAX_STRIKES and not s.illegal,
 		"Promotion and demotion keep one strike limit " + str(s.trace))
 	check(s.population_errors().is_empty() and not Combat.active(a), "No duplicate work after handoff")
 

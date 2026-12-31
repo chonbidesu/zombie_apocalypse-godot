@@ -31,6 +31,8 @@ class Observer extends Diagnostic:
 	var started := {}
 	var defence := {"lost_steps":0, "reinforced_steps":0, "day_holds":0}
 	var cooperation := {"inside":{}, "outside":{}, "gifts":{}, "departures":{}, "care":{}}
+	var follow_up := {}
+	var undead := {"hunter":{}, "seeker":{}}
 	# An ID can return more than once. End each episode at its next human
 	# death, including deaths after reaching cover, or censor at the census.
 	var episodes := []
@@ -152,6 +154,16 @@ class Observer extends Diagnostic:
 		if a.down: return
 		var r := records[a.id]
 		var g: Dictionary = r.group
+		if r.has("pending"):
+			var counts: Dictionary = r.pending
+			bump(counts, "resumed")
+			if clock_step - r.at <= 3 * C.CLOCK_STEPS_PER_MINUTE: bump(counts, "prompt")
+			r.erase("pending")
+		if strategic.resolving:
+			var side := form(a)
+			if not follow_up.has(side): follow_up[side] = {}
+			bump(follow_up[side], "eligible")
+			if not sessions.can_depart(): bump(follow_up[side], "invited")
 		if r.session < 0:
 			r.session = clock_step
 			bump(g, "sessions")
@@ -212,6 +224,8 @@ class Observer extends Diagnostic:
 
 	func end_session(a: Dictionary, why: String) -> void:
 		var r := records[a.id]
+		r.erase("pending")
+		r.erase("walked")
 		if r.session < 0: return
 		var g: Dictionary = r.group
 		bump(g, "ends_" + why)
@@ -378,8 +392,29 @@ class Observer extends Diagnostic:
 		bump(g, "spent_ap", price)
 		bump(g, "ap_" + SPEND.get(command, "other"), price)
 		var wall: int = here.barricade
+		var zombie: Dictionary = {} if a.human else undead.seeker if a.wants_revive else undead.hunter
+		var side := form(a)
 		if command == "search" and a.supply_kind == "length_of_pipe": bump(defence, "pipe_searches")
 		super.execute(a, command, target_id, data)
+		if side in ["zombie", "seeker", "downed"]:
+			bump(zombie, command)
+			bump(zombie, "ap", price)
+			bump(zombie, "xp", a.xp - xp)
+			if command == "stand": bump(zombie, "stand_ap", price)
+			if command == "move":
+				bump(zombie, "walk_ap", price)
+				r.walked = true
+			if command == "break" and wall > 0 and here.barricade == 0: bump(zombie, "breach")
+			if r.has("walked") and (attack or command in ["break", "destroy_generator", "ransack", "ruin"]
+					or (side == "seeker" and not a.inside and current_block(a).revive_point)):
+				bump(zombie, "productive_arrivals")
+				r.erase("walked")
+		if strategic.resolving and not a.down and a.ap > 0:
+			var key := form(a) + "/" + command
+			if not follow_up.has(key): follow_up[key] = {}
+			r.pending = follow_up[key]
+			r.at = clock_step
+			bump(r.pending, "issued")
 		if wall != here.barricade: wall_change(here.id, wall, here.barricade)
 		if service:
 			if command == "leave":
@@ -595,6 +630,8 @@ class Observer extends Diagnostic:
 		for since in reinforced.values(): d.reinforced_steps += clock_step - since
 		row.defence = d
 		row.cooperation = cooperation.duplicate(true)
+		row.follow_up = follow_up.duplicate(true)
+		row.undead = undead.duplicate(true)
 		stock.merge(lab)
 		row.necrotech = stock
 		row.revival = funnel

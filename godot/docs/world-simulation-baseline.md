@@ -33,6 +33,8 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | B5 · NecroTech | 28 December 2026 | [B5 measurements](#b5-measurements) | More qualifications and stock. Human deaths increased in both modes. |
 | B6 · Revival expeditions | 29 December 2026 | [B6 measurements](#b6-measurements) | 35 LEGACY and two HYBRID injections. Mortality rose against B5. |
 | B7 · Adaptive progression | 30 December 2026 | [B7 measurements](#b7-measurements) | Broader openings and more builders. Fewer builders had Free Running and LEGACY returned fewer patients. |
+| B8 · Shelter and cooperation | 30 December 2026 | [Shelter](#b8-measurements) and [balance](#b8-balance-measurements) | Fewer deaths after cooperation, but distant walls remained fragile. |
+| B9 · Zombie sessions | 30 December 2026 | [B9 measurements](#b9-measurements) | Improved hunter XP per AP in Malton. Both small LEGACY maps lost all standing human NPCs. |
 
 ## Stage 1 measurements
 
@@ -958,3 +960,48 @@ Windows, Intel Core i5-13400F, Godot 4.7.2 .NET headless with GDScript planning,
 HYBRID used 46.9% less CPU than LEGACY after the B8 changes. These single samples include changed behaviour and action counts. Small differences can reflect host noise. They provide no rendered timing or long-term cost bound.
 
 Across paired Malton weeks, LEGACY / HYBRID human deaths fell from 462 / 217 to 63 / 22 and occupied accessible safehouses rose from 1,831 / 2,041 to 2,068 / 2,052. Time above barricade strength one changed from 1,706 / 324 to 2,208 / 236 site-days. HYBRID survivors earned less XP and trained fewer builders. A separate 60-minute strategic test lost more walls than the 120-minute setting in the immediate siege. Keep current defaults and assess local follow-through before changing global cadence.
+
+## B9 measurements
+
+30 December 2026 · [B9 day runs](../reports/npc-behaviour-b9-performance.jsonl) · [B8 reference](../reports/npc-behaviour-b8-balance-performance.jsonl) · [Daily campaigns](../reports/npc-behaviour-b9-campaigns.jsonl) · [Behaviour audit and reproduction](npc-behaviour-baseline.md#b9-measurements)
+
+Windows, Intel Core i5-13400F, Godot 4.7.2 .NET headless, dummy audio, GDScript planning, deadline advancement. Same REVISED Original Malton opening as the B8 balance comparison, 4,000 NPCs, seed 4815, stationary player, 14,400 steps. Ran the two B9 days sequentially without the observer after campaigns completed. Actions, routes and RNG matched each corresponding first campaign day. B8 values are archived after-cooperation samples.
+
+| Mode | B8 CPU s | B9 CPU s | Change | B8 wall s | B9 wall s | B8 actions | B9 actions |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| LEGACY | 38.91 | 39.59 | +1.8% | 39.52 | 39.94 | 127,719 | 134,375 |
+| HYBRID | 20.67 | 22.11 | +7.0% | 21.24 | 22.36 | 117,727 | 120,470 |
+
+HYBRID used 44.2% less CPU than LEGACY on this B9 day. Costs include different action mixes and extra reactive decisions. One sample per arm cannot establish the size of a small regression. No rendered or late-city bound. Keep LEGACY and ORIGINAL as defaults. All 18 campaigns passed their final reload. More productive hunter travel and higher XP per AP accompanied the loss of all standing human NPCs by days 51 and 45 in the two smaller LEGACY cities. Strategic follow-up cannot explain that result in a mode that never uses it.
+
+## B9 follow-up
+
+30 December 2026 · [Sequential day measurements](../reports/npc-behaviour-b9-followup-performance.jsonl) · [B9 comparison](../reports/npc-behaviour-b9-performance.jsonl) · [Daily campaign evidence](../reports/npc-behaviour-b9-followup-campaigns.jsonl) · [Reproduction and interpretation](npc-behaviour-baseline.md#b9-follow-up)
+
+Same Windows i5-13400F, Godot 4.7.2 .NET headless, dummy audio, GDScript planning and deadline clock. REVISED, Malton 4,000, seed 4815, 14,400 steps with a stationary player. Ran each mode alone after campaign workers exited. Compare with the archived B9 day above.
+
+| Mode | CPU s before / after | Wall s before / after | Actions before / after |
+| --- | --- | --- | --- |
+| LEGACY | 39.59 / 39.59 | 39.94 / 39.98 | 134,375 / 135,384 |
+| HYBRID | 22.11 / 22.28 | 22.36 / 22.55 | 120,470 / 120,403 |
+
+CPU change was 0.0% and +0.8% respectively. Single samples include different actions. They give no reliable bound on late sieges, rendering or small regressions. All 1,952 daily observations across 32 small-map runs conserved the population and all final saves reloaded. The normal opening with revised human choices increased standing survivor-days from 5,948 to 7,810 in LEGACY and from 8,716 to 10,332 in HYBRID. Late LEGACY collapse persists.
+
+## B9 strategic-only diagnostic
+
+30 December 2026 · [50-hour study](npc-behaviour-baseline.md#b9-strategic-only-campaigns) · [Daily data](../reports/npc-behaviour-b9-strategic.csv) · [Purchase changes](../reports/npc-behaviour-b9-strategic-skills.csv)
+
+Windows, Godot 4.7.2 .NET headless, dummy audio, REVISED, 180 NPCs, 600 strategic sites, six districts per city. Through day 847 each skill-linked city recorded 60,984 strategic district assessments and zero detailed planner calls. The four concurrent skill-linked runs spent 1,435–2,011 seconds each inside instrumented advancement through day 847. The controls took 1,914–2,143 seconds. These are elapsed times under contention. They cannot estimate isolated CPU cost or achievable interactive speed. No production performance change was made. The study verified all eight terminal saves with matching level membership.
+
+## B9 strategic balance follow-up
+
+30 December 2026. Windows, Godot 4.7.2 stable .NET headless, i5-13400F, seed 4815, 4,000 NPCs, one opening day with DEADLINE and REVISED. Ran modes serially with campaign workers stopped. [Previous follow-up](../reports/npc-behaviour-b9-followup-performance.jsonl) and [current results](../reports/npc-behaviour-b9-balance-performance.jsonl) use the same setup.
+
+| Mode | CPU seconds, previous → current | Wall seconds, previous → current | Actions, previous → current |
+| --- | ---: | ---: | ---: |
+| LEGACY | 39.59 → 39.78 | 39.98 → 40.00 | 135,384 → 158,327 |
+| HYBRID | 22.28 → 24.52 | 22.55 → 24.77 | 120,403 → 150,008 |
+
+HYBRID used 10.0% more CPU for 24.6% more actions. LEGACY used 0.5% more for 16.9% more actions. Each mode has one observation. The mix of work changed, so this cannot isolate planner overhead. HYBRID still used about 38% less CPU than current LEGACY. Reproduce with the existing baseline runner, `-Populations 4000 -Cases day -Seeds 4815 -BehaviourPolicy REVISED` and each simulation mode.
+
+The [paired strategic study](npc-behaviour-baseline.md#b9-strategic-balance) uses much smaller cities and additional diagnostics. Its [summaries](../reports/npc-behaviour-b9-balance-summary.csv) include concurrent elapsed advancement in microseconds, variable stopping days and save verification flags. The 100 XP final runs spent 127–180 seconds advancing to days 48–58. These timings include contention. The [regression report](../reports/npc-behaviour-b9-balance-regression.jsonl) covers 38 suites and 12,725 checks.

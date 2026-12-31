@@ -36,9 +36,10 @@ static func patient(s, a: Dictionary, people: Array) -> Dictionary:
 
 
 static func local(s, a: Dictionary, here: Dictionary, people: Array) -> bool:
-	if not trained(a) or s.item_kind(a, KIT).is_empty(): return false
+	if s.item_kind(a, KIT).is_empty(): return false
 	var t := patient(s, a, people)
 	if t.is_empty(): return false
+	if not trained(a) and not t.infected: return false
 	if not a.inside and t.id != a.id and not Field.budget(s, a, here, "heal"): return false
 	return s._try(a, "heal", t.id)
 
@@ -57,6 +58,9 @@ static func visible_patient(s, a: Dictionary) -> Dictionary:
 
 static func spare_for_xp(s, a: Dictionary) -> bool:
 	if kits(a) < 2: return false
+	# Fighters keep the damage they inflict. Learning First Aid later in
+	# life is not a reason to spend a kit on the opponent.
+	if a.infected or a.hp < s.max_hp(a) or a.job not in ["Doctor","Medic"]: return false
 	# No human skill costs less than 75. A missing root already proves
 	# there's work to fund, without scoring a whole neighbourhood per kit.
 	if a.xp < 75 and ("construction" not in a.human_skills or "free_running" not in a.human_skills):

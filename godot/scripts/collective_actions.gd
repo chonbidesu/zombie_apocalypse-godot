@@ -4,6 +4,7 @@ extends RefCounted
 
 const C = preload("res://scripts/catalog.gd")
 const AI = preload("res://scripts/npc_ai.gd")
+const Hunt = preload("res://scripts/npc_utility/zombie_session.gd")
 const Revival = preload("res://scripts/npc_utility/revival_expedition.gd")
 const Field = preload("res://scripts/npc_utility/field_work.gd")
 const Combat = preload("res://scripts/npc_utility/combat_expedition.gd")
@@ -131,9 +132,22 @@ func resolve_block(s, site: int, invited: Dictionary = {}) -> int:
 	s.advance_inactive_block(site, s.clock_step)
 	var inside := Pool.new()
 	var outside := Pool.new()
+	# A supplementary turn in contact must not make the other side passive.
+	# Match only the original invitees, never a transitive chain of responders.
+	var responses := {}
+	if _level == Levels.Level.STRATEGIC and not invited.is_empty():
+		for id in invited:
+			var worker: Dictionary = s.actors[id]
+			if worker.down or worker.wants_revive: continue
+			responses[Vector2i(int(worker.inside), int(not worker.human))] = true
+			if worker.last_action in ["break", "barricade"]:
+				responses[Vector2i(int(not worker.inside), int(not worker.human))] = true
 	for id: int in s.spatial.get(site, []):
 		var a: Dictionary = s.actors[id]
-		if id != 0: (inside if a.inside else outside).include(s, a, invited.is_empty() or invited.has(id))
+		var ready := invited.is_empty() or invited.has(id)
+		if not ready and not a.down and not a.wants_revive:
+			ready = responses.has(Vector2i(int(a.inside), int(a.human)))
+		if id != 0: (inside if a.inside else outside).include(s, a, ready)
 	if inside.available.is_empty() and outside.available.is_empty(): return 0
 	# The resolver owns every roll. Scope its stream to this site and step.
 	var detailed_rng: RandomNumberGenerator = s.rng
@@ -205,6 +219,7 @@ func _treat(s, b: Dictionary, pool: Pool) -> bool:
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED:
 		for a in pool.available:
 			if not a.human or a.down or a.busy_until > s.now(): continue
+			if a.infected and s._try(a,"heal",a.id): continue
 			if Combat.active(a) or Revival.active(a):
 				# Reassess the outing once, in ordinary rotating initiative.
 				pool.technicians.erase(a)
@@ -263,7 +278,9 @@ func _survivor(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 		if AI.equip_best(s, a, enemy): return
 		if a.inside and a.equipped < 0 and _dump(s, a, pool): return
 		if s._try(a, "attack", enemy.id) or s._try(a, "reload"): return
-		s._try(a, "attack", enemy.id, {"unarmed":true})
+		if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL: s._try(a, "attack", enemy.id, {"unarmed":true})
+		elif a.inside: Field.escape_room(s, a, b)
+		else: Field.withdraw(s, a, b)
 		return
 	if s.behaviour_policy == s.BehaviourPolicy.ORIGINAL and a.xp >= 75 and s.npc_planner.train(s, a): return
 	if a.prefers_undead and AI.return_to_undeath(s, a): return
@@ -272,6 +289,7 @@ func _survivor(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 		if ShelterWork.defend(s, a, b, pool.people): return
 	if s.behaviour_policy == s.BehaviourPolicy.REVISED and not siege and outside.threats.is_empty():
 		if s.sessions.resume_trip(s, a, b): return
+		if not a.inside and ShelterWork.patrol(s,a,b): return
 	if a.inside:
 		_maintain(s, a, b, pool, outside)
 		return
@@ -325,6 +343,7 @@ func _maintain(s, a: Dictionary, b: Dictionary, pool: Pool, outside: Pool) -> vo
 		if a.supply_goal >= 0 and s.npc_planner.supplies.run_trip(s, a, b): return
 		if b.ruin == 0:
 			if ShelterWork.reclaim(s, a, b): return
+			if s.behaviour_policy == s.BehaviourPolicy.REVISED and ShelterWork.patrol(s,a,b): return
 			if s.behaviour_policy == s.BehaviourPolicy.REVISED and pool.humans.size() == 1 and AI.join_refuge(s, a, b): return
 		elif b.ruin >= 3 and _level == Levels.Level.STRATEGIC:
 			if AI.retreat(s, a, true, true) or _travel(s, a, b): return
@@ -371,10 +390,15 @@ func _seek_treatment(s, a: Dictionary, b: Dictionary) -> void:
 	if goal.is_empty():
 		s._wander(a, true)
 	elif b.id != goal.id:
-		AI.go(s, a, goal, "treatment")
+		if not AI.go(s, a, goal, "treatment") and s.behaviour_policy == s.BehaviourPolicy.REVISED and a.ap >= s.cost(a, "move"):
+			Hunt.abandon(s, a, goal)
 	elif a.inside and not rot:
 		s._try(a, "leave")
 	elif rot and not a.inside:
+		if s.behaviour_policy == s.BehaviourPolicy.REVISED and Hunt.locked(s, a, b):
+			Hunt.abandon(s, a, b)
+			s._wander(a, true)
+			return
 		if not s._try(a, "enter"): s._try(a, "break")
 
 
@@ -400,14 +424,16 @@ func _attack_prey(s, a: Dictionary, prey: Dictionary, pool: Pool) -> void:
 	if pool.threats.size() <= pool.humans.size() and AI.can_call(s, a, pool.people):
 		var bellow: bool = s.has_skill(a, "bellow") and (
 			(pool.humans.size() >= 25 and a.ap >= 10) or not s.has_skill(a, "feeding_groan"))
-		if s._try(a, "bellow" if bellow else "groan"):
+		var call := Hunt.support_call(s, a, pool.humans.size()) if s.behaviour_policy == s.BehaviourPolicy.REVISED else ("bellow" if bellow else "groan")
+		if not call.is_empty() and s._try(a, call):
 			a.next_groan = s.minute + 180
 			return
 	s._try(a, AI.zombie_attack(s, a, prey), prey.id, {"unarmed":true})
 
 
 func _hunt(s, a: Dictionary, b: Dictionary) -> void:
-	var sight: Dictionary = s.scent_trail_target(a)
+	var revised: bool = s.behaviour_policy == s.BehaviourPolicy.REVISED
+	var sight: Dictionary = Hunt.trail(s,a) if revised else s.scent_trail_target(a)
 	if sight.is_empty(): sight = s._visible_human(a)
 	var goal: Dictionary = {}
 	if not sight.is_empty():
@@ -419,28 +445,44 @@ func _hunt(s, a: Dictionary, b: Dictionary) -> void:
 		goal = s.nearby_light(a)
 		if goal.get("id", -1) == a.avoid_site and a.avoid_until > s.minute:
 			goal = {}
-	if not goal.is_empty() and b.id != goal.id and AI.go(s, a, goal, "hunt", sight.get("id", -1)): return
+	if revised and sight.is_empty() and not goal.is_empty() and s.npc_site_visible(a, goal) \
+			and (not Hunt.investigate(s, a, goal) or (a.inside and b.id == goal.id)):
+		Hunt.abandon(s, a, goal)
+		goal = {}
+	if not goal.is_empty() and b.id != goal.id:
+		if revised and not Hunt.can_reach(s, a, goal): return
+		if AI.go(s, a, goal, "hunt", sight.get("id", -1)): return
+		if revised:
+			Hunt.abandon(s, a, goal)
+			goal = {}
 	_investigate(s, a, b, sight, goal)
 
 
 func _investigate(s, a: Dictionary, b: Dictionary, sight: Dictionary, goal: Dictionary) -> void:
+	var revised: bool = s.behaviour_policy == s.BehaviourPolicy.REVISED
 	var cleared: bool = b.id == a.avoid_site and s.minute < a.avoid_until
-	if not a.inside and s.is_building(b) and (not goal.is_empty() or (not cleared and b.ruin < 3)):
+	if not a.inside and s.is_building(b) and (not goal.is_empty() or (not cleared and b.ruin < 3)) \
+			and (not revised or not sight.is_empty() or Hunt.investigate(s, a, b)):
 		if b.barricade > 0 and s._try(a, "break"): return
+		if revised and a.ap < s.cost(a, "enter"): return
 		if s._try(a, "enter"): return
 	if a.memory == b.id: a.memory = -1
 	# An empty room or locked door exhausts this lead. A new sighting or
 	# call can still override avoidance. Do not keep following the same light.
-	if s.is_building(b) and not cleared:
-		a.avoid_site = b.id
-		a.avoid_until = s.minute + (2 * s.strategic.interval_minutes if _level == Levels.Level.STRATEGIC else 90)
+	if s.is_building(b) and not cleared and not (revised and Hunt.stalled(s, a, b)):
+		if revised: Hunt.abandon(s, a, b)
+		else:
+			a.avoid_site = b.id
+			a.avoid_until = s.minute + (2 * s.strategic.interval_minutes if _level == Levels.Level.STRATEGIC else 90)
 	if a.inside and not sight.is_empty() and not sight.inside and s._try(a, "leave"): return
+	if revised and a.ap < s.cost(a, "move") + s.cost(a, "attack"): return
 	if not a.inside:
 		var best: Dictionary = {}
 		var score := 0
 		for site: Dictionary in s.npc_local_sites(a):
 			if site.id == b.id or site.ruin >= 3 or not s.is_building(site): continue
 			if site.id == a.avoid_site and s.minute < a.avoid_until: continue
+			if revised and (Hunt.stalled(s, a, site) or not s.navigation.are_points_connected(b.id, site.id, false)): continue
 			# Prefer a visible siege to another empty doorway. Only the
 			# street is visible here, never the occupants of the refuge.
 			var value := 0
@@ -448,7 +490,10 @@ func _investigate(s, a: Dictionary, b: Dictionary, sight: Dictionary, goal: Dict
 				value = 3 + mini(3, Planner._outside_hostiles(s, site))
 			elif not s.doors_closed(site) or s.has_skill(a, "memories"):
 				value = 2
-			if value > score:
+			# An ordered neighbour scan otherwise cycles through the first
+			# two open doors indefinitely. Keep siege priority on every hop.
+			if revised and value == 2 and a.npc_signal == "explore" and not a.route.is_empty(): continue
+			if value > score or (revised and value == 2 and score == 2 and s.rng.randf() < 0.5):
 				score = value
 				best = site
 		if not best.is_empty() and AI.go(s, a, best, "hunt"): return

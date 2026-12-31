@@ -1,4 +1,6 @@
-# NPC behaviour baseline · B0 through B8
+# NPC behaviour baseline · B0 through B9
+
+[B9 paired campaigns and scheduling audit](#b9-measurements) · [Survivor follow-up](#b9-follow-up) · [Strategic-only study](#b9-strategic-only-campaigns) · 30 December 2026
 
 28 December 2026 · [Definitions](npc-behaviour-design.md) · [Progress](npc-behaviour-progress.md) · [Stage 10 comparison](world-simulation-comparison.md)
 
@@ -764,3 +766,377 @@ node godot/tools/verify_npc_behaviour_b8_balance.mjs
 The [verifier](../tools/verify_npc_behaviour_b8_balance.mjs) checks the archived summaries without arguments. Fresh reduction also checks actor time, AP and XP accounting, both opportunity matrices and the final save contents. Both B8 revisions reproduce the workload of each corresponding timed day.
 
 On the same Windows i5-13400F host, Godot 4.7.2 headless [isolated opening-day CPU](world-simulation-baseline.md#b8-balance-measurements) changed from 37.47 to 38.91 seconds in LEGACY and from 20.39 to 20.67 in HYBRID. One sample per workload cannot establish a small cost difference or predict a late city.
+
+## B9 measurements
+
+30 December 2026 · [Decisions](npc-behaviour-design.md#b9--zombie-sessions-and-strategic-follow-up-under-revised) · [Daily campaign data](../reports/npc-behaviour-b9-campaigns.jsonl) · [Timings](../reports/npc-behaviour-b9-performance.jsonl) · [Opportunity trials](../reports/npc-behaviour-b9-opportunities.jsonl) · [Regression](../reports/npc-behaviour-b9-regression.jsonl)
+
+**Keep REVISED experimental.** B9 hunters found more work in Malton. On both small LEGACY maps, the last standing human NPC was gone by day 51. The two HYBRID results moved in opposite directions. The comparison provides no basis for assuming a stable population split.
+
+### What changed through B8
+
+First compare Stage 10 ORIGINAL with the combined B1–B8 REVISED policy including cooperation at `52eee7d`. B9 uses the same openings. Each policy ran LEGACY and HYBRID on Original Malton with 4,000 NPCs for seven days on seed 4815, plus 60 days on Medium 30×20 random maps with 180 NPCs each on seeds 307 and 4815. The stationary Private was present and vulnerable. No holdout seeds, replacement actors, forced wakes or extra training. Compare policies within each mode and map. The three arms do not isolate individual B1–B8 contributions.
+
+| Malton week | Humans / standing zombies | Human losses / returns | Survivor XP / attacks | Human / zombie purchases | Hunter XP / AP spent | XP per AP |
+| --- | --- | --- | --- | --- | --- | --- |
+| LEGACY ORIGINAL | 1,766 / 1,834 | 234 / 0 | 75,549 / 101,262 | 216 / 21 | 50,576 / 418,753 | .1208 |
+| LEGACY B8 | 1,974 / 1,632 | 30 / 4 | 88,058 / 75,420 | 375 / 4 | 25,716 / 415,547 | .0619 |
+| LEGACY B9 | 1,940 / 1,667 | 69 / 9 | 89,203 / 79,063 | 372 / 8 | 36,760 / 415,688 | .0884 |
+| HYBRID ORIGINAL | 1,438 / 2,173 | 562 / 0 | 28,787 / 45,909 | 18 / 44 | 59,293 / 401,372 | .1477 |
+| HYBRID B8 | 1,988 / 1,633 | 12 / 0 | 52,036 / 41,658 | 89 / 3 | 26,822 / 408,907 | .0656 |
+| HYBRID B9 | 1,993 / 1,626 | 7 / 0 | 54,850 / 44,351 | 112 / 2 | 32,077 / 412,233 | .0778 |
+
+The earlier [two-seed ORIGINAL](#behaviour-on-matched-campaigns) and [B8 balance](#b8-balance-measurements) results gave 477 → 63 human deaths in LEGACY and 1,148 → 22 in HYBRID. In the common 4815 replay above, B8 reduced hunter XP per AP by about half while total hunter AP changed by less than 2%. Both modes produced more human XP and fewer zombie purchases. B9 recovered part of the lost zombie income. Malton hunter hit rates were 34.9%, 33.8%, 33.7% in LEGACY and 34.7%, 34.4%, 34.8% in HYBRID in table order. Action mix and skills can change realized rates.
+
+### Zombie work in Malton
+
+| Week | Stands / stand AP | Ground moves / AP | Productive arrivals | Attacks | Wall attempts / breaches | Seekers / marker arrivals |
+| --- | --- | --- | --- | --- | --- | --- |
+| LEGACY ORIGINAL | 1,863 / 18,630 | 163,171 / 326,342 | 10,830 | 68,639 | 3,349 / 220 | 221 / 210 |
+| LEGACY B8 | 2,010 / 20,100 | 172,830 / 345,660 | 5,901 | 35,916 | 11,747 / 634 | 26 / 29 |
+| LEGACY B9 | 2,036 / 20,360 | 125,506 / 251,012 | 12,340 | 43,411 | 98,642 / 2,469 | 56 / 59 |
+| HYBRID ORIGINAL | 1,402 / 14,020 | 137,363 / 274,726 | 25,177 | 76,788 | 2,979 / 307 | 553 / 480 |
+| HYBRID B8 | 1,579 / 15,790 | 145,532 / 291,064 | 15,993 | 36,327 | 20,443 / 1,125 | 11 / 11 |
+| HYBRID B9 | 1,599 / 15,990 | 137,699 / 275,398 | 18,695 | 43,156 | 24,265 / 1,179 | 7 / 7 |
+
+The [observer](../tests/npc_behaviour_diagnostic.gd) counts NPCs by current form and goal. Hunter totals include their own stands and exclude revival seekers. XP is earned before purchases. Ground moves exclude entry and exit. A productive arrival means one or more walks followed by contact, wall work or sabotage before recovery, death or injection. Count only the first such action until another walk. Attempts count even on a miss. This proxy cannot determine the actor's intended destination. Breach means the final hit to zero, including repeat breaches after rebuilding. B9 recorded 17,199 / 4,187 successful structural hits in LEGACY / HYBRID. No Malton arm reached ruin in week one.
+
+B9 raised productive arrivals per hundred moves from 3.4 to 9.8 in LEGACY and 11.0 to 13.6 in HYBRID. LEGACY hunters spent much more AP on visible walls. Net retained wall starts fell from 1,034 to 322. HYBRID fell from 90 to 68. Standing zombie counts include seekers. The last column pairs the final seeker census with cumulative marker arrivals, including standing on a marker. B9 seekers walked 221 / 22 times. A marked street promises no service. No seeker attacked. Downed, dormant and revivifying actors are separate in every daily row.
+
+### Strategic opportunity audit
+
+Malton seed 4815, strategic work only. Each rate uses standing time including recovery. The last five columns give the percentage of strategic actions with positive AP remaining followed by another eligible decision within three game minutes, at any level. Count a recovery boundary, death, injection or censored end without an observed resumption as a miss. A prompt decision can change plans or decline work. It need not spend AP.
+
+| Side | Eligible per day | AP per day | Idle at cap | Attack | Move | Enter | Barricade or break | Heal |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ORIGINAL survivor | 28.87 | 16.35 | 72.5% | 81.6% | 8.2% | 91.8% | 68.8% | 73.9% |
+| ORIGINAL hunter | 33.78 | 51.76 | 2.2% | 65.8% | 10.7% | 96.5% | 63.4% | — |
+| B8 survivor | 44.18 | 31.52 | 58.2% | 90.1% | 99.0% | 50.9% | 91.9% | 57.3% |
+| B8 hunter | 33.65 | 52.81 | 1.0% | 68.2% | 69.9% | 99.5% | 46.0% | — |
+| B9 survivor | 46.41 | 32.92 | 56.7% | 92.0% | 96.0% | 51.1% | 93.2% | 95.9% |
+| B9 hunter | 42.46 | 53.35 | 0.7% | 87.7% | 63.6% | 98.9% | 71.9% | — |
+
+* **Scheduling.** B8's extra arrivals admitted only invited workers, leaving ready opponents as passive targets. Mutual attacks can wake the block after one minute. Reload and other work use three and may miss the phase cutoff. B9 offers a bounded local continuation and reciprocal contact. Survivor reload rose from 89.9% to 92.4%, equip from 66.4% to 68.5%. Search slipped from 99.9% to 99.5%. B9 counted 259,932 survivor and 102,328 hunter opportunities on supplementary passes, including responders. The [cold-contact controls](../tests/npc_zombie_session_test.gd) verify both initiators, a loaded shot, cooldown exclusion, no self-renewal and identical continuation after reload. The rates provide no evidence of a general zombie preference in attack dispatch. They do show a substantial entry gap.
+* **Behaviour.** A survivor's return often ends the job deliberately. Quiet melee preparation can also finish work. A hunting zombie entering a building is beginning an inspection. The entry statistic mixes these cases. The lower movement rates and high survivor cap time remain concerns. LEGACY uses no strategic follow-ups at all, so its B9 increase in breaches and long-run collapses cannot be caused by those follow-ups. Individual hunters now recognize visible walls and can spend their last AP on contact.
+* **Mechanics.** Every wall hit, strike, stand and walk uses ordinary prices and probabilities. Survivors must source tools and ammunition, survive recovery, qualify and reach patients. Hunters can use claws repeatedly. Sleeping actors remain targets. Earned XP, group concentration, AP availability and contact geography interact. These runs cannot separate their individual causal effects.
+
+### Day 60 on smaller maps
+
+Values in each cell are seed 307 / seed 4815. Each map starts with 90 humans and 90 zombie NPCs. Ruin commands count completions across rebuilds. The terminal stock counts buildings still ruined.
+
+| Policy | Humans | Standing zombies | Seeking | Human returns | Hunter XP/AP | Ransacks | Ruin commands | Ruins remaining |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| LEGACY ORIGINAL | 22 / 8 | 158 / 172 | 68 / 82 | 1 / 5 | .0278 / .0289 | 850 / 875 | 170 / 175 | 161 / 170 |
+| LEGACY B8 | 74 / 64 | 106 / 116 | 16 / 26 | 20 / 18 | .0218 / .0223 | 450 / 617 | 89 / 123 | 67 / 114 |
+| LEGACY B9 | 0 / 0 | 180 / 180 | 90 / 90 | 10 / 14 | .0543 / .0382 | 1,135 / 1,125 | 227 / 225 | 220 / 225 |
+| HYBRID ORIGINAL | 48 / 14 | 131 / 166 | 42 / 76 | 0 / 0 | .0144 / .0223 | 425 / 935 | 85 / 187 | 85 / 187 |
+| HYBRID B8 | 40 / 11 | 139 / 169 | 50 / 79 | 4 / 7 | .0349 / .0305 | 590 / 930 | 118 / 185 | 116 / 185 |
+| HYBRID B9 | 15 / 27 | 165 / 151 | 75 / 61 | 1 / 5 | .0358 / .0331 | 930 / 871 | 186 / 174 | 186 / 173 |
+
+B9 LEGACY first recorded zero standing humans on days 51 / 45. All 90 deceased survivors per city still sought revival at the end. B9 HYBRID lost 25 standing humans on one seed relative to B8 and gained 16 on the other. Two NPCs were down on the second seed. The random maps recorded no seeker marker arrivals. Do not infer marker coverage or universal service failure from this. B9 recorded 5 / 6 Feeding Groans in the HYBRID long runs and no Bellow in any campaign. Controlled calls exercise both skills. Smaller maps have different geography and more active territory. Long-run Malton, moving-player exposure, independent seeds, peak stalls and recovery after collapse remain open.
+
+### Verification and reproduction for B9
+
+[35 regression runs](../reports/npc-behaviour-b9-regression.jsonl) passed 12,493 checks, including 124 B9 checks. REVISED parallel planning matched 9,783 ordered actions and 441 routes. Threaded sleep matched 13,066 actions. All 210 ORIGINAL trials reproduced B0 after excluding the later kit-shortage counter. REVISED active and LEGACY trials matched. Compared with B8, 35 trials changed across contact and live-threat openings. All 18 terminal saves reloaded. ORIGINAL matched the 260 corresponding Stage 10 daily observations and six hashes. B8 matched both archived Malton endpoints. [Sequential opening-day CPU](world-simulation-baseline.md#b9-measurements) was 39.59 / 22.11 seconds.
+
+Use the [headless setup](world-simulation-baseline.md#reproduction) and PowerShell 7 from repository root. Run the matrix below with the B9 observer on `52eee7d` for ORIGINAL and B8 REVISED, then on B9 for REVISED. Keep the three JSONL summaries beside their case directories. On B9 run the [B0 opportunity loop](#controls-and-replication) for both policies and concatenate the two [isolated day](#b8-controls-and-reproduction) JSONL results in mode order. Pass the six file paths to the [verifier](../tools/verify_npc_behaviour_b9.mjs). Without arguments it checks the retained reports.
+
+```powershell
+$cases = foreach ($map in '4815 malton 4000 7','307 random medium 60','4815 random medium 60') {
+    foreach ($mode in 'LEGACY','HYBRID') { "$mode $map" }
+}
+& godot/tools/world_simulation_campaign.ps1 -GodotPath $engine -BehaviourDiagnostics -BehaviourPolicy $policy -Workers 6 -Cases $cases
+& $console --headless --path godot --audio-driver Dummy --script res://tests/npc_zombie_session_test.gd
+node godot/tools/verify_npc_behaviour_b9.mjs $original $b8 $b9 $times $originalTrials $revisedTrials
+node godot/tools/verify_npc_behaviour_b9.mjs
+```
+
+## B9 follow-up
+
+30 December 2026 · [Daily observations](../reports/npc-behaviour-b9-followup-campaigns.jsonl) · [Tests](../reports/npc-behaviour-b9-followup-regression.jsonl) · [CPU](world-simulation-baseline.md#b9-follow-up) · [Decision](npc-behaviour-design.md#b9-follow-up--withdrawal-before-recovery)
+
+### Paired design
+
+Eight runs per mode and seed. Each started with the same Medium 30×20 layout, 90 human NPCs, 90 zombie NPCs, stationary Private and opening random state. Use random seeds 307 and 4815 in LEGACY and HYBRID for 60 days. The controls replay [B9](#b9-measurements) with passive recovery observations. Each opening experiment changes one aspect of B9 or adds to the preceding experiment. The behaviour comparisons use the normal opening. No intervention compensates for deaths. Shared starting seeds cannot keep later random draws aligned after different actions or skipped stir rolls.
+
+| Arm | Opening and subsequent eligibility |
+| --- | --- |
+| control | Standard B9 with 14 standing and 76 dormant. Every dormant corpse gets the usual 20% daily chance to stir. |
+| labs | Replace every seventh non-assistant human job with a standard Lab Assistant before setup. The two cities start with 20 and 24 assistants instead of 9 and 13. Other occupations lose those slots. |
+| cold | Four standing and 86 dormant. Ordinary daily draws from the first midnight. |
+| xp | Same four standing. Each midnight make a cumulative fraction of the other 86 eligible in roster order, rounded down. Use human-form XP earned by the starting human cohort divided by 9,000, capped at one. Spending XP or dying never reverses progress. |
+| skills | Also cap the fraction at the number of distinct starting humans who bought at least one human skill divided by 45. The two thresholds test 100 mean XP and half the starters buying a skill. They are exploratory assumptions. |
+| escape | Standard opening plus the REVISED withdrawal change alone. |
+| cover | Add a final pass at the barricade before sleep, reserving three AP and preserving ground access. |
+| repair | Also let equipped builders consider local repairs from a secure room before discretionary outings. With a clear doorway and at least 20 AP beyond the repair price, tolerate one visible zombie on a neighbouring street. |
+
+Eligibility in the last two opening experiments merely permits the ordinary stir draw. Standing still costs AP. These experiments do not change slain survivors, revival, Brain Rot or the ongoing strength of any actor. Neither gate knows whether a particular street has a defender. Both can stall when contact is rare or income concentrates among a few actors.
+
+### How the controls failed
+
+Across both LEGACY cities, 189 of 204 human deaths were indoors. In 127 cases the actor began the fatal recovery with a standing non-seeker already in the room. A decision trace on 4815 showed defenders stopping after an attack with eight AP and no adjacent intact refuge. The same branch ran before the existing fallback for unarmed medical workers. The [regression scene](../tests/npc_collapse_test.gd) separates the missing exit decision from cases where there is nowhere quiet to go.
+
+| LEGACY controls combined | Humans | Held safehouses | Ruins | Memories / Ransack purchases | Builders | Technicians / carrying syringes | Deaths / returns |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Day 10 | 169 | 95 | 0 | 4 / 0 | 16 | 16 / 3 | 13 / 2 |
+| Day 20 | 148 | 83 | 29 | 13 / 4 | 14 | 18 / 3 | 38 / 6 |
+| Day 30 | 130 | 56 | 106 | 41 / 6 | 18 | 15 / 3 | 70 / 20 |
+| Day 40 | 60 | 15 | 288 | 86 / 21 | 6 | 6 / 2 | 144 / 24 |
+| Day 50 | 3 | 1 | 423 | 94 / 26 | 0 | 1 / 0 | 201 / 24 |
+
+The early losses preceded ruin. Later the pool of intact shelter shrank as hunters learned door and ruin skills. Only five technicians ever held syringes, four actually injected and returns stopped by day 40. Counts of skills are cumulative purchases. Builders, technicians and carriers are standing census counts and may overlap. Repeated deaths and breaches are events. The parallel loss of buildings and specialists is evidence of a reinforcing problem, with no separate causal estimate for each skill.
+
+LEGACY has no strategic follow-up. HYBRID accumulated just 552 breaches and 17 ruins by day 30 against 1,127 and 106 in LEGACY. It also had only 45 first human buyers against 66. Cadence affects work and exposure on both sides. No scheduling adjustment is required to reproduce the collapse.
+
+### Opening experiments
+
+Pairs within cells are the two seeds in order. The last two columns aggregate the two cities at day 20. XP is total human-form earnings divided by 180 and rounded. Buyers count distinct members of the starting human cohorts with a human skill purchase. A hunter-day is 14,400 steps in the standing non-seeking zombie state.
+
+| Mode and opening | Humans day 60 | Dormant day 60 | Hunter-days through day 60 | Mean XP day 20 | Buyers day 20 |
+| --- | --- | --- | --- | --- | --- |
+| LEGACY control | 0 / 0 | 0 / 0 | 10,019 | 80 | 59 |
+| LEGACY labs | 0 / 0 | 0 / 0 | 10,012 | 85 | 63 |
+| LEGACY cold | 0 / 0 | 0 / 0 | 9,913 | 93 | 66 |
+| LEGACY xp | 3 / 0 | 0 / 0 | 7,415 | 78 | 48 |
+| LEGACY skills | 0 / 13 | 0 / 23 | 5,276 | 61 | 34 |
+| HYBRID control | 15 / 27 | 0 / 0 | 10,020 | 50 | 39 |
+| HYBRID labs | 49 / 36 | 0 / 0 | 10,038 | 55 | 41 |
+| HYBRID cold | 25 / 80 | 0 / 0 | 9,932 | 50 | 40 |
+| HYBRID xp | 38 / 65 | 3 / 38 | 3,840 | 23 | 11 |
+| HYBRID skills | 90 / 33 | 65 / 35 | 2,171 | 20 | 11 |
+
+* **More assistants** improved HYBRID endpoints. In LEGACY, 11 injectors instead of four produced 38 returns instead of 24, alongside 218 deaths instead of 204. The cities actually accumulated fewer standing survivor-days, 4,965 against 5,948. A job swap also displaces combat and other professions. It cannot guarantee reachable supplies, patients or shelter.
+* **Fewer starters** bought at most one extra day before half the original dead had stirred. Both cold LEGACY cities lost everyone. HYBRID varied widely despite similar total hunter exposure.
+* **XP pacing** gave a real training lead relative to exposure. At the first daily census with 45 or fewer dormant corpses, LEGACY had 24 and 17 first buyers on days 17 and 21, against three and one on day two in the controls. Both cities then faced full activation and had just three humans left between them at day 60. The lead did not translate to faster training per calendar day.
+* **Adding the purchase gate** slowed both sides. HYBRID 307 retained all 90 humans while 65 zombies were still dormant and only 13 humans had bought skills by day 60. The same gate left HYBRID 4815 with 33 humans. Skills and XP are unevenly distributed, and combat, sampling and treatment opportunities themselves depend on contact. Keep the existing opening and daily mechanics. These tests give no reliable rule for how much pressure a population can handle.
+
+### Survivor decisions with standard openings
+
+Pairs are seed 307 / 4815. Remaining columns combine the two cities. Survivor-days sum time standing as a human, including time after revival. Contact deaths here mean deaths while offline following recovery begun with a standing hunter in the room. The repair row is the shipped REVISED experiment.
+
+| Mode and decision | Humans day 40 | Humans day 60 | Survivor-days | Contact deaths | Repairs | Ruins day 60 | Hunter attacks | Breaches | Hunter XP/AP |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| LEGACY B9 | 38 / 22 | 0 / 0 | 5,948 | 127 | 7 | 445 | 21,662 | 1,435 | .0462 |
+| LEGACY escape | 65 / 49 | 1 / 0 | 7,211 | 1 | 5 | 461 | 20,456 | 1,559 | .0479 |
+| LEGACY cover | 67 / 61 | 1 / 1 | 7,708 | 0 | 13 | 455 | 22,023 | 1,807 | .0516 |
+| LEGACY repair | 74 / 61 | 0 / 1 | 7,810 | 0 | 8 | 439 | 22,377 | 1,815 | .0517 |
+| HYBRID B9 | 72 / 80 | 15 / 27 | 8,716 | 70 | 2 | 359 | 16,326 | 975 | .0344 |
+| HYBRID escape | 72 / 85 | 33 / 61 | 9,628 | 0 | 2 | 245 | 13,239 | 1,331 | .0329 |
+| HYBRID cover | 84 / 87 | 63 / 87 | 10,332 | 0 | 0 | 49 | 9,488 | 1,164 | .0247 |
+| HYBRID repair | 84 / 87 | 63 / 87 | 10,332 | 0 | 0 | 49 | 9,488 | 1,164 | .0247 |
+
+**Keep REVISED experimental.** The escape decision addresses a specific fatal recovery pattern. It transfers some risk to the street. Deaths during street recovery increased from 15 to 28 in LEGACY and from zero to seven in HYBRID. Barricading before recovery added survivor-days in both modes. The additional repair option worked in controlled scenes, with mixed campaign evidence. Compared with cover alone, LEGACY gained 102 survivor-days and finished with 16 fewer ruins but completed five fewer repairs and lost one additional standing survivor at the endpoint. HYBRID saw no additional benefit. Retain the option for its local utility. Do not infer a general repair throughput gain.
+
+**The remaining LEGACY failure is late and severe.** On day 40 the two cities still held 58 safehouses, with 16 builders, eight equipped, 22 kits and 13 syringes on technicians. By day 50 this fell to 13 safehouses, two builders, one equipped, no kits and no stocked technicians. Repairs and returns stopped by day 45. By day 60 there were 439 ruins among 496 buildings, no held safehouses and 179 seekers. The ordinary costs of aging ruins, required tools, lights in dark buildings and the need to clear standing zombies all constrain rebuilding. A viable decision in one room cannot guarantee a staffed repair and revival network.
+
+Hunter decisions and combat rules stayed fixed throughout the follow-up. The final cities accumulated 9,988 / 10,047 hunter-days in LEGACY / HYBRID against 10,019 / 10,020 in the controls. Hunter income rose in LEGACY. HYBRID hunters attacked less and earned less per AP despite more breaches. Reduced contact also left HYBRID with 58 first human buyers against 60. These paths reflect different work and encounter opportunities. Two development seeds cannot establish equilibrium or isolate every scheduling effect. Longer Malton runs, moving players, independent validation and the loss of stocked specialists remain open.
+
+### Reproducing the study
+
+Use the [headless setup](world-simulation-baseline.md#reproduction), PowerShell 7 and separate project copies to keep the runtime variants isolated. Start with the follow-up tree including its tests and runner. In a disposable copy, the four files below from `52eee7d` give the B9 control because B9 itself left those files unchanged. Retain all B9 zombie and scheduling code in every copy. Run the five opening cases on that control copy. For the last three batches use `-CollapseStudy control` so that runtime behaviour is the only variable.
+
+| Batch | Files under `godot/scripts/` |
+| --- | --- |
+| control, labs, cold, xp, skills | Use `npc_ai.gd`, `shelter_work.gd`, `npc_utility/field_work.gd` and `npc_utility/cooperation.gd` from `52eee7d` |
+| escape | Use both follow-up utility files with the overnight barricade block in `cooperation.gd` omitted |
+| cover | Use both complete follow-up utility files with the original two repair files |
+| repair | Complete follow-up tree |
+
+```powershell
+$cases = foreach ($seed in 307,4815) {
+    foreach ($mode in 'LEGACY','HYBRID') { "$mode $seed random medium 60" }
+}
+& godot/tools/world_simulation_campaign.ps1 -GodotPath $engine -Workers 4 -Cases $cases -BehaviourPolicy REVISED -CollapseStudy $arm
+& $console --headless --path godot --audio-driver Dummy --script res://tests/npc_collapse_test.gd
+node godot/tools/verify_npc_collapse.mjs $control $labs $cold $xp $skills $escape $cover $repair
+node godot/tools/verify_npc_collapse.mjs
+```
+
+Keep each summary beside its four case directories for terminal save hash checks. The [verifier](../tools/verify_npc_collapse.mjs) checks the reduced archive without arguments. The engine harness audits individual ledgers, clocks and save round trips. The reducer also checks AP flows, XP, actor time, opening conditions and exact B9 replay including all four final save hashes. Observed campaigns ran concurrently and do not provide CPU timings.
+
+## B9 strategic-only campaigns
+
+30 December 2026 · [Daily city and district data](../reports/npc-behaviour-b9-strategic.csv) · [Daily purchases by skill](../reports/npc-behaviour-b9-strategic-skills.csv) · [Test harness](../tests/npc_strategic_study.gd) · [Verification](../tools/verify_npc_strategic.mjs)
+
+**Three of four skill-linked cities lost at least 85 of 90 standing humans by the 50-hour mark.** The fourth retained everyone and bought only one human skill. Where the game became dangerous it usually stayed red. The danger arrived at very different times.
+
+### Translating play time
+
+The [clock](../scripts/simulation.gd) advances one game minute per real second at normal speed. The player gains one AP per 30 simulated minutes, including during sleep. Only sleeping NPCs get the double gain. At the [default 32× sleep speed](../scripts/catalog.gd), 180 seconds of continuous play spends the assumed 50 AP and normally earns six back. Assume the player starts spending before the first refill and starts sleep at six AP. Repaying 44 AP takes 1,320 game minutes or 41.25 real seconds. This gives 16.27 cycles per hour, 813 complete cycles plus part of the next over 50 hours, and 846.96 game days including the partial cycle. Use **day 847**.
+
+If the session instead ends at zero AP, full sleep costs 46.875 seconds. That gives 15.87 cycles per hour and about 925 game days. At day 925 all four skill-linked cities had the same human counts, losses, returns and purchase totals as at day 847. Human XP on 911 had risen from 7,635 to 7,683. These estimates exclude menus, sleep interruptions, AP debt, capped refills and CPU slowdown. The player clock sets the observation window only. No player took actions in these cities.
+
+### Experiment
+
+Run REVISED with the strategic scheduler for every block on 30×20 Medium random maps. Each map has six 10×10 districts, 248 buildings, 90 human NPCs and 90 initial zombie NPCs. The existing B9 **skills** experiment starts four standing. At midnight the fraction of the other 86 eligible to stir is the least of one, cumulative human-form earnings of starting humans divided by 9,000, and the number of distinct first human skill buyers divided by 45. Round the additional eligible count down. The normal daily 20% roll and paid stand still apply. The **control** uses 14 standing with all remaining corpses eligible immediately. Compare within seed. This pairing measures the combined opening and release rule. No job changes, new NPCs, adaptive quota or changes to gameplay.
+
+### Human population over time
+
+| Opening and seed | Day 60 | Day 120 | Day 180 | Day 360 | Day 450 | Day 600 | Day 847 | First day at 45 or fewer |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Skills 307 | 87 | 74 | 2 | 2 | 2 | 2 | 2 | 133 |
+| Skills 4815 | 90 | 90 | 90 | 90 | 90 | 90 | 90 | Never observed |
+| Skills 23 | 80 | 1 | 1 | 1 | 1 | 1 | 1 | 83 |
+| Skills 911 | 90 | 90 | 90 | 90 | 50 | 5 | 5 | 453 |
+| Control 307 | 79 | 11 | 10 | 6 | 6 | 2 | 2 | 88 |
+| Control 4815 | 57 | 0 | 0 | 0 | 0 | 0 | 0 | 65 |
+| Control 23 | 71 | 1 | 0 | 0 | 0 | 0 | 0 | 84 |
+| Control 911 | 51 | 5 | 4 | 4 | 4 | 4 | 4 | 63 |
+
+The three skill-linked crossings were roughly 7.8, 4.9 and 26.7 hours of play. Seed 911 had no human death until day 400, then fell to eight survivors by day 480. Judging it after 60 days would miss that reversal. The mean endpoint of 24.5 humans is strongly influenced by 4815. The median was 3.5. The controls all reached half population within 88 days.
+
+### Death, revival and progression through day 847
+
+Losses and returns count events, including repeat deaths. Returns are paid human stands after injection. All injections had completed by this census. XP is cumulative before purchases by acting form. Buyers count distinct starting humans purchasing a human skill, including buyers who later died. Living buyers are the standing subset. Starting skills are excluded.
+
+| Opening and seed | Deaths | Returns | Human XP | Human XP/AP | Purchases | Buyers / living | Zombie XP | Zombie purchases |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Skills 307 | 96 | 8 | 10,857 | .1510 | 66 | 36 / 1 | 8,904 | 67 |
+| Skills 4815 | 0 | 0 | 600 | .0151 | 1 | 1 / 1 | 427 | 2 |
+| Skills 23 | 89 | 0 | 7,812 | .1232 | 43 | 28 / 1 | 7,194 | 54 |
+| Skills 911 | 85 | 0 | 7,635 | .0700 | 43 | 24 / 3 | 9,025 | 71 |
+| Control 307 | 103 | 15 | 10,739 | .0772 | 67 | 34 / 1 | 11,479 | 80 |
+| Control 4815 | 95 | 5 | 6,804 | .1191 | 32 | 20 / 0 | 7,467 | 37 |
+| Control 23 | 94 | 4 | 7,402 | .1157 | 46 | 29 / 0 | 9,360 | 44 |
+| Control 911 | 87 | 1 | 6,801 | .1251 | 37 | 22 / 2 | 8,536 | 35 |
+
+The four experimental cities recorded 270 human deaths and eight returns. Two injectors on 307 made all eight. Seven returns lasted at least a day, but every revived patient died again before the endpoint. On 23 and 911, ten and eight Lab Experience purchases respectively failed to translate into a single injection. Across the four cities 89 humans bought skills and only six buyers were still standing as humans. On 4815 the sole purchase was Construction on day eight. That city stopped earning human XP after day 60.
+
+### How dangerous was the endgame?
+
+| Skills seed | Humans | Hunters | Seeking revival | Dormant | Ruins | Held shelters | Districts at day 847 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 307 | 2 | 72 | 88 | 18 | 226 | 2 | 6 red |
+| 4815 | 90 | 5 | 0 | 85 | 7 | 66 | 1 green, 5 yellow |
+| 23 | 1 | 57 | 89 | 33 | 231 | 1 | 6 red |
+| 911 | 5 | 49 | 85 | 41 | 230 | 1 | 5 red, 1 grey |
+
+Deaths did add to the visible undead population. Every former human standing as a zombie at every daily census was a revival seeker. The [death rule](../scripts/simulation.gd) assigns that goal to original human NPCs. The [district assessment](../scripts/suburb_index.gd) subtracts seekers from zombie pressure. For example, 160 standing undead on 307 meant 72 hunters. Dormancy alone is a poor danger measure.
+
+Count each seed once per day on days 1–847. A three-way mix requires green, yellow or orange, and red or grey **at the same census**. It occurred on 307 during days 114–118 and on 911 during days 430–433, 436 and 438–440. That is 13 of 3,388 city-days (0.38%). Seed 23 passed from mixed intermediate and dangerous conditions to near-total loss without a simultaneous green district. Seed 4815 never recorded red or grey. All six districts were red or grey on 703, 0, 753 and 362 days respectively in table order. No district recorded a return from an observed red/grey loss to green/yellow under the existing campaign recovery measure. Daily sampling can miss shorter changes.
+
+**High danger and sustained action diverged.** Over days 601–847, the four cities together recorded just one additional hunter attack. Most potential victims were dead or unreachable in practice. In the quiet outlier 4815, days 61–847 added exactly 47,213 moves, 47,213 entries and 47,213 exits without a single hunter attack. The counts warrant tracing repetitive travel and entry choices before changing reanimation. They cannot prove an individual repeated the same path. Skills gate future contact while contact supplies most XP. An uneventful opening can therefore persist for hundreds of days. A player could disturb those patterns. These experiments measure background strategic play only.
+
+### Reproduction and validation
+
+From the project root with PowerShell 7 and the [headless setup](world-simulation-baseline.md#reproduction), use the following for each opening. Keep the case directories beside the runner's printed output prefix. The verifier reads the daily logs and terminal saves directly.
+
+```powershell
+$cases = foreach ($seed in 307,4815,23,911) { "HYBRID $seed random medium 935" }
+foreach ($arm in 'skills','control') {
+    & godot/tools/world_simulation_campaign.ps1 -GodotPath $engine -StrategicOnly -CollapseStudy $arm -BehaviourPolicy REVISED -Cases $cases -Workers 4
+}
+node godot/tools/verify_npc_strategic.mjs $skillsPath $controlPath
+node godot/tools/verify_npc_strategic.mjs
+```
+
+The archive covers the common 0–934 window, 7,480 daily rows plus the day-935 save hashes. The original control 911 terminal check loaded with standard player radii. A travelling horde changed to detailed mode, preventing emission of that final row. The [reload factory](../tests/world_simulation_campaign.gd) now preserves all-strategic membership for this harness. Independently reloaded all eight original terminal files and verified population integrity, clock, RNG, metrics and world events. Retained the uninterrupted daily observations without extrapolating the missing row. No result at either 50-hour horizon depends on that row.
+
+## B9 strategic balance
+
+30 December 2026 · [Daily censuses](../reports/npc-behaviour-b9-balance.csv) · [Skill purchases by day](../reports/npc-behaviour-b9-balance-skills.csv) · [Earlier comparison](../reports/npc-behaviour-b9-strategic.csv) · [Decision rules](npc-behaviour-design.md#b9-strategic-balance-follow-up)
+
+### Protocol
+
+Reuse the four skill-linked starts in seed order 307, 4815, 23 and 911. Each 30 × 20 medium city has six districts, 90 human starters and 90 dedicated zombies, four initially standing. All 600 blocks stay strategic. The player is absent. The verifier matches opening RNG states, counts purchases and checks population, exposure, earnings, collapse days and terminal hashes. Paired starts do not keep later random draws aligned after behaviour changes. These are tuning seeds, with no independent holdout.
+
+At midnight the existing study permits 4 + floor(86 × min(1, human-form XP / (90 × release XP), distinct human buyers / 45)) dedicated zombies. Eligibility still requires an ordinary stir and paid stand. The reference denominator is 100 XP per starter. Raising it delays pressure, even after most actors learn useful skills. It does not delay human deaths or change the rules for returning from death. These are test settings only.
+
+The horizon remains 935 days, covering the earlier 847 and 925 day estimates. Sample daily before stopping. Stop at zero standing humans and no pending injection, or after three days with at most nine standing and no pending injection or return. From bal4 onward another stop covers seven days with at most 18 standing, no green or yellow district and no pending injection or return. These are measurement cutoffs. No NPC sees them. A stop does not prove extinction. Negative limits are retained common prefixes of superseded experiments. They have no final save claim. Missing measurements are −1. Terminal old_ruins counts ruins at least 50 days old. Their base repair cost is at least 51 AP before any applicable discount.
+
+### What the trials isolated
+
+* The old 4815 run alternated moves, entries and exits for hundreds of days with no attack. Seeded door choices and completing exploration helped expose real targets. Another failure appeared during the slower screens. Builders could restore the same wall between attacks, while each hit looked productive. A six-hour memory could expire during an ordinary ten-hour recovery for 20 AP. Counting net progress across rest allowed a new search.
+* The random maps had no advertised revive points in the earlier terminal saves. Specialist coverage and access to hospitals and labs varied by district. Scanners, a common public meeting place and cross-district supply trips let trained workers find real patients. Deaths and returns are events, including repeated conversions. High turnover alone does not demonstrate durable rescue.
+* A dead survivor can still be infected after revival. In bal7slow, seed 4815 reached 52 deaths from infected actions by day 121. This differs from simply being infected when killed. A kit can cure the infection before the AP charge takes HP. The later trials also count survivors waiting at 1 HP. They remain in the human total.
+* An eligible hunter can stand again repeatedly after a kill. Humans need a sample, syringe, route and living rescuer. Ruins gain one base repair AP per full day. The same strategic schedule allows progress on both sides, but cannot compensate for loss of tools, services or medical reach. No population feedback or change to prices, rolls, starting equipment, Brain Rot, XP or combat resolution was used.
+
+| Trial | Full release XP | Main decision tested |
+| --- | ---: | --- |
+| bal1 | 100 | Axe acquisition and training, gun-specific training gate, meeting points, door choice |
+| bal2 | 100 | Basic Firearms threshold, office surveys and longer supply trips |
+| bal3 / bal3slow | 100 / 1,000 | Share axes, limit weak outings, hold kits and coordinate on a central churchyard |
+| bal4 | 100 | Cross-district leads and six-hour siege memory |
+| bal5 / bal5slow | 100 / 2,000 | Inspection patrols and broader training |
+| bal6 / bal6slow / bal6long | 100 / 2,000 / 5,000 | Remember rebuilt walls across recovery |
+| bal7 / bal7slow | 100 / 2,000 | Kit reserves, infection triage and earlier withdrawal |
+| bal8 / bal8slow / bal8long | 100 / 2,000 / 5,000 | Avoid lethal spending, help infected patients and hold when armed without safe cover |
+| bal9 / bal9slow / bal9mid / bal9long | 100 / 2,000 / 3,500 / 5,000 | Up to nine funded strikes per isolated target, only Doctors and Medics deliberately heal zombies for XP |
+| trail1 / trail2 / trail35 / trail5 | 100 / 2,000 / 3,500 / 5,000 | Retain a scent source without renewing a failed siege on an unchanged address |
+
+### Matched day 40 at the original pace
+
+Totals across the same four maps, 360 starting humans. Earlier runs did not count kills. An attack is an attempt. A kill is a knockdown, so the same opponent can be killed again.
+
+| Decisions | Standing | Deaths | Returns | Human XP | Purchases | Buyers | Kills | Repairs | Ruins | Red/grey recoveries |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Earlier skills | 357 | 3 | 0 | 5,985 | 24 | 19 | — | 0 | 22 | 0 |
+| bal8 | 185 | 225 | 50 | 81,676 | 704 | 250 | 999 | 112 | 548 | 2 |
+| bal9 | 204 | 207 | 51 | 92,246 | 838 | 276 | 1,173 | 116 | 538 | 5 |
+
+In bal9, combat earned 75,169 XP, extraction 7,944, healing 8,510 and revival 510. Survivors used axes for 91,290 of 117,298 strikes and guns for 1,807. They healed other survivors 1,673 times and performed 31,383 barricade actions. Hunter attacks rose from 3,251 to 52,904, breaches from 103 to 1,264 and hunter XP/AP from 0.050 to 0.137. This includes the feedback from faster release. It is not a test with fixed exposure.
+
+On seed 4815 at day 40, one buyer and 541 hunter attacks became 70 buyers and 12,124 hunter attacks. Across all four maps, purchases included 144 Hand-to-Hand, 100 Axe Proficiency, 133 Construction, 73 First Aid and 74 Lab Experience. All four bal9 cities made every initial zombie eligible by days 23 / 29 / 24 / 30. Half-population days were 49 / 41 / 36 / 43. By the four stops, 293 of 329 standing seekers were at potential meeting sites, and 64 of 397 deaths were repeat deaths. Services could not keep up once the network failed. There were no deaths directly from infection at this pace. The slower trials are needed to observe longer-term infection pressure.
+
+### Later stalls and trade-offs
+
+The 2,000-XP comparison illustrates a trade-off. At day 100, bal6slow had 241 standing humans, 254 kits and 438 ruins. After changes to care and retreat, bal8slow had 348 standing, 648 kits and 210 ruins. Longer attacks in bal9slow yielded 1,424 kills against 1,198 in bal8slow but only 314 standing humans and 263 ruins. Earlier earnings also advanced release. Longer fights help progression and carry a survival cost.
+
+The first three bal9slow saves had 51 former technicians carrying syringes on the wrong side of the revival queue and zero stocked living technicians. Seed 911 had 20 humans but no functional lab, available syringe, repair, return, kill or skill purchase throughout days 220–250. Only extraction earned XP. The run was stopped manually. In bal8long, seed 23 was stopped after days 390–450 passed with no kills, repairs, returns or green/yellow districts. Negative limits record the retained windows. Some earlier short screens were superseded for all four seeds.
+
+A high headcount could also hide deadlock. In bal9long, seed 23 held 81 humans through days 550–600 with 19,197 wall strikes and 4,800 moves, zero productive arrivals and zero attacks on humans. Seed 911 had 20 people, no functioning lab, 25,887 wall strikes and zero attacks on humans over days 480–530. Retained those manual endpoints. The code treated a persistent Scent Trail like fresh sight even when the address stayed behind the same rebuilt wall. A controlled test reproduced this bypass. The correction keeps the actual trail and allows dispersal. A new location and a visibly weakened wall still warrant pursuit.
+
+At 5,000 XP and day 200, changing trail handling increased human kills from 1,344 to 1,916, returns from 109 to 286 and purchases from 951 to 1,404, while standing humans fell from 302 to 270. The previous quiet city on seed 23 reached 314 returns and 583 purchases by its day-371 stop. It again became dangerous. All four final 100-XP save hashes matched bal9, where nobody had purchased Scent Trail.
+
+### Final release comparison
+
+A recovery requires an observed transition into red or grey followed by yellow or green, possibly through orange. Repeated red entries can occur before one recovery. A mixed day requires green, yellow or orange, and red or grey together in the same city. Queue clears count city-wide positive-to-zero changes in the proxy with at least one return that day. Movement also affects the proxy. These counts are conservative indicators of service, not verified individual wait times. See the [per-seed results](../reports/npc-behaviour-b9-balance-summary.csv).
+
+The following are cumulative outcomes at each run's own stop. Longer runs have more opportunities. Compare fixed days above for rates and progression.
+
+| XP for full release | Stop days in seed order | Deaths | Returns | Human XP | Purchases | Kills | Mixed days / observed days | Returns from red or grey / losses |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 58 / 53 / 48 / 56 | 397 | 68 | 108,403 | 959 | 1,388 | 3 / 215 | 6 / 70 |
+| 2,000 | 173 / 142 / 190 / 178 | 781 | 441 | 223,221 | 1,796 | 2,618 | 17 / 683 | 3 / 48 |
+| 3,500 | 204 / 193 / 245 / 280 | 806 | 484 | 213,692 | 1,664 | 2,432 | 83 / 922 | 0 / 70 |
+| 5,000 | 310 / 210 / 371 / 262 | 944 | 609 | 256,284 | 1,964 | 2,798 | 46 / 1,153 | 3 / 65 |
+
+**None of the four settings sustained a 50-hour game.** Every final run met a collapse criterion before day 847. The 3,500-XP setting produced the most mixed days, with 10 / 17 / 40 / 16 per city and 227 orange-to-yellow/green transitions. No district on that setting recovered to yellow or green after entering red or grey. The 5,000-XP setting kept every city going longest relative to the original 100-XP pace. By the stops 297 of the 360 original zombies were still dormant. Stretching the opening alone failed to create sustainable pressure and recovery.
+
+| Full release XP | Humans on day 100 | Human XP | Purchases | Living generalists | Kills | Returns | Repairs | Ruins |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 2,000 | 319 | 108,885 | 954 | 34 | 1,377 | 85 | 363 | 242 |
+| 3,500 | 328 | 83,423 | 720 | 25 | 1,046 | 66 | 292 | 193 |
+| 5,000 | 356 | 66,963 | 598 | 21 | 834 | 21 | 231 | 76 |
+
+At 2,000 XP on seed 23, 77 humans were standing on day 170 and four on day 190 despite 215 cumulative returns. Across the four cities at that pace, 101 converted workers carried syringes and knew Lab Experience at the stops. Only one living worker met both conditions. The queue proxy cleared with returns on 19 days, yet 248 of 340 remaining seekers were at meeting sites at the end. Survivors healed others 4,151 times, placed or reinforced barricades 74,919 times and completed 855 repairs. Of 856 final ruins, 266 were at least 50 days old. Infection killed nobody through their own AP spending in the final experiments. Up to eight people in one census were waiting at critical HP. They are still counted as standing.
+
+### Hunter work and scheduling
+
+| XP | Hunter XP/AP | Standing AP | Walking AP | Productive arrivals / moves | Attacks | Breaches | Ransacks | Ruin actions |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | 0.110 | 16,748 | 229,627 | 18,045 / 119,174 | 65,469 | 1,547 | 4,920 | 981 |
+| 2,000 | 0.202 | 21,894 | 95,831 | 20,775 / 69,529 | 78,305 | 1,557 | 8,461 | 1,673 |
+| 3,500 | 0.216 | 19,063 | 77,964 | 17,603 / 63,706 | 66,091 | 1,444 | 8,620 | 1,706 |
+| 5,000 | 0.218 | 20,705 | 97,759 | 20,211 / 81,670 | 68,973 | 1,496 | 8,754 | 1,732 |
+
+A prompt follow-up means another opportunity within three simulated minutes of a strategic action that left AP and a standing actor. Across the four final settings, survivor attack opportunities resumed promptly 90.2–92.2% of the time, barricading 86.8–87.7%, search 99.0–99.2%, repair 98.2–99.4%, revival 93.1–98.5% and reload 85.3–91.3%. Hunter attacks resumed promptly 85.8–88.6%, bites 80.2–85.0% and wall strikes 72.7–74.6%. These are opportunities, not guaranteed completions. The audit does not show systematic priority for hunter combat over survivor work. It does not isolate every effect of cadence.
+
+The evidence points to faster XP accelerating the experimental opening, followed by repeated exposure, loss of staffed services and increasingly expensive repairs. Hunters pay to stand and act again. An infected returnee needs a functioning chain of care. More combat and more revivals did not protect that chain. Keep the production defaults and test further changes on independent seeds, larger maps and Malton before recommending a release rule.
+
+### Reproducing the balance study
+
+Use PowerShell 7, Node 24 and the existing headless setup. The archived comparison includes superseded tuning screens without separate source snapshots. The current checkout implements the final four arms. The [verifier](../tools/verify_npc_strategic.mjs) without input files checks the stored daily, skill and summary tables. Supplying trial paths regenerates those three balance files with just the supplied trials. Use a separate working copy to preserve the historical screens during regeneration.
+
+```powershell
+node godot/tools/verify_npc_strategic.mjs --balance
+$cases = foreach ($seed in 307,4815,23,911) { "HYBRID $seed random medium 935" }
+$trials = foreach ($xp in 100,2000,3500,5000) {
+    $run = & godot/tools/world_simulation_campaign.ps1 -GodotPath $engine -StrategicOnly -CollapseStudy skills -FullReleaseXP $xp -StopOnCollapse -BehaviourPolicy REVISED -Cases $cases -Workers 4
+    $label = @{100='trail1';2000='trail2';3500='trail35';5000='trail5'}[$xp]
+    "$label,935,$xp,$($run[0].Substring(11))"
+}
+node godot/tools/verify_npc_strategic.mjs --balance @trials
+```
+
+The [archive](../reports/npc-behaviour-b9-balance-summary.csv) covers 92 starts, including 24 partial observations and 68 terminal save checks. The 16 final runs all verified their saves. No human fist attack or injection of a dedicated zombie was recorded across 682,489 final human attacks and 1,602 completed returns. See [performance and regression evidence](world-simulation-baseline.md#b9-strategic-balance-follow-up).

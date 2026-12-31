@@ -10,15 +10,16 @@ const SPACING := 3 * MINUTE
 const MAX_DELAY := 5 * MINUTE
 const MAX_SEARCHES := 8
 const BASE_FOLLOWUPS := 8
-# A distant supply run has to get out and back as well as search. Allow
-# four more travel turns. Longer trips may still span assessments.
+# The allowance for a distant supply run covers travel, a bounded search
+# and re-entry. Long trips share the service ceiling and can span assessments.
 const MAX_FOLLOWUPS := BASE_FOLLOWUPS + 4
 # An eight-block service trip, three scan/injection pairs and re-entry.
 const SERVICE_FOLLOWUPS := 23
 const MAX_FREE := 2
 const LIFETIME := 180 * MINUTE
-const MAX_STRIKES := 5
-const OBJECTIVES := ["supply", "field", "return", "repair", "reinforce", "event", "hunt", "treatment", "sortie", "service", "recover"]
+# One step each way and re-entry still fit within a single invitation.
+const MAX_STRIKES := MAX_FOLLOWUPS - 3
+const OBJECTIVES := ["supply", "field", "return", "repair", "reinforce", "event", "hunt", "treatment", "sortie", "service", "recover", "local", "patrol"]
 const SECONDARY := ["", "return", "revive", "enter", "attack"]
 const SORTIE_PHASES := ["attack", "return", "aid", "whack", "fak"]
 var arrivals := Schedule.new()
@@ -64,12 +65,15 @@ func plan(s, a: Dictionary, primary: String, goal: int, secondary: String, safe_
 		# A different opportunity discovered on an extra turn cannot renew the
 		# chain. Only a regular assessment or detailed turn can open a new one.
 		var trip: bool = primary == "supply" and goal != safe_site and not s.npc_in_detail(a)
-		var allowance := MAX_FOLLOWUPS if trip else BASE_FOLLOWUPS
+		var allowance := maxi(MAX_FOLLOWUPS, travel_ap + return_ap + MAX_SEARCHES) if trip else BASE_FOLLOWUPS
+		allowance = mini(allowance, SERVICE_FOLLOWUPS)
 		if primary == "service": allowance = SERVICE_FOLLOWUPS
+		if primary == "patrol" or (primary == "sortie" and secondary == "attack"): allowance = MAX_FOLLOWUPS
 		job = {"start_ap":a.ap, "expires":s.clock_step + LIFETIME, "due":0,
 			"remaining":0 if _following else allowance, "searches":0, "free":0}
 		a.ap_session = job
 	if job.get("primary") != primary or job.get("goal") != goal:
+		if primary not in ["service","supply","return"]: job.remaining = mini(job.remaining, MAX_FOLLOWUPS)
 		plans += 1
 		job.searches = 0
 		if primary == "sortie": job.strikes = 0
@@ -94,6 +98,11 @@ func approach(s, a: Dictionary, goal: Dictionary, primary: String, target := -1)
 	var back: int = s.scent_distance(goal, s.blocks[cover]) + 1 if a.human else 0
 	var activity := "attack" if primary == "hunt" else "enter"
 	var price: int = s.repair_cost(goal) if primary == "repair" else s.cost(a, activity)
+	if not a.human:
+		travel = s.ZombieSession.travel_ap(s, a, goal)
+		# A seeker can wait on the street. Hunters need an action on arrival.
+		price = 0 if a.wants_revive else s.cost(a, "attack")
+		if not a.wants_revive and travel + price > a.ap: return false
 	if primary == "repair":
 		travel += int(a.inside) + 1
 		back += 1
@@ -113,6 +122,9 @@ func begin(s, a: Dictionary) -> void:
 	if job.due:
 		arrivals.cancel(a.id)
 		job.due = 0
+	if job.primary == "local":
+		finish(a)
+		return
 	if job.expires <= s.clock_step:
 		if job.primary == "supply":
 			a.supply_kind = ""
@@ -123,7 +135,7 @@ func begin(s, a: Dictionary) -> void:
 		if job.primary == "service":
 			a.avoid_site = job.goal
 			a.avoid_until = s.minute + 180
-		if job.primary in ["sortie", "service", "recover"] and not a.inside: a.field_site = -1
+		if job.primary in ["sortie", "service", "recover","patrol"] and not a.inside: a.field_site = -1
 		finish(a)
 	elif job.primary == "event":
 		var group = s.world_events.event_for(a.id)
@@ -148,9 +160,39 @@ func resume_trip(s, a: Dictionary, here: Dictionary) -> bool:
 	return false
 
 
-## Only actually committed commands can request more work. Purchases, ordinary combat,
-## idle turns and unrelated activities give control back to normal scheduling.
+## A strategic worker can finish a local sequence across a cold phase
+## boundary. One last decision only, with no renewal on the extra dispatch.
 func committed(s, a: Dictionary, command: String, price: int) -> void:
+	var prior: Dictionary = a.get("ap_session", {})
+	if not prior.is_empty(): _continue_job(s, a, command, price)
+	if not s.strategic.resolving or a.down or a.ap <= 0 or a.has("ap_session") or s.npc_in_detail(a): return
+	# Completed returns already offer a funded purchase above. Respect the
+	# end of the outing, including its reserve and recovery boundary.
+	if command == "enter" and prior.get("primary") in ["return", "sortie", "service", "recover"]: return
+	if command == "equip" and a.equipped >= 0 and not C.ITEMS[s.weapon_for_action(a).kind].has("capacity"):
+		# Equipping a melee weapon in a quiet room completes preparation.
+		var contact := false
+		for other in s.occupants(s.current_block(a), a.inside):
+			if not other.human and not other.down and not other.wants_revive:
+				contact = true
+				break
+		if not contact: return
+	if command not in ["stand", "enter", "attack", "bite", "equip", "reload", "heal", "extract", "repair",
+			"barricade", "break", "generator", "destroy_generator", "ransack", "groan", "bellow"]: return
+	if _following and prior.is_empty(): return
+	if not prior.is_empty() and (prior.remaining <= 0 or prior.free >= MAX_FREE): return
+	var site: int = s.current_block(a).id
+	plan(s, a, "local", site, "", -1, 0, 0, 0, 0)
+	a.ap_session.remaining = 1
+	a.ap_session.free = int(price == 0)
+	if not prior.is_empty():
+		a.ap_session.expires = prior.expires
+		a.ap_session.free = prior.free
+	park(s, a)
+	if not a.ap_session.due: finish(a)
+
+
+func _continue_job(s, a: Dictionary, command: String, price: int) -> void:
 	var job: Dictionary = a.ap_session
 	job.free = mini(job.free + 1, MAX_FREE) if price == 0 else 0
 	match command:
@@ -166,7 +208,7 @@ func committed(s, a: Dictionary, command: String, price: int) -> void:
 				if a.human and a.xp >= 75 and not s.npc_in_detail(a) and not s.npc_planner._target_skill(s, a).is_empty():
 					var site: int = s.current_block(a).id
 					if job.primary == "service":
-						# Only a service record may exceed the ordinary save limit.
+						# Clear the service-specific fields before switching jobs.
 						job.remaining = mini(job.remaining, MAX_FOLLOWUPS)
 						job.erase("demand")
 						job.erase("departure_hp")
@@ -287,18 +329,22 @@ static func valid(job: Variant, city: Dictionary) -> bool:
 		"remaining":MAX_FOLLOWUPS, "searches":MAX_SEARCHES, "free":MAX_FREE,
 		"action_ap":2147483647, "travel_ap":2147483647, "return_ap":2147483647, "emergency_ap":C.AP_CAP}
 	if job.primary == "sortie": bounds.strikes = MAX_STRIKES
+	if job.primary in ["supply","return"]: bounds.remaining = SERVICE_FOLLOWUPS
 	if job.primary == "service":
 		if job.secondary not in ["revive", "return"]: return false
 		bounds.remaining = SERVICE_FOLLOWUPS
 		bounds.departure_hp = 60
 		bounds.demand = city.actors.size()
 	if job.primary == "recover" and job.secondary != "enter": return false
+	if job.primary == "local":
+		if job.secondary != "": return false
+		bounds.remaining = 1
 	for key in bounds:
 		var value = job.get(key)
 		if typeof(value) not in [TYPE_FLOAT, TYPE_INT] or value != int(value): return false
 		if value < (-1 if key in ["safe_site", "target"] else 0) or value > bounds[key]: return false
 		job[key] = int(value)
-	if job.primary in ["field", "supply", "return", "service", "recover"] and job.safe_site < 0: return false
+	if job.primary in ["field", "supply", "return", "service", "recover","patrol"] and job.safe_site < 0: return false
 	if job.primary == "sortie":
 		if job.safe_site < 0 or job.target < 0: return false
 		if job.secondary in ["aid", "whack"] and job.strikes != 0: return false

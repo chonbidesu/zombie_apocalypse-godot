@@ -1,0 +1,35 @@
+{"suite":"barricade_test.gd","ok":true,"result":"BARRICADE CHECKS: 236 FAILURES: 0"}
+{"suite":"deadline_clock_test.gd","ok":true,"result":"Deadline clock: 106 checks, 0 failures"}
+{"suite":"dna_medical_test.gd","ok":true,"result":"DNA MEDICAL CHECKS: 43 FAILURES: 0"}
+{"suite":"encumbrance_test.gd","ok":true,"result":"ENCUMBRANCE/DOORS CHECKS: 38 FAILURES: 0"}
+{"suite":"fort_rules_test.gd","ok":true,"result":"FORT RULE CHECKS: 108 FAILURES: 0"}
+{"suite":"loot_and_trust_test.gd","ok":true,"result":"LOOT/TRUST CHECKS: 39 FAILURES: 0"}
+{"suite":"managed_planner_test.gd","ok":true,"result":"MANAGED PLANNER CHECKS: 972 FAILURES: 0"}
+{"suite":"neighbourhood_test.gd","ok":true,"result":"Neighbourhood: 113 checks, 0 failures"}
+{"suite":"npc_ap_session_test.gd","ok":true,"result":"B2 AP sessions 328 checks, 0 failures"}
+{"suite":"npc_behaviour_test.gd","ok":true,"result":"NPC behaviour checks 59, failures 0"}
+{"suite":"npc_combat_expedition_test.gd","ok":true,"result":"B3 combat expeditions 370 checks, 0 failures"}
+{"suite":"npc_cooperation_test.gd","ok":true,"result":"B8 balance 87 checks, 0 failures"}
+{"suite":"npc_first_aid_test.gd","ok":true,"result":"B4 first aid 442 checks, 0 failures"}
+{"suite":"npc_necrotech_test.gd","ok":true,"result":"B5 NecroTech 286 checks, 0 failures"}
+{"suite":"npc_progression_test.gd","ok":true,"result":"B7 progression 188 checks, 0 failures"}
+{"suite":"npc_recovery_test.gd","ok":true,"result":"NPC RECOVERY CHECKS: 52 FAILURES: 0"}
+{"suite":"npc_revival_expedition_test.gd","ok":true,"result":"B6 revival expeditions 362 checks, 0 failures"}
+{"suite":"npc_shelter_test.gd","ok":true,"result":"B8 shelter 309 checks, 0 failures"}
+{"suite":"npc_starting_skills_test.gd","ok":true,"result":"NPC STARTING SKILLS CHECKS: 128 FAILURES: 0"}
+{"suite":"npc_zombie_session_test.gd","ok":true,"result":"B9 zombie sessions 124 checks, 0 failures"}
+{"suite":"parallel_planner_test.gd","ok":true,"result":"PARALLEL PLANNER CHECKS: 29 FAILURES: 0"}
+{"suite":"population_registry_test.gd","ok":true,"result":"Population registry: 4106 checks, 0 failures"}
+{"suite":"route_cache_test.gd","ok":true,"result":"ROUTE CACHE CHECKS: 1536 FAILURES: 0"}
+{"suite":"save_data_test.gd","ok":true,"result":"SAVE DATA CHECKS: 16 FAILURES: 0"}
+{"suite":"search_coverage_test.gd","ok":true,"result":"SEARCH COVERAGE CHECKS: 510 FAILURES: 0 / 54 items, 46 location types"}
+{"suite":"search_test.gd","ok":true,"result":"SEARCH CHECKS: 358 FAILURES: 0"}
+{"suite":"simulation_levels_test.gd","ok":true,"result":"Simulation levels: 79 checks, 0 failures"}
+{"suite":"strategic_test.gd","ok":true,"result":"Strategic: 85 checks, 0 failures"}
+{"suite":"suburb_conditions_test.gd","ok":true,"result":"Suburb conditions: 84 checks, 0 failures"}
+{"suite":"survivor_b1_opportunities_test.gd","ok":true,"result":"B1 opportunities 233 checks, 0 failures"}
+{"suite":"threaded_sleep_test.gd","ok":true,"result":"THREADED SLEEP CHECKS: 26 FAILURES: 0"}
+{"suite":"world_events_test.gd","ok":true,"result":"World events: 151 checks, 0 failures"}
+{"suite":"world_simulation_validation_test.gd","ok":true,"result":"Stage 10: 835 checks, 0 failures"}
+{"suite":"parallel_planner_test.gd","ok":true,"policy":"REVISED","result":"PARALLEL PLANNER CHECKS: 29 FAILURES: 0","trace":"Planner limit -1 verified 9783 actions and 441 routes; GDScript workers 0, C# worker budget 1."}
+{"suite":"threaded_sleep_test.gd","ok":true,"policy":"REVISED","result":"THREADED SLEEP CHECKS: 26 FAILURES: 0","trace":"Verified ordered NPC actions: 13066"}

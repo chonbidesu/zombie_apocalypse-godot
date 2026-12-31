@@ -234,10 +234,16 @@ static func retreat_target(s,a: Dictionary,here: Dictionary) -> Dictionary:
  return best
 
 static func clear_for_repair(s,a: Dictionary,site: Dictionary) -> bool:
+ # A builder can risk a single passing zombie if there is time to
+ # reinforce after repair. Never walk into a contested entrance.
+ var passing := false
  for b in s.npc_local_sites(a):
   if s.scent_distance(b,site) > 1: continue
   for other in s.occupants(b,false):
-   if not other.down and not other.human: return false
+   if other.down or other.human: continue
+   if b.id == site.id or passing: return false
+   if not s.has_skill(a,"construction") or a.ap < s.repair_cost(site)+20: return false
+   passing = true
  return true
 
 # Visible allies gathering at an entrance and memories of a shared room
@@ -281,9 +287,22 @@ static func join_refuge(s,a: Dictionary,here: Dictionary) -> bool:
 static func expected_damage(s,target: Dictionary,stats: Dictionary) -> float:
  return float(stats.hit)/100.0*mini(target.hp,s.attack_damage(target,stats))
 
+static func usable_weapon(a: Dictionary, weapon: Dictionary) -> bool:
+ if weapon.is_empty(): return false
+ var def: Dictionary = C.ITEMS[weapon.kind]
+ if def.get("damage",0) <= 0 or weapon.kind == "newspaper": return false
+ if def.has("capacity") or def.get("ranged",false):
+  # Basic firearms gives a pistol 30% x 5 x 6/7 = 1.29 damage/AP
+  # including reload, already ahead of the trained axe's 1.20.
+  return weapon.kind in ["pistol","shotgun"] and "firearms" in a.human_skills
+ return true
+
 static func expedition_weapon(s,a: Dictionary,weapon: Dictionary) -> bool:
  if weapon.is_empty(): return false
  var def: Dictionary = C.ITEMS[weapon.kind]
+ if s.behaviour_policy == s.BehaviourPolicy.REVISED:
+  if not usable_weapon(a, weapon): return false
+  if not def.has("capacity"): return not def.get("fragile",false) and not def.get("single_use",false)
  if def.has("capacity") and weapon.ammo <= 0: return false
  # Project onto the street without darkness or a shelter's Scout discount.
  var street = a
@@ -298,10 +317,12 @@ static func best_weapon(s,a: Dictionary,target: Dictionary) -> Dictionary:
  var revised: bool = s.behaviour_policy == s.BehaviourPolicy.REVISED
  var fists: Dictionary = s.attack_stats(a,target,"attack")
  var best_score: float = fists.hit*fists.damage/100.0 if quiet else expected_damage(s,target,fists)
+ if revised: best_score = 0.0
  var best: Dictionary = {}
  for item in a.inventory:
   var def = C.ITEMS[item.kind]
   if not def.has("damage"): continue
+  if revised and not usable_weapon(a,item): continue
   if quiet and (def.get("fragile",false) or def.get("single_use",false)): continue
   var factor = 1.0
   var attack_ap: int = s.cost(a,"attack",-1,{"uid":item.uid}) if revised else 1

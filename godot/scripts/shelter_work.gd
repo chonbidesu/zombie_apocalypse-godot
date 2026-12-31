@@ -66,6 +66,11 @@ static func defend(s, a: Dictionary, here: Dictionary, people: Array) -> bool:
 		s.sessions.finish(a)
 		if back and a.supply_goal == a.home:
 			return s.npc_planner.supplies.run_trip(s, a, here)
+	# Once the room is secure, give nearby repairs a chance before
+	# another sortie. The target check still budgets light and the return.
+	if builder and not pressure and wall >= VSB and a.ap >= 20 and not s.item_kind(a, "toolbox").is_empty() \
+			and s.item_kind(a, "portable_generator").is_empty() and s.item_kind(a, "fuel_can").is_empty():
+		return reclaim(s, a, here, service(here.type))
 	# Bring the equipment along before lighting a less useful building.
 	if builder and not pressure and not service(here.type) and not s.item_kind(a, "portable_generator").is_empty():
 		return reclaim(s, a, here, true)
@@ -98,9 +103,51 @@ static func reclaim(s, a: Dictionary, here: Dictionary, services_only := false) 
 	return true
 
 
+# Once a day, inspect the streets on a short circuit to a public resource.
+# Never preselect a remote ruin. Stop when a repair is actually visible,
+# or head back to the original entrance while both legs are still funded.
+static func patrol(s, a: Dictionary, here: Dictionary) -> bool:
+	if a.has("ap_session") and a.ap_session.primary == "patrol":
+		var job: Dictionary = a.ap_session
+		if a.inside or a.infected or a.hp < 35 or Field.street_danger(s,here):
+			s.sessions.finish(a)
+			return false
+		if reclaim(s,a,here): return true
+		var goal: Dictionary = s.blocks[job.goal]
+		var home: Dictionary = s.blocks[job.safe_site]
+		var back: int = s.scent_distance(a,home) + 1
+		if not s.npc_site_visible(a,goal) and a.ap >= Field.RESERVE + back + 3 and (s.npc_in_detail(a) or job.remaining > back + 1):
+			var path: PackedInt64Array = s.query_route(here.id,goal.id)
+			if path.size() > 1 and not Field.street_danger(s,s.blocks[path[1]],true) and AI.go(s,a,goal): return true
+		a.supply_goal = home.id
+		a.supply_kind = ""
+		return s.npc_planner.supplies.run_trip(s,a,here)
+	if not a.inside or a.ap < 36 or a.hp < 40 or a.infected or a.supply_goal >= 0 or a.has("ap_session"): return false
+	if a.home != here.id or not here.fort.is_empty() or here.ruin or here.barricade > 4 or s.barricade_strength(here) < VSB: return false
+	if not s.has_skill(a,"construction") or s.item_kind(a,"toolbox").is_empty() or not s.sessions.can_depart(): return false
+	var day: int = s.minute / 1440
+	if a.get("patrol_day",-1) == day or s.minute < a.next_trip or Field.street_danger(s,here,true): return false
+	var leads: Array = s.npc_addresses(a,"hospital",5)
+	leads.append_array(s.npc_addresses(a,"hardware",5))
+	for i in leads.size():
+		var id: int = leads[(day+a.id+i) % leads.size()]
+		var site: Dictionary = s.blocks[id]
+		var hops: int = s.scent_distance(a,site)
+		if hops < 2 or (a.avoid_site == id and a.avoid_until > s.minute): continue
+		var path: PackedInt64Array = s.query_route(here.id,id)
+		if path.size() != hops+1 or Field.street_danger(s,s.blocks[path[1]],true): continue
+		s.sessions.plan(s,a,"patrol",id,"return",here.id,1,hops+1,hops+1,Field.RESERVE)
+		if s._try(a,"leave"):
+			a.patrol_day = day
+			return true
+		s.sessions.finish(a)
+		return false
+	return false
+
+
 static func reclaim_target(s, a: Dictionary, here: Dictionary, services_only := false) -> Dictionary:
 	if a.supply_goal >= 0 or a.hp <= 22 or a.infected or a.ap < 12: return {}
-	if s.behaviour_policy == s.BehaviourPolicy.REVISED and a.has("ap_session") and a.ap_session.primary != "repair": return {}
+	if s.behaviour_policy == s.BehaviourPolicy.REVISED and a.has("ap_session") and a.ap_session.primary not in ["repair","patrol"]: return {}
 	if a.inside and (a.ap < 20 or here.ruin > 0 or not s.has_skill(a, "construction")): return {}
 	var best: Dictionary = {}
 	var score := 0

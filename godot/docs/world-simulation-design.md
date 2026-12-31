@@ -2,7 +2,7 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed after the B8 balance follow-up · 30 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed after the B9 strategic balance follow-up · 30 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
@@ -382,6 +382,12 @@ The [B8 balance changes](npc-behaviour-design.md#b8-balance--survivor-cooperatio
 
 LEGACY and ORIGINAL remain the defaults. The [interval sensitivity tests](npc-behaviour-baseline.md#b8-balance-measurements) change only a fixture. Neither global timing, player mechanics, zombie policy nor the rules for going offline have changed. The proposals for addressing distant wall loss are unimplemented.
 
+## Phase II · B9 zombie sessions
+
+The [B9 policy](npc-behaviour-design.md#b9--zombie-sessions-and-strategic-follow-up-under-revised) shares pursuit costs, local evidence and stalled siege observations between detailed and collective choices. REVISED uses a single additional local invitation for strategic work. Eligible opponents can respond to supplementary contact, including across a wall under construction or attack. The responder set derives from the original tickets only. Ordinary work still runs first. Keep the phase window, site RNG, rotation, action validator and single clock owner. No extra detailed planning runs for distant residents.
+
+Optional v10 actor data adds a bounded siege observation and one local objective in the existing AP session. No migration or configuration change. ORIGINAL ignores the observation and drops pending jobs. [The paired runs](npc-behaviour-baseline.md#b9-measurements) show faster contact on both sides and severe late losses on both small LEGACY maps. Keep REVISED experimental.
+
 ## Questions reserved for later stages
 
 The [balance plan](world-simulation-balance.md) records proposed tests for strategic scheduling and long-term balance. A distant NPC should be able to finish a supply trip, fight, gain XP, recover and service a revive point while remaining outside detailed play. Measure the entire task and its consequences for both sides. Preserve the possibility of failure, local information limits and the cost advantage of bounded work. The proposals are deferred and introduce no new saved state.
@@ -392,3 +398,17 @@ The [balance plan](world-simulation-balance.md) records proposed tests for strat
 4. Which comparisons require exact action and RNG parity, and which balance measurements will evaluate future abstraction?
 
 See the [integration risks](world-simulation-baseline.md#recommended-integration-points-and-risks) for affected functions and suggested checks. Record answers here as the relevant stages are authorized and completed.
+
+## B9 follow-up · Local escape during a breach
+
+[Survivor withdrawal](npc-behaviour-design.md#b9-follow-up--withdrawal-before-recovery) runs in the existing REVISED owner-side cooperation decision. Both detailed and collective actors can spend their remaining reserve to escape even if they cannot yet see a replacement shelter. This uses the normal move resolver, field return marker, avoidance memory and subsequent invitations. Builders can reinforce before recovery and consider nearby repair work during quiet periods. No changes to the clock, actor ownership, work limits, zombie decisions, presets, gameplay reanimation, population registry or persistence. ORIGINAL remains available independently of the simulation level. Experimental profession mixes and delayed corpse eligibility exist solely in the [campaign harness](../tests/npc_collapse_study.gd).
+
+## B9 strategic-only diagnostic
+
+The [test-only index](../tests/npc_strategic_study.gd) keeps every block strategic, including during terminal reload and event reconciliation. Radius zero would leave the player tile active. The campaign runner now has a reload factory whose default remains the ordinary simulation. The specialised loader checks persisted state without applying a new opening or reinstating player radii. The diagnostic release rule is external to the save. No production change or migration.
+
+## B9 strategic balance follow-up
+
+The [shared decisions](npc-behaviour-design.md#b9-strategic-balance-follow-up) run under REVISED with the same single writer, recovery clock and initiative. A derived district index supplies bounded public addresses to the existing route planner. Dynamic state still requires observation. No offscreen utility sweep or district-level population correction was added. Longer paid trips, inspection and siege memory use the existing actor and invitation machinery. The optional inspection day, patrol intention and siege counters are checked on load. Older saves without those fields remain valid. No version bump or migration. Select ORIGINAL for the reference behaviour independently of simulation mode.
+
+The strategic study can vary the full-release XP denominator and stop after sustained losses. It samples before stopping and uses the ordinary terminal save checks with strategic membership. Neither the stopping condition nor future experimental release eligibility is part of a live save.

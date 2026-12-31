@@ -265,6 +265,12 @@ func guide(s, a: Dictionary, b: Dictionary) -> bool:
 	if e.type == Event.DISPERSE:
 		s._wander(a, true)
 		return true
+	if not a.human and s.behaviour_policy == s.BehaviourPolicy.REVISED:
+		var destination: Dictionary = s.blocks[e.objective]
+		if s.npc_site_visible(a, destination) and (Plans._avoided(s, a, destination) or s.ZombieSession.stalled(s, a, destination)):
+			release(s, a.id, "blocked")
+			return false
+		if b.id != e.objective and not s.ZombieSession.can_reach(s, a, destination): return true
 	if b.id != e.objective:
 		var goal: Dictionary = s.blocks[e.objective]
 		if a.human and not Plans.safe_approach(s, a, goal, e.type):
