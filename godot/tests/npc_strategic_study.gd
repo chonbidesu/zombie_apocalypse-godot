@@ -1,6 +1,7 @@
 extends "res://tests/npc_collapse_study.gd"
 ## Headless counterfactual. Keep the real strategic scheduler and resolver.
 ## No radial player footprint or promotions to another simulation level.
+const S0Observer = preload("res://tests/npc_s0_campaign_observer.gd")
 
 class AllStrategic extends Levels:
 	static func for_city(s):
@@ -30,6 +31,7 @@ class RemoteCity extends Study:
 	var field := {"kills":0, "unarmed":0, "gun":0, "axe":0, "wasted":0, "repeat_entries":0}
 	var recent := {}
 	var infection_deaths := 0
+	var s0 := S0Observer.new() if OS.get_environment("NPC_S0_CAMPAIGN") == "1" else null
 
 	func _reset_simulation_levels(_history: Dictionary = {}) -> void:
 		simulation_levels = AllStrategic.for_city(self)
@@ -49,6 +51,7 @@ class RemoteCity extends Study:
 		return false
 
 	func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictionary = {}) -> void:
+		if s0 != null and a.id: s0.command(self, a, command)
 		if not a.id or target_id == 0: player_contacts += 1
 		var strike: bool = a.human and command == "attack"
 		var sick: bool = a.human and a.infected
@@ -82,6 +85,9 @@ class RemoteCity extends Study:
 	func sample() -> Dictionary:
 		var r := super.sample()
 		if r.has("error"): return r
+		if s0 != null:
+			if not arm.is_empty() or stop_on_collapse: return {"error":"S0 requires ordinary release and a fixed horizon"}
+			r.s0 = s0.snapshot(self)
 		var levels := simulation_levels.diagnostics()
 		if levels.strategic != blocks.size() or levels.membership_changes or r.planner_calls or player_contacts or r.player_deaths:
 			return {"error":"Player interaction or non-strategic dispatch"}

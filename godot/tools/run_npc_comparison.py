@@ -39,10 +39,12 @@ def cases():
             yield mode, policy, world, preset, seed, profile, days
 
 
-def run(engine, project, folder, script, args=(), profile="", rendered=False):
+def run(engine, project, folder, script, args=(), profile="", rendered=False, extra_env=None):
     folder.mkdir(parents=True)
     env = dict(os.environ, APPDATA=str(folder), LOCALAPPDATA=str(folder / "local"),
                NPC_COMPARISON_PLAYER=profile, NPC_DISABLE_WHACK="0")
+    if extra_env:
+        env.update(extra_env)
     flags = ["--disable-vsync", "--max-fps", "60"] if rendered else ["--headless"]
     log = folder / "engine.log"
     cmd = [engine, *flags, "--audio-driver", "Dummy", "--log-file", log,
@@ -96,7 +98,7 @@ def timings(paths):
             print(json.dumps(row, separators=(",", ":")), file=out)
 
 
-def regression(engine, batch):
+def regression(engine, batch, output_prefix=PREFIX):
     # Old UI and save fixtures write files under res://. Only use an isolated copy.
     base = PROJECT / ".runtime" / batch
     project = base / "project"
@@ -132,20 +134,20 @@ def regression(engine, batch):
                 ok = False
             results.append(dict(suite=suite, mode=mode, policy=policy, rendered=suite in rendered,
                                 ok=ok, log=[line for line in lines if line and not line.startswith("Godot Engine")]))
-    with open(f"{PREFIX}regression.jsonl", "w", encoding="utf-8", newline="\n") as out:
+    with open(f"{output_prefix}regression.jsonl", "x" if output_prefix != PREFIX else "w", encoding="utf-8", newline="\n") as out:
         for result in results:
             print(json.dumps(result, separators=(",", ":")), file=out)
-    probes(engine, base)
+    probes(engine, base, output_prefix)
     if not all(r["ok"] for r in results):
         raise RuntimeError("Check the regression log")
 
 
-def probes(engine, base):
+def probes(engine, base, output_prefix=PREFIX):
     for label, script, args in [("replay", "npc_comparison_replay", ()),
                                ("original", "npc_behaviour_opportunities", ("ORIGINAL",)),
                                ("revised", "npc_behaviour_opportunities", ("REVISED",))]:
         lines = run(engine, PROJECT, base / label, script, args)
-        with open(f"{PREFIX}{label}.jsonl", "w", encoding="utf-8", newline="\n") as out:
+        with open(f"{output_prefix}{label}.jsonl", "x" if output_prefix != PREFIX else "w", encoding="utf-8", newline="\n") as out:
             for line in lines:
                 if line.startswith("{"):
                     print(line, file=out)

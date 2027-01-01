@@ -425,4 +425,12 @@ The [four-way comparison](npc-behaviour-design.md#b11-comparison) is test-only. 
 
 ## Proposed statistical resolution
 
-[Plan](statistical-simulation-plan.md) · 1 January 2027. The candidate would replace repeated distant block dispatches with time-bounded jobs and sampled transitions. It would retain the existing three levels and single writer, with explicit handoff, save and rollback tests. Only [profiling and probability controls](statistical-simulation-study.md) exist. No production resolver, migration or new mode is enabled.
+[Plan](statistical-simulation-plan.md) · 1 January 2027. The candidate would replace repeated distant block dispatches with time-bounded jobs and sampled transitions. It would retain the existing three levels and single writer, with explicit handoff, save and rollback tests.
+
+### S0 measurement architecture
+
+S0 extends the B11 and Stage 10 harnesses. The [profile](../tests/npc_s0_profile.gd) delegates each measured operation to the existing resolver once and keeps timer and observation state in the test owner. Timing scopes pause their parent so scheduling, session dispatch, block preparation, eligibility, routes, movement, committed actions and residual resolution can be added without counting child time twice. The clean timing and audit passes retain the plain simulation class. The audit hashes the registry, tickets, pending collective work, events and routes outside the benchmark window.
+
+The campaign observer reads level membership and seven-state population counts at a census. It assigns commands to their origin level and compartment. The absent profile uses the B9 isolation fixture with natural release and a fixed horizon. It keeps actor zero out of targeting and all blocks strategic without replacing the scheduler or action resolver.
+
+S0 adds no production resolver, changes no defaults and requires no migration. LEGACY and HYBRID remain independently selectable from ORIGINAL and REVISED. The [evaluation protocol](statistical-simulation-s0-protocol.md) and [handoff](statistical-simulation-progress.md) govern later experiments.

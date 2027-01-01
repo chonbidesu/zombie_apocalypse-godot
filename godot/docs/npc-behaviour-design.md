@@ -269,3 +269,9 @@ See the [B11 results](npc-behaviour-comparison.md) for limitations and the defau
 ## Proposed statistical behaviour
 
 [Statistical simulation plan](statistical-simulation-plan.md) · 1 January 2027. The proposal groups eligible work and samples progress through the next interruption. Keep inventory, AP, risk, knowledge and rewards on the actual participants. The [probability experiments](statistical-simulation-study.md) are diagnostic only. Current decisions, defaults and saves remain as in B11.
+
+### S0 behavioural observations
+
+The optional campaign observer records origin-level commands, actual membership and compartment state at each daily census. It counts eligible seekers, technicians and stock, and queries the shared validator for patients with an actionable injector. Daily observations can miss short-lived availability. The B11 ledgers still account for XP, AP, idle at the cap, treatment, shelter and changes in form. The short workload profiler adds pool participation, repeated contacts, action rejections and bounded samples of paid trips with observed goals and arrivals. These reads are diagnostic and never enter NPC knowledge.
+
+The [registered protocol](statistical-simulation-s0-protocol.md#outcome-definitions) defines a service chain through actual acquisition, transport, treatment and safe return. It also defines held recovery and conversion. These definitions are criteria for later offline evaluation. Current AI, defaults, fallback and version 10 save semantics carry forward.

@@ -1233,3 +1233,33 @@ For the two 30-day Malton openings, human XP per survivor-day rose from 3.84 to 
 1 January 2027 · [Study and reproduction](statistical-simulation-study.md) · [Per-campaign forecasts](../reports/npc-statistical-forecasts.csv) · [Planning targets](statistical-simulation-plan.md#proposed-decision-gates)
 
 The 23,440 district-day forecast checks use B11 stationary Private observations with seeds 10973 and 84239 excluded from fitting. Using standing human, hunter and held-site counts improved average directional prediction over colour in each run. Unconstrained joint draws retained a 7.56% risk of impossible local stocks. In 36 [isolated trials](../reports/npc-statistical-trials.jsonl) the largest total variation distance from the target distribution was .0101. Neither experiment tests sustained balance in a new engine.
+
+## S0 reference observations
+
+1 January 2027 · [Work and outcome records](../reports/statistical-s0-profile.jsonl) · [Campaign observations](../reports/statistical-s0-campaigns.jsonl.gz) · [Protocol](statistical-simulation-s0-protocol.md) · [Reproduction](statistical-simulation-progress.md#reproduce-s0)
+
+The counts below sum two matched 4,000-NPC seeds in each workload and describe strategic dispatches only. A participant can be eligible or meet an opponent more than once. Rejections count unsuccessful `_try` calls before a command executes. Executed outcomes count actual effects. A search with no item still spends AP. A trip starts at the first observed move towards a recorded goal and ends at physical arrival. Open or abandoned goals are separately right-censored. The profile records the first 12 completed examples per origin level, compartment and form. Idle counts below include standing actors who ended the window at a strategic site and had no logged AP-spending command. The B11 ledgers separately account for paid purchases and time at the AP cap.
+
+| Window and HYBRID policy | Eligible worker observations | Contacts | Rejected attempts | Observed trip arrivals | Searches / finds | Breaches | Standing without paid command |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Opening ORIGINAL | 154,820 | 55,779 | 827 | 14,936 | 23,591 / 4,253 | 46 | 116 |
+| Opening REVISED | 304,242 | 69,476 | 1,212 | 26,246 | 98,298 / 17,698 | 198 | 8 |
+| Mature ORIGINAL, quiet | 12,867 | 220 | 1,065 | 1,521 | 141 / 18 | 1 | 4,772 |
+| Mature REVISED, busy | 22,747 | 2,897 | 267 | 992 | 926 / 154 | 23 | 3,784 |
+
+The mature REVISED pair had more opportunities, contacts and searches but fewer completed recorded trips. The fixed 120-minute window can end mid-trip and the mature populations have different compositions. Counts establish workload and service exposure. They cannot establish that a statistical policy would improve recovery.
+
+### Matched player presence and movement
+
+Standing survivor NPCs in HYBRID on the two 180-NPC Medium maps. The profiles use the same generator and ordinary release rules. The absent profile is all strategic, with an untargetable player slot outside occupancy. The moving profiles attempt a paid action each hour. Comparison uses their starting side even when future actions change it.
+
+| Seed and observation | Policy | Absent | Stationary Private | Moving Private | Stationary Corpse | Moving Corpse |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 10973, day 30 | ORIGINAL | 24 | 54 | 14 | 34 | 23 |
+| 10973, day 30 | REVISED | 52 | 86 | 78 | 69 | 82 |
+| 84239, day 7 | ORIGINAL | 59 | 67 | 60 | 75 | 58 |
+| 84239, day 7 | REVISED | 85 | 90 | 87 | 90 | 90 |
+
+For example, the day-30 ORIGINAL census on 10973 had 19 / 118 / 43 NPCs at active, neighbourhood and strategic sites with the stationary Private, 9 / 42 / 129 with the moving Private and 0 / 0 / 180 with the isolated player. Detailed planner calls were 14,098, 31,083 and zero respectively. The closing population split is a snapshot. The full record also counts commands by level and compartment at the time of execution. These profiles vary encounter and promotion exposure as well as player presence. Their differences cannot establish intervention effects.
+
+The day-one 4,000-NPC Malton trial on 4815 retained 1,987–1,993 standing survivors across ORIGINAL profiles, with 1,993 in the absent city. All five REVISED profiles retained 1,998. The four present-player profiles had 815–2,434 detailed planner calls across the two policies. The absent profiles had zero and kept all 4,000 NPCs strategic. Every profiled city matched its own observer-free control.

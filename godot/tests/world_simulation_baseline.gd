@@ -10,7 +10,7 @@ const REST_AP := 10
 const PLAY_MINUTES := 12
 const SAVE := "user://baseline.json"
 
-var sim := Sim.new()
+var sim: Sim
 var counters := Counters.new()
 var game: Game
 var report := {}
@@ -21,7 +21,20 @@ var frames := PackedInt64Array()
 
 
 func _initialize() -> void:
+	sim = create_simulation()
 	_run.call_deferred()
+
+
+func create_simulation() -> Sim:
+	return Sim.new()
+
+
+func diagnostics() -> Dictionary:
+	return {}
+
+
+func begin_diagnostics() -> void:
+	pass
 
 
 func _run() -> void:
@@ -72,6 +85,7 @@ func _run() -> void:
 	var steps := minutes * C.CLOCK_STEPS_PER_MINUTE
 	var first := sim.clock_step
 	var opening_actions: int = sim.metrics.npc_actions
+	var audit := OS.get_environment("NPC_S0_AUDIT") == "1"
 	report = {"mode":mode, "simulation_mode":simulation_mode, "npcs":npcs, "seed":world_seed, "rendered":rendered,
 		"whack_n_fak":sim.whack_n_fak,
 		"policy":Sim.BehaviourPolicy.find_key(sim.behaviour_policy),
@@ -80,6 +94,7 @@ func _run() -> void:
 		"threads":OS.get_processor_count(), "site":sim.current_block(sim.player()).id,
 		"initial":_snapshot(sim), "player_start_ap":sim.player().ap}
 	if mode == "late": report.source_sha256 = source_hash
+	if audit: report.initial_integrity = integrity(sim)
 	if sim.simulation_levels != null: report.levels_initial = sim.simulation_levels.diagnostics()
 	if rendered:
 		game = Scene.instantiate() as Game
@@ -91,6 +106,7 @@ func _run() -> void:
 		report.viewport = str(root.size)
 		report.classic = game._uses_classic_interface()
 	sim.performance_counters = counters
+	begin_diagnostics()
 	# Exclude setup, censuses and serialization from the process CPU interval.
 	_write("ready", str(OS.get_process_id()))
 	var deadline := Time.get_ticks_msec() + 30000
@@ -116,6 +132,8 @@ func _run() -> void:
 		sim.advance_steps(steps)
 	report.wall_us = Time.get_ticks_usec() - started
 	_write("done", "")
+	report.merge(diagnostics())
+	if audit: report.final_integrity = integrity(sim)
 	if sim.simulation_levels != null:
 		report.levels_final = sim.simulation_levels.diagnostics()
 		report.neighbourhood_interval_minutes = sim.neighbourhood.interval_minutes
@@ -164,7 +182,7 @@ func _run() -> void:
 		"managed_ready":sim.managed_queries.is_ready(), "rng":str(sim.rng.state), "final":_snapshot(sim)})
 	if report.final.npcs != npcs or not report.final.index_ok or not report.initial.index_ok:
 		return _fail("Population or index invariant failed.")
-	if mode in ["day", "sleep", "rest"]:
+	if mode in ["day", "sleep", "rest"] or (mode == "late" and audit):
 		if sim.save_to(SAVE) != OK: return _fail("Save failed.")
 		report.save_bytes = FileAccess.open(SAVE, FileAccess.READ).get_length()
 		report.save_sha256 = FileAccess.get_sha256(SAVE)
@@ -182,6 +200,21 @@ func _run() -> void:
 			return _fail("World events changed during reload.")
 	_write("result.json", JSON.stringify(report, "\t"))
 	quit()
+
+
+func integrity(city: Sim) -> Dictionary:
+	var ownership := []
+	var routes := []
+	for id in range(1, city.actors.size()):
+		var a: Dictionary = city.actors[id]
+		var member := city.population_registry.membership(id)
+		ownership.append([member, city.npc_schedule.due_step(id), city.sessions.arrivals.due_step(id)])
+		routes.append([a.route_goal, Array(a.route)])
+	return {
+		"ownership":JSON.stringify([ownership, city.neighbourhood.save_work(),
+			city.strategic.save_work(), city.world_events.data()]).sha256_text(),
+		"routes":JSON.stringify(routes).sha256_text(),
+	}
 
 
 func _rendered(first: int, steps: int, started: int) -> void:

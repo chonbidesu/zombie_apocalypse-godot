@@ -1,5 +1,6 @@
 extends "res://tests/npc_behaviour_diagnostic.gd"
 ## B11. Extend the Stage 10 campaign without changing the simulation owner.
+const S0Observer = preload("res://tests/npc_s0_campaign_observer.gd")
 
 class Comparison extends Observer:
 	var profile := OS.get_environment("NPC_COMPARISON_PLAYER")
@@ -8,6 +9,7 @@ class Comparison extends Observer:
 	var zombie_buyers := 0
 	var zombie_steps := 0
 	var player_injections := 0
+	var s0 := S0Observer.new() if OS.get_environment("NPC_S0_CAMPAIGN") == "1" else null
 
 	func start(seed_value: int = DEFAULT_SEED, occupation: String = "Volunteer", config: Dictionary = {}) -> String:
 		if profile not in ["stationary-survivor", "stationary-zombie", "moving-survivor", "moving-zombie"]:
@@ -52,6 +54,7 @@ class Comparison extends Observer:
 		return result
 
 	func execute(a: Dictionary, command: String, target_id: int = -1, data: Dictionary = {}) -> void:
+		if s0 != null and a.id: s0.command(self, a, command)
 		var doses: int = a.inventory.size() if command == "revive" else 0
 		super.execute(a, command, target_id, data)
 		if command == "revive":
@@ -73,6 +76,7 @@ class Comparison extends Observer:
 	func sample() -> Dictionary:
 		var r := super.sample()
 		if r.has("error"): return r
+		if s0 != null: r.s0 = s0.snapshot(self)
 		r.profile = profile
 		r.player = travel.duplicate()
 		r.player.merge({"human":player().human, "down":player().down, "site":current_block(player()).id,

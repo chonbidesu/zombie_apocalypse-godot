@@ -10,7 +10,9 @@ param(
     [ValidateSet('PROJECT','STANDARD','ACCELERATED')][string]$SleepMode = 'PROJECT',
     [switch]$DisableWhack,
     [ValidateSet('ORIGINAL','REVISED')][string]$BehaviourPolicy = 'ORIGINAL',
-    [ValidatePattern('^[a-zA-Z_][a-zA-Z_0-9]*$')][string]$ComparisonBatch
+    [ValidatePattern('^[a-zA-Z_][a-zA-Z_0-9]*$')][string]$ComparisonBatch,
+    [switch]$AuditOwnership,
+    [switch]$ProfileDistant
 )
 $ErrorActionPreference = 'Stop'
 if (($Cases -contains 'late') -and (!$ComparisonBatch -or $Populations.Count -ne 1 -or $Populations[0] -ne 4000)) {
@@ -22,11 +24,18 @@ $project = Split-Path $PSScriptRoot
 $previousAppData = $env:APPDATA
 $previousLocal = $env:LOCALAPPDATA
 $previousWhack = $env:NPC_DISABLE_WHACK
+$previousAudit = $env:NPC_S0_AUDIT
+$script = 'world_simulation_baseline'
+if ($ProfileDistant) {
+    if ($Cases | Where-Object { $_ -notin 'day','late' }) { throw 'The distant profile supports day and late.' }
+    $script = 'npc_s0_profile'
+}
 $batch = 'baseline_' + [guid]::NewGuid().ToString('N')
 $summary = Join-Path $project ".runtime/$batch.jsonl"
 Write-Output "Results in $summary"
 try {
     if ($DisableWhack) { $env:NPC_DISABLE_WHACK = '1' }
+    if ($AuditOwnership -or $ProfileDistant) { $env:NPC_S0_AUDIT = '1' }
     foreach ($seed in $Seeds) {
         foreach ($count in $Populations) {
             $outcomes = @{}
@@ -37,7 +46,7 @@ try {
                 $env:APPDATA = $dir
                 $env:LOCALAPPDATA = Join-Path $dir 'local'
                 $flags = if ($case -like 'ui-*') { '--disable-vsync --max-fps 60 --resolution 1536x864' } else { '--headless' }
-                $arguments = "$flags --audio-driver Dummy --log-file .runtime/$run/engine.log --script res://tests/world_simulation_baseline.gd -- $run $mode $count $seed $SimulationMode $ClockMode $SleepMode $BehaviourPolicy"
+                $arguments = "$flags --audio-driver Dummy --log-file .runtime/$run/engine.log --script res://tests/$script.gd -- $run $mode $count $seed $SimulationMode $ClockMode $SleepMode $BehaviourPolicy"
                 if ($mode -eq 'late') { $arguments += " $ComparisonBatch" }
                 $engineProcess = Start-Process -FilePath $engine -WorkingDirectory $project -WindowStyle Hidden -ArgumentList $arguments -PassThru
                 $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -67,7 +76,7 @@ try {
                 $row = Get-Content -Raw "$dir/result.json" | ConvertFrom-Json
                 $row | Add-Member cpu_s $cpu
                 $row | Add-Member peak_private_bytes $peak
-                $row | ConvertTo-Json -Compress -Depth 5 | Add-Content -Encoding utf8 $summary
+                $row | ConvertTo-Json -Compress -Depth 12 | Add-Content -Encoding utf8 $summary
                 Write-Output "$seed $count $case $($row.clock_mode) $($row.wall_us) us, $cpu CPU seconds, $($row.actions) actions, $($row.skipped_steps) skipped"
                 # Compare outcomes whenever both presentations were requested.
                 $outcome = $row | Select-Object steps,player_end_ap,rng,planner_calls,actions,routes,astar,ap_updates,ap_grants,initial,final |
@@ -83,4 +92,5 @@ try {
     $env:APPDATA = $previousAppData
     $env:LOCALAPPDATA = $previousLocal
     $env:NPC_DISABLE_WHACK = $previousWhack
+    $env:NPC_S0_AUDIT = $previousAudit
 }

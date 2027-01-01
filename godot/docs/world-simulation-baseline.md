@@ -37,6 +37,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | B9 · Zombie sessions | 30 December 2026 | [B9 measurements](#b9-measurements) | Improved hunter XP per AP in Malton. Both small LEGACY maps lost all standing human NPCs. |
 | B10 · Preferences | 31 December 2026 | [B10 measurements](#b10-measurements) | Similar fixed-processor CPU time, more sharing and mixed survival results. |
 | B11 · Comparison | 31 December 2026 | [B11 measurements](#b11-measurements) | On two Malton openings HYBRID reduced CPU by about 75% under ORIGINAL and 37–39% under REVISED. The 32× sleep clock still dominated elapsed recovery. |
+| S0 · Statistical reference | 1 January 2027 | [Reproduced windows and exclusive profiles](#s0-measurements) | B11 outcomes reproduced. Instrumented work attribution establishes the distant reference for later stages. |
 
 ## Stage 1 measurements
 
@@ -1085,3 +1086,35 @@ The two LEGACY / REVISED windows took almost twice the CPU of LEGACY / ORIGINAL 
 1 January 2027 · [Study and reproduction](statistical-simulation-study.md) · [Raw HYBRID timing profiles](../reports/npc-statistical-profile.jsonl) · [Raw timing and probability histograms](../reports/npc-statistical-trials.jsonl)
 
 On the B11 host, eight instrumented windows matched the B11 censuses and work counters. Far resolution consumed 88.5% of REVISED opening elapsed time and 85.5% of late elapsed time. Median isolated probability sampling was 3.03–3.61× faster for first finds and 13.13–18.07× faster for unopposed breaches. These exclude gameplay and table construction. No integrated statistical CPU or frame measurement yet.
+
+## S0 measurements
+
+1 January 2027 · [Clean process timing](../reports/statistical-s0-clean.jsonl) · [Ownership and save audit](../reports/statistical-s0-audit.jsonl) · [Exclusive profile](../reports/statistical-s0-profile.jsonl) · [Reproduction](statistical-simulation-progress.md#reproduce-s0)
+
+Windows NT 10.0.26300, Intel Core i5-13400F with 16 logical processors and Godot 4.7.2 .NET `ed1daf0bf`, project 0.2.4 Debug. Normal scheduling, uncapped headless, deadline clock, 4,000 NPCs. The managed query backend was unavailable in these windows, as in the corresponding B11 records. Each observation used a fresh process. The opening seeds were 4815 and 23. The 120-minute mature windows loaded the eight verified stationary-Private B11 day-30 saves on 4815 and 10973. Scope and results refer to existing resolvers. All B11 census, RNG, actions, route queries, planner and scheduler counters, available save hashes and late source hashes matched the clean rerun.
+
+| Mode and policy | B11 opening CPU s | S0 opening CPU s | B11 mature CPU s | S0 mature CPU s |
+| --- | ---: | ---: | ---: | ---: |
+| LEGACY / ORIGINAL | 31.99 | 32.11 | 3.78 | 3.85 |
+| LEGACY / REVISED | 41.26 | 40.10 | 7.34 | 7.36 |
+| HYBRID / ORIGINAL | 7.93 | 7.80 | 0.80 | 0.80 |
+| HYBRID / REVISED | 25.66 | 25.38 | 2.21 | 2.20 |
+
+Each cell is the mean of two seeds. Clean opening CPU spans 31.95–32.27, 39.88–40.33, 7.75–7.86 and 25.19–25.58 seconds in table order. Clean mature wall time spans 3.888–3.897, 7.305–7.556, 0.771–0.794 and 2.206–2.239 seconds. The audit pass adds two state snapshots outside the timed section. Its opening means in table order are 31.85, 40.39, 7.79 and 25.39 CPU seconds. Use clean times for throughput. These repetitions characterize the reference workloads. S5 calls for five serial repetitions and separate rendered tests.
+
+The [quiet and busy workload definitions](statistical-simulation-s0-protocol.md#cost-and-integrity) classify both HYBRID / ORIGINAL saves as quiet (4,298 and 4,629 actions) and both HYBRID / REVISED and LEGACY / REVISED saves as busy (7,639–15,849). The two LEGACY / ORIGINAL windows are intermediate (5,986 and 6,130). The mature workloads retain the historic policy and population differences. Their costs cannot isolate the incremental price of a command.
+
+### Attributed distant work
+
+These are mean **instrumented elapsed seconds** across the two HYBRID seeds in each window. The far columns measure strategic scopes. Session work records begin, plan and commit under their calling level. Cross-level invitation dispatch has a separate exclusive scope. Eligibility covers shared validator calls and block preparation includes settlement, pool formation and follow-ups. Remaining decisions include collective action selection and unisolated rule work. Small counter updates inside these scopes add overhead. The full raw profile contains the local and active scopes, observation costs and the values needed to calculate the unscoped remainder.
+
+| Window and policy | Wall | Far scheduling | Far block preparation | Far sessions | Far eligibility | Far routes | Far movement | Far other action execution | Far remaining decisions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Opening ORIGINAL | 10.38 | 0.263 | 1.880 | 0 | 0.482 | 0.138 | 0.489 | 1.231 | 3.444 |
+| Opening REVISED | 32.59 | 0.300 | 4.403 | 1.798 | 1.283 | 0.405 | 1.988 | 2.584 | 13.131 |
+| Mature ORIGINAL, quiet | 0.96 | 0.029 | 0.113 | 0 | 0.045 | 0.018 | 0.148 | 0.014 | 0.375 |
+| Mature REVISED, busy | 2.58 | 0.036 | 0.267 | 0.085 | 0.085 | 0.018 | 0.133 | 0.176 | 1.274 |
+
+In the REVISED openings 173,260 of 179,896 route requests were strategic. Distant block calls rose from 126,431 under ORIGINAL to 257,013 under REVISED across the same two seeds. Under REVISED, 35,648 calls resolved no round and 121,470 included session invitations. The latter can overlap the former. Far scopes account for 86.1% of the instrumented REVISED opening wall time with explicit observations included. Direct route calls explain about 0.41 elapsed seconds per opening despite the higher request count. Pool preparation and remaining decisions take much more time. Keep this scope definition distinct from the nested feasibility profile above.
+
+Cross-level invitation dispatch averaged 0.662 opening seconds and 0.024 mature seconds under REVISED. The four profile classes in table order left 0.648, 1.751, 0.069 and 0.112 seconds unscoped. Mature far routes numbered 2,822 and 3,815 across the respective ORIGINAL and REVISED pairs. All 16 profiled windows matched the audit pass on initial and final ownership fingerprints, current route state and full final save fingerprints. Both passes matched the archived work and state.

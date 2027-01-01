@@ -6,6 +6,8 @@
 
 **Current status · B11 comparison complete.** [Four-way results and recommendation](npc-behaviour-comparison.md) · [Reproduction](npc-behaviour-baseline.md#b11-measurements) · [CPU and frame evidence](world-simulation-baseline.md#b11-measurements). Retain LEGACY and ORIGINAL. HYBRID with REVISED is the preferred experimental configuration. The reserved seeds have now been observed.
 
+**Phase III · S0 reference.** [Behaviour observations](npc-behaviour-baseline.md#s0-reference-observations) · [Handoff](statistical-simulation-progress.md) · [New validation registry](../reports/statistical-s0-seeds.json)
+
 ## B0 · Diagnostics and reproducible reference · 28 December 2026
 
 * Reviewed Stage 10, the survivor investigation, prior balance experiments, recovery, movement, perception, progression, service, collective schedules and world events. Recorded the [level differences](npc-behaviour-design.md#where-decisions-diverge).
@@ -133,3 +135,10 @@ Accept the observed outcomes as the B9 baseline. Eventual collapse is a valid ou
 ## Statistical simulation planning · 1 January 2027
 
 Developed the [proposal](statistical-simulation-plan.md) after B11. Tested one-day district forecasts on 32 reserved-seed campaigns. Even the best of the three tested predictors assigned 7.56% probability to impossible local changes. The [study](statistical-simulation-study.md) motivates sampling eligible trips, contacts and work through interruptions. No gameplay implementation yet. Current risks include late service loss, poor returns after revival and the absence of evidence from active player interventions.
+
+## S0 · Reference and cost · 1 January 2027
+
+* Added optional [daily coverage and service observations](../tests/npc_s0_campaign_observer.gd) to the B11 observer and natural B9 isolation. The short [work profiles](../reports/statistical-s0-profile.jsonl) collect contacts, eligibility, rejections, paid actions and trip arrivals by level, starting form and compartment.
+* In two REVISED openings, distant eligible worker observations doubled from 154,820 to 304,242 against ORIGINAL. Far search attempts rose from 23,591 to 98,298. The mature REVISED pair exposed 2,897 contacts against 220 in ORIGINAL while recording fewer completed observed trips. The measured differences describe the existing policies and their own city states. [Matched observations](npc-behaviour-baseline.md#s0-reference-observations)
+* Matched both observer settings on 842 daily outcomes in 46 fresh pairs, including all 46 final save hashes. Reproduced 748 archived B11 outcomes, 16 B11 terminal saves, 420 opportunity traces and eight continuations. The stationary, moving and isolated campaigns give a baseline for pressure and level coverage before later paid interventions. [Presence and movement](npc-behaviour-baseline.md#matched-player-presence-and-movement)
+* [Registered](statistical-simulation-s0-protocol.md) an operating service chain, held recovery for each side, complete conversion and full human restoration. The new validation seeds are unopened. Measurements of candidate effects on these endpoints belong to later stages.

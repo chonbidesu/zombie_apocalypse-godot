@@ -6,6 +6,8 @@
 
 **Phase II status · B11 comparison complete.** [NPC progress](npc-behaviour-progress.md) · [Four-way assessment](npc-behaviour-comparison.md) · [Current timings](world-simulation-baseline.md#b11-measurements). Retain LEGACY and ORIGINAL. REVISED remains experimental. Balance tuning is deferred.
 
+**Phase III · S0 complete.** [Statistical handoff](statistical-simulation-progress.md) · [Reference timings](world-simulation-baseline.md#s0-measurements) · [Registered evaluation](statistical-simulation-s0-protocol.md)
+
 **Current status · Stage 10 validation complete.** The [comparison report](world-simulation-comparison.md) recommends retaining LEGACY. Balance, wake stalls and original v1/v2 save verification remain open. Both modes use the [deadline-aware clock](world-simulation-design.md#stage-9--deadline-aware-advancement) by default. Sleep still targets 32× with an optional 64× setting. LEGACY remains the default and runs utility AI citywide. HYBRID coordinates persistent world events across active utility AI, neighbourhood work and strategic suburb assessments. Every NPC remains indexed at a real block. Saves use v10 and load v1–v9. Suburb classifications remain internal diagnostics. The [starting XP](starting-xp-balance.md) and [staggered experience](experienced-city-balance.md) investigations remain separate from new-game settings and skill priorities.
 
 ## Stage 0 · Architectural audit and benchmarking
@@ -280,6 +282,13 @@ Completed 27 December 2026.
 ## Statistical simulation planning · 1 January 2027
 
 [Proposed stages and gates](statistical-simulation-plan.md) follow B11 at `3023dce`. Eight instrumented HYBRID windows reproduced the B11 workloads. Distant block resolution took 88.5% of elapsed opening time under REVISED. [Conditional sampling trials](statistical-simulation-study.md) reproduced search and breach distributions. Full-city CPU, causal interruptions, autonomous recovery and endgame influence under the proposed design remain unmeasured. Retain existing defaults and fallbacks.
+
+## Phase III · S0 statistical reference · 1 January 2027
+
+* Reproduced all 16 B11 opening and late workload outcomes across clean, audit and profile passes. The audit and profile pair matched initial and final ownership, route state and ending saves. All changes are in diagnostic tools and documentation. [Reproduction and verification](statistical-simulation-progress.md#reproduce-s0)
+* Clean HYBRID / REVISED took 25.38 CPU seconds per opening day and 2.20 seconds per mature 120 minutes on the B11 host. Remaining distant decisions and block preparation dominate the exclusive profile. The direct route timer averaged 0.405 elapsed seconds in these openings, with 173,260 route queries across the two seeds. [Raw and summarized evidence](world-simulation-baseline.md#s0-measurements)
+* Passed 102 regression processes and 46 campaign A/B pairs with audited saves. All six absent comparisons held the entire population at the strategic level. The moving and stationary profiles retained their actual active and neighbourhood exposure. [Campaign records](../reports/statistical-s0-campaigns.jsonl.gz) · [Regression logs](../reports/statistical-s0-regression.jsonl)
+* Registered the independent evaluation and kept the development seeds separate. The warm windows are headless and the quiet and busy samples have different population states. Rendered mature sleep, statistical ownership and player intervention tests remain later work. [Evaluation protocol](statistical-simulation-s0-protocol.md)
 
 ## After every stage
 
