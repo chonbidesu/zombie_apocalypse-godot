@@ -27,10 +27,11 @@ func _initialize() -> void:
 func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	if OS.get_environment("NPC_DISABLE_WHACK") == "1": sim.whack_n_fak = false
-	if args.size() < 4 or args.size() > 8 or not args[0].is_valid_identifier():
+	if args.size() < 4 or args.size() > 9 or not args[0].is_valid_identifier():
 		return _fail("Expected run ID, case, population, seed, optional simulation, clock, sleep and behaviour modes.")
 	folder = "res://.runtime/" + args[0] + "/"
 	mode = args[1]
+	if (mode == "late") != (args.size() == 9): return _fail("Only late runs require a comparison batch.")
 	npcs = int(args[2])
 	var world_seed := int(args[3])
 	var simulation_mode := args[4] if args.size() >= 5 else "LEGACY"
@@ -43,22 +44,34 @@ func _run() -> void:
 		if args[6] != "PROJECT": sim.accelerated_sleep = args[6] == "ACCELERATED"
 	var level_mode := Levels.Mode.HYBRID if simulation_mode == "HYBRID" else Levels.Mode.LEGACY
 	sim.configure_simulation_levels(level_mode)
-	if args.size() == 8:
+	if args.size() >= 8:
 		if not Sim.BehaviourPolicy.has(args[7]): return _fail("Invalid behaviour policy.")
 		sim.behaviour_policy = Sim.BehaviourPolicy[args[7]]
 	var rendered := DisplayServer.get_name() != "headless"
-	if mode not in ["day", "sleep", "rest", "play"] or (rendered and mode == "day"):
+	if mode not in ["day", "sleep", "rest", "play", "late"] or (rendered and mode in ["day", "late"]):
 		return _fail("Invalid mode.")
 	var humans := npcs >> 1
-	var error := sim.start(world_seed, "Private", {"mode":"malton", "survivors":humans, "zombies":npcs - humans})
+	var error := ""
+	var source_hash := ""
+	if mode == "late":
+		if not args[8].is_valid_identifier(): return _fail("Invalid comparison batch.")
+		var source := "res://.runtime/%s_%s_%s_malton_4000_%d_stationary_survivor_30/Malton Reborn/campaign.json" % [
+			args[8], simulation_mode, args[7], world_seed]
+		source_hash = FileAccess.get_sha256(source)
+		error = sim.load_from(source)
+		if sim.world_seed != world_seed or sim.clock_step != 4800 + 30 * sim.DAY_STEPS:
+			return _fail("Expected a matched B11 day-30 save. " + error)
+	else:
+		error = sim.start(world_seed, "Private", {"mode":"malton", "survivors":humans, "zombies":npcs - humans})
 	if not error.is_empty() or sim.world_mode != "malton" or sim.blocks.size() != 10000 or sim.actors.size() != npcs + 1:
 		return _fail("Unexpected city or population. " + error)
-	var minutes: int = {"day":1440, "sleep":C.AP_CAP * C.RECOVERY_MINUTES,
+	var minutes: int = {"day":1440, "late":120, "sleep":C.AP_CAP * C.RECOVERY_MINUTES,
 		"rest":REST_AP * C.RECOVERY_MINUTES, "play":PLAY_MINUTES}[mode]
 	if mode in ["rest", "sleep"]:
 		sim.player().ap = 0 if mode == "sleep" else C.AP_CAP - REST_AP
 	var steps := minutes * C.CLOCK_STEPS_PER_MINUTE
 	var first := sim.clock_step
+	var opening_actions: int = sim.metrics.npc_actions
 	report = {"mode":mode, "simulation_mode":simulation_mode, "npcs":npcs, "seed":world_seed, "rendered":rendered,
 		"whack_n_fak":sim.whack_n_fak,
 		"policy":Sim.BehaviourPolicy.find_key(sim.behaviour_policy),
@@ -66,6 +79,7 @@ func _run() -> void:
 		"engine":Engine.get_version_info().string, "cpu":OS.get_processor_name(),
 		"threads":OS.get_processor_count(), "site":sim.current_block(sim.player()).id,
 		"initial":_snapshot(sim), "player_start_ap":sim.player().ap}
+	if mode == "late": report.source_sha256 = source_hash
 	if sim.simulation_levels != null: report.levels_initial = sim.simulation_levels.diagnostics()
 	if rendered:
 		game = Scene.instantiate() as Game
@@ -146,7 +160,7 @@ func _run() -> void:
 		game.queue_free()
 	report.merge({"simulation_us":counters.simulation_usec, "planner_calls":counters.decisions,
 		"decision_us":counters.decision_usec, "ap_us":counters.ap_usec, "ap_updates":counters.ap_updates,
-		"actions":sim.metrics.npc_actions, "routes":counters.path_queries, "astar":sim.route_cache.searches,
+		"actions":sim.metrics.npc_actions - opening_actions, "routes":counters.path_queries, "astar":sim.route_cache.searches,
 		"managed_ready":sim.managed_queries.is_ready(), "rng":str(sim.rng.state), "final":_snapshot(sim)})
 	if report.final.npcs != npcs or not report.final.index_ok or not report.initial.index_ok:
 		return _fail("Population or index invariant failed.")

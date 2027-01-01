@@ -36,6 +36,7 @@ Keep the Stage 0 measurements and source audit below as the original reference. 
 | B8 · Shelter and cooperation | 30 December 2026 | [Shelter](#b8-measurements) and [balance](#b8-balance-measurements) | Fewer deaths after cooperation, but distant walls remained fragile. |
 | B9 · Zombie sessions | 30 December 2026 | [B9 measurements](#b9-measurements) | Improved hunter XP per AP in Malton. Both small LEGACY maps lost all standing human NPCs. |
 | B10 · Preferences | 31 December 2026 | [B10 measurements](#b10-measurements) | Similar fixed-processor CPU time, more sharing and mixed survival results. |
+| B11 · Comparison | 31 December 2026 | [B11 measurements](#b11-measurements) | On two Malton openings HYBRID reduced CPU by about 75% under ORIGINAL and 37–39% under REVISED. The 32× sleep clock still dominated elapsed recovery. |
 
 ## Stage 1 measurements
 
@@ -1021,3 +1022,60 @@ The [paired strategic study](npc-behaviour-baseline.md#b9-strategic-balance) use
 The first timings varied substantially even against archived B9 days of 39.78 and 24.52 CPU seconds. Repeat with both revisions on logical processor 2 to reduce scheduling variation. Under that constraint CPU changed by +0.04% and −1.33% respectively, with 0.9% and 1.6% fewer actions. One sample per configuration and a changed action mix cannot establish a precise per-decision cost. The ordinary HYBRID slowdown did not reproduce with fixed affinity. No change to runtime affinity settings.
 
 Use the [baseline runner](../tools/world_simulation_baseline.ps1) with `-Populations 4000 -Cases day -Seeds 4815 -BehaviourPolicy REVISED` and each simulation mode. For the controlled repeat, set `$engineProcess.ProcessorAffinity = [IntPtr] 4` in a temporary runner immediately after launch, before the ready/go handshake. Run B9 then B10 serially in HYBRID then LEGACY. The [behaviour comparisons](npc-behaviour-baseline.md#b10-measurements) use separate instrumented campaigns. [39 regression runs](../reports/npc-behaviour-b10-regression.jsonl) passed 12,887 checks, including REVISED versions of parallel planner and threaded sleep.
+
+## B11 measurements
+
+31 December 2026 · [24 timed cases with ordered frame intervals](../reports/npc-behaviour-b11-performance.jsonl) · [Reproduction](npc-behaviour-baseline.md#b11-measurements) · [Behaviour and recommendation](npc-behaviour-comparison.md)
+
+The opening workloads used the original [Stage 10 benchmark](../tests/world_simulation_baseline.gd) with 0.2.4 Debug, Godot .NET 4.7.2 stable ed1daf0bf, Windows NT 10.0.26300, i5-13400F with 16 logical CPUs and RTX 4060, OpenGL compatibility renderer. Normal processor scheduling. A stationary Private on Original Malton with 2,000 humans and 2,000 undead including 1,680 dormant. Default deadline clock, natural release, no tuning overrides. Each timed observation used a fresh process. Both day seeds ran serially, in reverse arm order on 23. A stopped process before seed 23 produced no observation and that batch restarted. The seed 4815 series included a brief separate one-day fixture smoke test during the first arm, so small differences should be treated cautiously. Full campaigns and regression runs followed the timing series.
+
+### Uncapped opening day
+
+14,400 steps. CPU measures process time during the ready/go to done interval, excluding setup, censuses and saving. Simulation measures elapsed time in instrumented advancement and rounds to wall time here. Planner calls count detailed utility decisions. Routes include shared path queries. Strategic entries show assessments / rounds / actions, including follow-up. LEGACY uses no strategic scheduler.
+
+| Mode / policy | Seed | CPU s | Wall s | Simulation s | Planners | Routes | Strategic work | All actions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY / ORIGINAL | 4815 | 32.25 | 32.59 | 32.59 | 291,119 | 61,581 | — | 93,295 |
+| HYBRID / ORIGINAL | 4815 | 7.89 | 8.00 | 8.00 | 927 | 25,022 | 1,200 / 48,659 / 51,952 | 54,384 |
+| LEGACY / REVISED | 4815 | 40.45 | 40.90 | 40.90 | 261,955 | 73,213 | — | 156,906 |
+| HYBRID / REVISED | 4815 | 25.55 | 25.90 | 25.90 | 1,161 | 89,711 | 1,200 / 110,205 / 139,771 | 147,682 |
+| LEGACY / ORIGINAL | 23 | 31.73 | 31.94 | 31.94 | 292,487 | 59,804 | — | 87,013 |
+| HYBRID / ORIGINAL | 23 | 7.97 | 7.98 | 7.98 | 1,334 | 25,810 | 1,200 / 48,996 / 53,101 | 54,826 |
+| LEGACY / REVISED | 23 | 42.06 | 42.42 | 42.42 | 261,173 | 73,243 | — | 158,320 |
+| HYBRID / REVISED | 23 | 25.77 | 25.89 | 25.89 | 1,426 | 90,185 | 1,200 / 111,160 / 139,382 | 146,835 |
+
+Mean CPU was 31.99 / 7.93 seconds in ORIGINAL and 41.26 / 25.66 in REVISED, LEGACY / HYBRID. Policy cost rose 29% and 224% respectively. HYBRID / REVISED still used 20% less CPU than LEGACY / ORIGINAL, but requested more routes than either LEGACY policy. It dispatched 62,041 / 61,689 session rounds on 4815 / 23. Session counters overlap the level counters. The same 1,200 assessments drove over twice as many strategic rounds. Count this extra work alongside the reduction in detailed calls. Isolating its CPU share requires profiling. The four ORIGINAL day saves matched Stage 10 and both REVISED 4815 saves matched B10. See [B10](#b10-measurements) for scheduling variance on this host.
+
+### Play and sleep on 4815
+
+Each timing triple gives CPU / wall / simulation seconds. The six searches in 12 minutes use 120 steps. The full 0–50 AP sleep uses 15,000. Rendered intervals include entry and exit at 1536×864, vsync disabled and 60 fps cap. Time spent advancing on the sleep worker overlaps frame presentation. Never add the two columns. Each headless and rendered pair agreed on actions, planner calls, routes, RNG, census and ending AP. Each sleep pair also produced identical full-save hashes.
+
+| Mode / policy | Case | Headless seconds | Rendered seconds | Frames | p50 / p95 / p99 / worst ms |
+| --- | --- | ---: | ---: | ---: | ---: |
+| LEGACY / ORIGINAL | Play | 1.31 / 1.28 / 1.28 | 4.13 / 12.01 / 1.44 | 715 | 16.67 / 23.47 / 35.15 / 52.84 |
+| HYBRID / ORIGINAL | Play | 0.05 / 0.03 / 0.03 | 3.03 / 11.99 / 0.10 | 718 | 16.67 / 16.71 / 16.90 / 48.11 |
+| LEGACY / REVISED | Play | 1.59 / 1.59 / 1.59 | 4.42 / 12.01 / 1.75 | 716 | 16.67 / 25.97 / 31.69 / 46.90 |
+| HYBRID / REVISED | Play | 0.06 / 0.05 / 0.05 | 2.78 / 12.00 / 0.11 | 718 | 16.67 / 16.71 / 19.29 / 48.07 |
+| LEGACY / ORIGINAL | Sleep | 35.44 / 35.88 / 35.88 | 42.78 / 47.06 / 37.27 | 2,822 | 16.67 / 16.68 / 16.69 / 40.79 |
+| HYBRID / ORIGINAL | Sleep | 9.20 / 9.23 / 9.23 | 12.98 / 46.98 / 11.95 | 2,815 | 16.67 / 16.69 / 16.72 / 77.14 |
+| LEGACY / REVISED | Sleep | 44.83 / 45.56 / 45.56 | 51.28 / 47.80 / 46.33 | 2,866 | 16.67 / 16.68 / 16.69 / 54.93 |
+| HYBRID / REVISED | Sleep | 28.42 / 28.63 / 28.63 | 42.83 / 46.95 / 30.70 | 2,817 | 16.67 / 16.68 / 16.70 / 20.89 |
+
+All four sleeps peaked on wake. LEGACY / REVISED achieved 31.38×, close to its worker limit. The others finished near the 46.875-second pacing floor. Stage 10 saw HYBRID wake frames above 100 ms and a 66.56-second LEGACY sleep. One new observation per arm cannot bound the tail. CPU sampling granularity matters particularly for the 30–50 ms headless play cases. Repeat established sieges, high movement and late saves before drawing general conclusions on responsiveness or 64× sleep. Concurrent audit timings include observer overhead and are unsuitable for speed comparisons.
+
+### Day-30 continuations
+
+[Eight late measurements](../reports/npc-behaviour-b11-late.jsonl) used the same timer boundaries with the new optional `late` case. Load the corresponding day-30 stationary Private save, keep its mode and policy and advance the next 120 game minutes, 1,200 steps, without diagnostic observers. Only new actions count. The [verifier](../tools/verify_npc_comparison.py) joins each source hash and initial population to the campaign endpoint. Run order reversed on 10973. Each HYBRID run had 100 strategic assessments.
+
+| Mode / policy | Seed | CPU s | Wall s | Simulation s | Planners | Routes | Strategic rounds / actions | All actions |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| LEGACY / ORIGINAL | 4815 | 3.77 | 3.78 | 3.78 | 27,561 | 13,981 | — | 5,986 |
+| HYBRID / ORIGINAL | 4815 | 0.80 | 0.77 | 0.77 | 167 | 1,462 | 2,800 / 4,081 | 4,298 |
+| LEGACY / REVISED | 4815 | 7.25 | 7.36 | 7.36 | 25,430 | 7,660 | — | 15,040 |
+| HYBRID / REVISED | 4815 | 2.20 | 2.26 | 2.26 | 153 | 1,700 | 5,070 / 7,091 | 7,639 |
+| LEGACY / ORIGINAL | 10973 | 3.80 | 3.82 | 3.82 | 28,125 | 12,944 | — | 6,130 |
+| HYBRID / ORIGINAL | 10973 | 0.80 | 0.77 | 0.77 | 26 | 1,446 | 2,921 / 4,574 | 4,629 |
+| LEGACY / REVISED | 10973 | 7.44 | 7.41 | 7.41 | 26,343 | 8,671 | — | 15,849 |
+| HYBRID / REVISED | 10973 | 2.22 | 2.21 | 2.21 | 12 | 2,360 | 5,341 / 7,472 | 7,952 |
+
+The two LEGACY / REVISED windows took almost twice the CPU of LEGACY / ORIGINAL even with fewer route queries. More surviving workers and more commands make these materially different workloads. Each 120-minute window has just 3.75 wall seconds available at 32×. Both LEGACY / REVISED samples exceeded that budget in uncapped headless advancement. This suggests a risk for late sleep. Actual recovery uses different paths and presentation, so no late rendered speed follows from these samples. HYBRID / REVISED stayed below budget, with many fewer surviving humans than LEGACY / REVISED. Neither seed isolates the cost of a particular decision. Active exposure also varies sharply, especially the 12 versus 153 HYBRID / REVISED planner calls. The CPU sampler polls about every 25 ms, which matters for subsecond runs.

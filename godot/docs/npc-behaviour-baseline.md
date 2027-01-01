@@ -1,4 +1,6 @@
-# NPC behaviour baseline · B0 through B10
+# NPC behaviour baseline · B0 through B11
+
+[B11 comparison](npc-behaviour-comparison.md) · [Measurements and reproduction](#b11-measurements) · 31 December 2026
 
 [B10 preferences and local coordination](#b10-measurements) · 31 December 2026
 
@@ -1181,3 +1183,47 @@ node godot/tools/verify_npc_behaviour_b10.mjs $b9 $b10 "$dir/ORIGINAL.log" "$dir
 ```
 
 Short paired weeks cannot establish long-term viability or benefits to a moving player. Unobserved trips from other rooms can overlap and stale notices can delay replacement. Leave the independent holdouts, longer player intervention studies and rendered timing for later work.
+
+## B11 measurements
+
+31 December 2026 · [Four-way findings](npc-behaviour-comparison.md) · [Metric definitions](npc-behaviour-design.md#b11-comparison) · [Timing](world-simulation-baseline.md#b11-measurements)
+
+Use Windows PowerShell 7 with Python 3.13 and the imported Godot 4.7.2 .NET Debug project at `7cf203d` plus these diagnostic files. From the repository root set `$engine` as in [Stage 0](world-simulation-baseline.md#reproduction). Run the timing section serially before starting concurrent diagnostics. Each call creates a separate result directory. Leave the project settings unchanged.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+$runner = './godot/tools/world_simulation_baseline.ps1'
+$paths = foreach ($seed in 4815,23) {
+    $arms = 'LEGACY ORIGINAL','HYBRID REVISED','HYBRID ORIGINAL','LEGACY REVISED'
+    $cases = 'play','ui-play','sleep','ui-sleep','day'
+    if ($seed -eq 23) { [array]::Reverse($arms); $cases = @('day') }
+    foreach ($arm in $arms) {
+        $mode,$policy = $arm.Split(' ')
+        & $runner -GodotPath $engine -Populations 4000 -Seeds $seed -Cases $cases -SimulationMode $mode -BehaviourPolicy $policy |
+            Where-Object { $_ -like 'Results in *' } | ForEach-Object { $_.Substring(11) }
+    }
+}
+python -B godot/tools/run_npc_comparison.py $engine --timings @paths
+python -B godot/tools/run_npc_comparison.py $engine --regression
+$batch = 'b11_' + [guid]::NewGuid().ToString('N').Substring(0,10)
+python -B godot/tools/run_npc_comparison.py $engine --workers 10 --batch $batch
+$late = foreach ($seed in 4815,10973) {
+    $arms = 'LEGACY ORIGINAL','HYBRID REVISED','HYBRID ORIGINAL','LEGACY REVISED'
+    if ($seed -eq 10973) { [array]::Reverse($arms) }
+    foreach ($arm in $arms) {
+        $mode,$policy = $arm.Split(' ')
+        & $runner -GodotPath $engine -Populations 4000 -Seeds $seed -Cases late -SimulationMode $mode -BehaviourPolicy $policy -ComparisonBatch $batch |
+            Where-Object { $_ -like 'Results in *' } | ForEach-Object { $_.Substring(11) }
+    }
+}
+Get-Content -LiteralPath $late | Set-Content -Encoding utf8 godot/reports/npc-behaviour-b11-late.jsonl
+python -B godot/tools/verify_npc_comparison.py
+```
+
+The [runner](../tools/run_npc_comparison.py) uses disposable projects for tests that write fixture files. The other runs use an isolated user directory for each process. Reduce the worker count on shared machines. The [verifier](../tools/verify_npc_comparison.py) runs independently against the archived evidence and regenerates the [per-seed checkpoints](../reports/npc-behaviour-b11-checkpoints.csv) and [daily trend chart](../reports/npc-behaviour-b11-trends.svg). The [daily archive](../reports/npc-behaviour-b11-campaigns.jsonl.gz) contains the complete Godot JSONL compressed with gzip, including terminal save fingerprints. The [timing log](../reports/npc-behaviour-b11-performance.jsonl) embeds ordered microsecond intervals. Separate [ORIGINAL](../reports/npc-behaviour-b11-original.jsonl) and [REVISED](../reports/npc-behaviour-b11-revised.jsonl) controls permit comparisons to B0 and B10. Keep the [current replay](../reports/npc-behaviour-b11-replay.jsonl) distinct from the [regression and migration logs](../reports/npc-behaviour-b11-regression.jsonl).
+
+### B11 evidence and interpretation
+
+Final archive verification on 1 January 2027 covered 23 matched openings in four configurations, 4,016 daily observations, 92 terminal reloads, 576 selected checkpoints, 420 opportunity controls, 102 regression processes, eight continuations and 32 timing records. The [late timing log](../reports/npc-behaviour-b11-late.jsonl) links to the campaign saves by hash. The new comparison runner uses only the saved cities from its named batch for this final measurement. Reuse a batch name only for the same code and inputs.
+
+For the two 30-day Malton openings, human XP per survivor-day rose from 3.84 to 17.15 in LEGACY and 1.49 to 9.44 in HYBRID. Seven-day survival after standing reached 183 / 195 under LEGACY / REVISED and 104 / 250 under HYBRID / REVISED. In the smaller Medium cities the aggregate day-30 advantage of each revised policy vanished by day 60. Retain the defaults. See the [comparison](npc-behaviour-comparison.md) for the movement trials, outliers and recovery evidence.

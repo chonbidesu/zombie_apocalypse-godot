@@ -2,7 +2,7 @@
 
 [Design and constraints](world-simulation-design.md) · [Benchmark baseline](world-simulation-baseline.md) · [Raw Stage 0 measurements](../reports/world-simulation-baseline.jsonl)
 
-**Phase II status · B10 implemented.** [NPC progress](npc-behaviour-progress.md) · [Current assessment](npc-behaviour-baseline.md#b10-measurements) · [Earlier balance experiments](world-simulation-balance.md). REVISED is experimental. ORIGINAL retains the reference decisions. Balance tuning is deferred.
+**Phase II status · B11 comparison complete.** [NPC progress](npc-behaviour-progress.md) · [Four-way assessment](npc-behaviour-comparison.md) · [Current timings](world-simulation-baseline.md#b11-measurements). Retain LEGACY and ORIGINAL. REVISED remains experimental. Balance tuning is deferred.
 
 **Current status · Stage 10 validation complete.** The [comparison report](world-simulation-comparison.md) recommends retaining LEGACY. Balance, wake stalls and original v1/v2 save verification remain open. Both modes use the [deadline-aware clock](world-simulation-design.md#stage-9--deadline-aware-advancement) by default. Sleep still targets 32× with an optional 64× setting. LEGACY remains the default and runs utility AI citywide. HYBRID coordinates persistent world events across active utility AI, neighbourhood work and strategic suburb assessments. Every NPC remains indexed at a real block. Saves use v10 and load v1–v9. Suburb classifications remain internal diagnostics. The [starting XP](starting-xp-balance.md) and [staggered experience](experienced-city-balance.md) investigations remain separate from new-game settings and skill priorities.
 
@@ -268,6 +268,12 @@ Completed 27 December 2026.
 
 * Shared [identity-based choices](npc-behaviour-design.md#b10-preferences-and-local-coordination) across REVISED schedules. The existing owner records bounded room reports and rechecks actions. Reused the party, memory, inventory and AP systems. No new scheduling pass, migration or default change.
 * [Regression](../reports/npc-behaviour-b10-regression.jsonl) passed 12,887 checks in 39 runs. Matched all 210 ORIGINAL controls and verified eight campaign reloads. [Paired weeks](npc-behaviour-baseline.md#b10-measurements) showed more gifts and more standing refuges alongside additional human losses. [CPU measurements](world-simulation-baseline.md#b10-measurements) were close on a fixed processor and varied considerably with ordinary scheduling. Long-run outcomes, delayed replacements and moving-player timing remain open.
+
+## Phase II · B11 four-way validation · 1 January 2027
+
+* Ran the [Stage 10 benchmark](world-simulation-baseline.md#b11-measurements) on 31 December with each policy and mode, then added an optional two-hour headless continuation from each of eight day-30 saves. Mean opening CPU was 31.99 / 7.93 seconds under ORIGINAL and 41.26 / 25.66 under REVISED in LEGACY / HYBRID. Rendered sleep took 46.95–47.80 seconds. The longest wake frame was 77 ms. The late LEGACY / REVISED windows exceeded the 32× wall budget. Repeat those measurements with rendered recovery.
+* [Campaigns and controls](npc-behaviour-comparison.md) covered 92 cities, 4,016 daily audits, 92 reloads, 102 regression processes and 420 trials. The four-way comparison retained population and ownership accounting, matched the 764 Stage 10 observations and reproduced 14 comparable terminal hashes. All 18,998 continuation commands and purchases matched. One transient offline ticket changed during load. Historical v3 naming changes and missing authentic v1/v2 files remain open.
+* Keep both fallbacks, the deadline-aware clock and all project defaults. HYBRID / REVISED retained a CPU advantage against LEGACY but lost many established shelters and recovered patients. Further work on long-term recovery, player intervention and mature-city frame cost is deferred. No gameplay, migration or release changes.
 
 ## After every stage
 

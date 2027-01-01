@@ -2,7 +2,7 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed after B10 · 31 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed after B11 · 31 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
@@ -418,3 +418,7 @@ The strategic study can vary the full-release XP denominator and stop after sust
 The [B10 decisions](npc-behaviour-design.md#b10-preferences-and-local-coordination) use the same deterministic identity inputs in detailed and collective work. Only the simulation owner records successful dispatches. Service party selection uses visible queue size, with ordinary individual work available for one patient. No new district scans, utility turns for distant actors, clock deadlines or population changes. Existing supply, shelter, movement, treatment and transfer validators remain authoritative.
 
 Profiles derive from the existing seed, occupation and ID. Sparse v10 block records add three validated minutes for equipment and entry trips and up to four local service notices. Absence is valid. No migration. ORIGINAL ignores these notices and remains the default independently of LEGACY or HYBRID. See the [paired measurements](world-simulation-baseline.md#b10-measurements).
+
+## Phase II · B11 comparison
+
+The [four-way comparison](npc-behaviour-design.md#b11-comparison) is test-only. It runs each city in a separate process with its own owner and user data. Player travel uses ordinary actions on that owner. Daily reads use the existing independent suburb index, population registry and individual ticket checks. No new cross-level scheduling, planning, AI knowledge or dynamic balancing. The Stage 10 benchmark remains separate from the instrumented campaigns. The project keeps LEGACY and ORIGINAL, independent configuration and both fallbacks. Saves remain v10 with no migration.

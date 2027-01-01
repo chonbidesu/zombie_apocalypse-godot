@@ -3,15 +3,19 @@ param(
     [Parameter(Mandatory)][string]$GodotPath,
     [ValidateRange(2,4000)][int[]]$Populations = @(1000,3000,4000),
     [int[]]$Seeds = @(4815),
-    [ValidateSet('day','play','rest','sleep','ui-play','ui-rest','ui-sleep')]
+    [ValidateSet('day','play','rest','sleep','ui-play','ui-rest','ui-sleep','late')]
     [string[]]$Cases = @('day','play','rest','sleep','ui-play','ui-rest','ui-sleep'),
     [ValidateSet('LEGACY','HYBRID')][string]$SimulationMode = 'LEGACY',
     [ValidateSet('PROJECT','FIXED','DEADLINE')][string]$ClockMode = 'PROJECT',
     [ValidateSet('PROJECT','STANDARD','ACCELERATED')][string]$SleepMode = 'PROJECT',
     [switch]$DisableWhack,
-    [ValidateSet('ORIGINAL','REVISED')][string]$BehaviourPolicy = 'ORIGINAL'
+    [ValidateSet('ORIGINAL','REVISED')][string]$BehaviourPolicy = 'ORIGINAL',
+    [ValidatePattern('^[a-zA-Z_][a-zA-Z_0-9]*$')][string]$ComparisonBatch
 )
 $ErrorActionPreference = 'Stop'
+if (($Cases -contains 'late') -and (!$ComparisonBatch -or $Populations.Count -ne 1 -or $Populations[0] -ne 4000)) {
+    throw 'The late case requires -ComparisonBatch and -Populations 4000.'
+}
 $engine = (Resolve-Path -LiteralPath $GodotPath).Path
 if ($engine -like '*_console.exe') { throw 'Specify the non-console Godot executable.' }
 $project = Split-Path $PSScriptRoot
@@ -34,6 +38,7 @@ try {
                 $env:LOCALAPPDATA = Join-Path $dir 'local'
                 $flags = if ($case -like 'ui-*') { '--disable-vsync --max-fps 60 --resolution 1536x864' } else { '--headless' }
                 $arguments = "$flags --audio-driver Dummy --log-file .runtime/$run/engine.log --script res://tests/world_simulation_baseline.gd -- $run $mode $count $seed $SimulationMode $ClockMode $SleepMode $BehaviourPolicy"
+                if ($mode -eq 'late') { $arguments += " $ComparisonBatch" }
                 $engineProcess = Start-Process -FilePath $engine -WorkingDirectory $project -WindowStyle Hidden -ArgumentList $arguments -PassThru
                 $timer = [Diagnostics.Stopwatch]::StartNew()
                 $ready = Join-Path $dir 'ready'
