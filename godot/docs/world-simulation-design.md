@@ -2,7 +2,7 @@
 
 [Stage progress](world-simulation-progress.md) · [Stage 0 audit and measurements](world-simulation-baseline.md)
 
-**Last reviewed after B11 · 31 December 2026.** The existing Godot implementation is authoritative. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
+**Last reviewed · 1 January 2027.** The existing Godot implementation is authoritative. The [statistical simulation plan](statistical-simulation-plan.md) is a proposal. The objective is to reduce CPU use and improve time advancement while preserving the experience of playing a persistent, single-player Malton.
 
 ## Current architecture
 
@@ -422,3 +422,7 @@ Profiles derive from the existing seed, occupation and ID. Sparse v10 block reco
 ## Phase II · B11 comparison
 
 The [four-way comparison](npc-behaviour-design.md#b11-comparison) is test-only. It runs each city in a separate process with its own owner and user data. Player travel uses ordinary actions on that owner. Daily reads use the existing independent suburb index, population registry and individual ticket checks. No new cross-level scheduling, planning, AI knowledge or dynamic balancing. The Stage 10 benchmark remains separate from the instrumented campaigns. The project keeps LEGACY and ORIGINAL, independent configuration and both fallbacks. Saves remain v10 with no migration.
+
+## Proposed statistical resolution
+
+[Plan](statistical-simulation-plan.md) · 1 January 2027. The candidate would replace repeated distant block dispatches with time-bounded jobs and sampled transitions. It would retain the existing three levels and single writer, with explicit handoff, save and rollback tests. Only [profiling and probability controls](statistical-simulation-study.md) exist. No production resolver, migration or new mode is enabled.

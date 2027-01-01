@@ -1079,3 +1079,9 @@ All four sleeps peaked on wake. LEGACY / REVISED achieved 31.38×, close to its 
 | HYBRID / REVISED | 10973 | 2.22 | 2.21 | 2.21 | 12 | 2,360 | 5,341 / 7,472 | 7,952 |
 
 The two LEGACY / REVISED windows took almost twice the CPU of LEGACY / ORIGINAL even with fewer route queries. More surviving workers and more commands make these materially different workloads. Each 120-minute window has just 3.75 wall seconds available at 32×. Both LEGACY / REVISED samples exceeded that budget in uncapped headless advancement. This suggests a risk for late sleep. Actual recovery uses different paths and presentation, so no late rendered speed follows from these samples. HYBRID / REVISED stayed below budget, with many fewer surviving humans than LEGACY / REVISED. Neither seed isolates the cost of a particular decision. Active exposure also varies sharply, especially the 12 versus 153 HYBRID / REVISED planner calls. The CPU sampler polls about every 25 ms, which matters for subsecond runs.
+
+## Statistical feasibility measurements
+
+1 January 2027 · [Study and reproduction](statistical-simulation-study.md) · [Raw HYBRID timing profiles](../reports/npc-statistical-profile.jsonl) · [Raw timing and probability histograms](../reports/npc-statistical-trials.jsonl)
+
+On the B11 host, eight instrumented windows matched the B11 censuses and work counters. Far resolution consumed 88.5% of REVISED opening elapsed time and 85.5% of late elapsed time. Median isolated probability sampling was 3.03–3.61× faster for first finds and 13.13–18.07× faster for unopposed breaches. These exclude gameplay and table construction. No integrated statistical CPU or frame measurement yet.

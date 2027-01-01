@@ -265,3 +265,7 @@ B11 freezes the B10 game at `7cf203d`. The [comparison observer](../tests/npc_be
 * **Continuity.** In addition to each terminal save, a [separate replay](../tests/npc_comparison_replay.gd) splits a live Medium run after 721 minutes. Compare the next 360 minutes to 119 + 241 after reload, then run another 360 minutes on both sides of the comparison, crossing midnight. Check ordered inputs to the resolver, purchases, actor fields, block differences, event state, metrics and RNG. Keep any divergence visible. [Historical migration](../tests/world_simulation_validation_test.gd) remains a distinct test.
 
 See the [B11 results](npc-behaviour-comparison.md) for limitations and the default recommendation.
+
+## Proposed statistical behaviour
+
+[Statistical simulation plan](statistical-simulation-plan.md) · 1 January 2027. The proposal groups eligible work and samples progress through the next interruption. Keep inventory, AP, risk, knowledge and rewards on the actual participants. The [probability experiments](statistical-simulation-study.md) are diagnostic only. Current decisions, defaults and saves remain as in B11.

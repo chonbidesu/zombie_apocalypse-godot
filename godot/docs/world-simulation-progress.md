@@ -1,5 +1,7 @@
 # World simulation progress
 
+[Proposed statistical simulation](statistical-simulation-plan.md) · [Feasibility results](statistical-simulation-study.md) · 1 January 2027. Gameplay remains at B11.
+
 [Design and constraints](world-simulation-design.md) · [Benchmark baseline](world-simulation-baseline.md) · [Raw Stage 0 measurements](../reports/world-simulation-baseline.jsonl)
 
 **Phase II status · B11 comparison complete.** [NPC progress](npc-behaviour-progress.md) · [Four-way assessment](npc-behaviour-comparison.md) · [Current timings](world-simulation-baseline.md#b11-measurements). Retain LEGACY and ORIGINAL. REVISED remains experimental. Balance tuning is deferred.
@@ -274,6 +276,10 @@ Completed 27 December 2026.
 * Ran the [Stage 10 benchmark](world-simulation-baseline.md#b11-measurements) on 31 December with each policy and mode, then added an optional two-hour headless continuation from each of eight day-30 saves. Mean opening CPU was 31.99 / 7.93 seconds under ORIGINAL and 41.26 / 25.66 under REVISED in LEGACY / HYBRID. Rendered sleep took 46.95–47.80 seconds. The longest wake frame was 77 ms. The late LEGACY / REVISED windows exceeded the 32× wall budget. Repeat those measurements with rendered recovery.
 * [Campaigns and controls](npc-behaviour-comparison.md) covered 92 cities, 4,016 daily audits, 92 reloads, 102 regression processes and 420 trials. The four-way comparison retained population and ownership accounting, matched the 764 Stage 10 observations and reproduced 14 comparable terminal hashes. All 18,998 continuation commands and purchases matched. One transient offline ticket changed during load. Historical v3 naming changes and missing authentic v1/v2 files remain open.
 * Keep both fallbacks, the deadline-aware clock and all project defaults. HYBRID / REVISED retained a CPU advantage against LEGACY but lost many established shelters and recovered patients. Further work on long-term recovery, player intervention and mature-city frame cost is deferred. No gameplay, migration or release changes.
+
+## Statistical simulation planning · 1 January 2027
+
+[Proposed stages and gates](statistical-simulation-plan.md) follow B11 at `3023dce`. Eight instrumented HYBRID windows reproduced the B11 workloads. Distant block resolution took 88.5% of elapsed opening time under REVISED. [Conditional sampling trials](statistical-simulation-study.md) reproduced search and breach distributions. Full-city CPU, causal interruptions, autonomous recovery and endgame influence under the proposed design remain unmeasured. Retain existing defaults and fallbacks.
 
 ## After every stage
 

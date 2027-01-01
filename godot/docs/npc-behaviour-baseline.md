@@ -1227,3 +1227,9 @@ The [runner](../tools/run_npc_comparison.py) uses disposable projects for tests 
 Final archive verification on 1 January 2027 covered 23 matched openings in four configurations, 4,016 daily observations, 92 terminal reloads, 576 selected checkpoints, 420 opportunity controls, 102 regression processes, eight continuations and 32 timing records. The [late timing log](../reports/npc-behaviour-b11-late.jsonl) links to the campaign saves by hash. The new comparison runner uses only the saved cities from its named batch for this final measurement. Reuse a batch name only for the same code and inputs.
 
 For the two 30-day Malton openings, human XP per survivor-day rose from 3.84 to 17.15 in LEGACY and 1.49 to 9.44 in HYBRID. Seven-day survival after standing reached 183 / 195 under LEGACY / REVISED and 104 / 250 under HYBRID / REVISED. In the smaller Medium cities the aggregate day-30 advantage of each revised policy vanished by day 60. Retain the defaults. See the [comparison](npc-behaviour-comparison.md) for the movement trials, outliers and recovery evidence.
+
+## Statistical feasibility measurements
+
+1 January 2027 · [Study and reproduction](statistical-simulation-study.md) · [Per-campaign forecasts](../reports/npc-statistical-forecasts.csv) · [Planning targets](statistical-simulation-plan.md#proposed-decision-gates)
+
+The 23,440 district-day forecast checks use B11 stationary Private observations with seeds 10973 and 84239 excluded from fitting. Using standing human, hunter and held-site counts improved average directional prediction over colour in each run. Unconstrained joint draws retained a 7.56% risk of impossible local stocks. In 36 [isolated trials](../reports/npc-statistical-trials.jsonl) the largest total variation distance from the target distribution was .0101. Neither experiment tests sustained balance in a new engine.

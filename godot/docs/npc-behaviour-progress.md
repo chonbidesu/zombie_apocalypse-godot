@@ -1,5 +1,7 @@
 # NPC behaviour progress
 
+[Proposed statistical simulation](statistical-simulation-plan.md) · [Feasibility results](statistical-simulation-study.md) · 1 January 2027. Gameplay remains at B11.
+
 [Design and metric definitions](npc-behaviour-design.md) · [Performance and balance baseline](npc-behaviour-baseline.md) · [World simulation history](world-simulation-progress.md)
 
 **Current status · B11 comparison complete.** [Four-way results and recommendation](npc-behaviour-comparison.md) · [Reproduction](npc-behaviour-baseline.md#b11-measurements) · [CPU and frame evidence](world-simulation-baseline.md#b11-measurements). Retain LEGACY and ORIGINAL. HYBRID with REVISED is the preferred experimental configuration. The reserved seeds have now been observed.
@@ -127,3 +129,7 @@ Accept the observed outcomes as the B9 baseline. Eventual collapse is a valid ou
 * [Verification](../tools/verify_npc_comparison.py) passed all 4,016 daily records and 92 terminal checks, reproducing 764 Stage 10 campaign observations, 72 survivor observations, 32 B10 records and 14 comparable endpoint hashes. Two later survivor XP fields required separate validation against the older schema. All 102 regression processes and 420 opportunity controls passed. Eight [split replays](../reports/npc-behaviour-b11-replay.jsonl) agreed on 18,998 commands and purchases. One exhausted NPC had a later intermediate ticket on reload. Both genuine v3 files still renamed 22 NPCs. Authentic v1/v2 verification remains open.
 * The two long Malton runs per arm retained 1,740 / 1,140 humans with ORIGINAL and 3,949 / 1,834 with REVISED in LEGACY / HYBRID. In HYBRID, 104 of 250 observed returns lasted seven days under REVISED. Ten of twelve HYBRID random-map pairs had fewer humans with REVISED by day 60. Both sides regained territory but often lost it quickly.
 * [Mean opening CPU](world-simulation-baseline.md#b11-measurements) rose from 31.99 to 41.26 seconds in LEGACY and from 7.93 to 25.66 in HYBRID. Rendered waits remained near the clock floor. Keep LEGACY / ORIGINAL. Prioritize HYBRID / REVISED for experimental review of shelter loss, post-revival deaths and travel costs. Defer tuning, further holdouts and late rendered captures.
+
+## Statistical simulation planning · 1 January 2027
+
+Developed the [proposal](statistical-simulation-plan.md) after B11. Tested one-day district forecasts on 32 reserved-seed campaigns. Even the best of the three tested predictors assigned 7.56% probability to impossible local changes. The [study](statistical-simulation-study.md) motivates sampling eligible trips, contacts and work through interruptions. No gameplay implementation yet. Current risks include late service loss, poor returns after revival and the absence of evidence from active player interventions.
