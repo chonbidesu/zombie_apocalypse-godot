@@ -1,5 +1,5 @@
 extends SceneTree
-## Only the Stage 1 model profile is available. OS CPU measurements need run.ps1.
+## Isolated models only. OS CPU measurements need run.ps1.
 const Config = preload("res://scripts/pds/config.gd")
 const Metrics = preload("res://scripts/pds/metrics.gd")
 const Contract = preload("res://tests/pds/contract_test.gd")
@@ -39,8 +39,17 @@ func _initialize() -> void:
 
 
 func _run(profile: String) -> void:
-	if profile == "contract": _contract()
-	else: _probe()
+	if profile in ["contract", "model"]: _contract()
+	if profile == "probe": _probe()
+	if profile in ["ledger", "model"]:
+		var trial = load("res://tests/pds/ledger_test.gd").new()
+		trial.run(output)
+		checks += trial.checks
+		failures.append_array(trial.failures)
+		summary.ledger = trial.results
+		_store("ledger-checkpoints.json", trial.checkpoints)
+		if not trial.failures.is_empty(): _store("first-ledger-failure.json", trial.failures[0])
+		if not trial.results.get("complete", false): failures.append("incomplete ledger checks")
 	if checks <= 0: failures.append("no checks")
 	summary.checks = checks
 	summary.failures = failures

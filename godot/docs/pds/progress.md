@@ -1,6 +1,6 @@
-# PDS progress and handoff · Stage 2 is ready
+# PDS progress and handoff · Stage 3 is ready
 
-Stage 1 passed on both pinned Godot builds. Read the [Stage 1 record](#2027-01-01-stage-1-attempt-1), [rule audit](stage-1-audit.md) and [protocol](protocol.md). The next eligible request is Stage 2, an isolated ledger fixture. No PDS runtime activation or save migration yet.
+Stage 2 passed on both pinned Godot builds. Read the [Stage 2 record](#2027-01-01-stage-2-attempt-1), [protocol](protocol.md) and [Stage 1 audit](stage-1-audit.md). The next eligible request is Stage 3, isolated danger and topology fixtures. No PDS runtime activation or save migration yet.
 
 ## Starting in a new chat
 
@@ -17,8 +17,8 @@ The prerequisite column identifies the preceding gate. Every earlier stage must 
 | Stage | Scope in the plan | Requires | Status | Evidence to carry forward |
 |---|---|---|---|---|
 | 1 | [Audit and instrument](../population-dynamics-implementation-plan.md#stage-1-audit-and-instrument) | Stage request | [Passed](#2027-01-01-stage-1-attempt-1) | [Rule matrix and scans](stage-1-audit.md), type census, guards, runner, timing overhead and [protocol](protocol.md) |
-| 2 | [Ledger and ownership](../population-dynamics-implementation-plan.md#stage-2-ledger-and-ownership) | 1 | Ready to start | Seven-state census, conserved budgets, stable membership, anchors and fuzz tests |
-| 3 | [Danger and topology](../population-dynamics-implementation-plan.md#stage-3-danger-and-topology) | 2 | Pending | Five bands, pressure and exposure, directed access, slow census agreement |
+| 2 | [Ledger and ownership](../population-dynamics-implementation-plan.md#stage-2-ledger-and-ownership) | 1 | [Passed](#2027-01-01-stage-2-attempt-1) | Seven-state census, conserved budgets, stable membership, anchors and fuzz tests |
+| 3 | [Danger and topology](../population-dynamics-implementation-plan.md#stage-3-danger-and-topology) | 2 | Ready to start | Five bands, pressure and exposure, directed access, slow census agreement |
 | 4 | [Migration kernel](../population-dynamics-implementation-plan.md#stage-4-migration-kernel) | 3 | Pending | Conserved one-hop flows, depletion, drift, damping and symmetry |
 | 5 | [Conversion and recovery](../population-dynamics-implementation-plan.md#stage-5-conversion-and-recovery) | 4 | Pending | Human counts, service eligibility, transitions, deadlines and conditional odds |
 | 6 | [Progression, supply and built environment](../population-dynamics-implementation-plan.md#stage-6-progression-supply-and-built-environment) | 5 | Pending | Site work, repair anniversaries, AP, supply and progression feasibility |
@@ -131,3 +131,74 @@ The one-time command `& .\godot\tools\pds\run.ps1 -GodotPath $Godot -Suite Stage
 #### Handoff
 
 The player dropped out of the human census at death and counted again on injection while still down. Preserve that boundary, observed facts, paid failures, exact UID transfers and real ruin age. The test-only v10 reload used its own fresh file. Removing the standalone test path leaves ordinary game behavior unchanged. No live saves, release, Git operations that change history or default switches. Stage 2 can now build its isolated ledger and stub ownership checks against the live registry, including the required ≥100,000 seeded operations and whole-roster guard. Keep the observer cost separate and do not activate a distant scheduler.
+
+### 2027-01-01 Stage 2 attempt 1
+
+**Status** Passed. **Next eligible request** Stage 3, danger and topology. No later stage started.
+
+#### Scope and starting state
+
+Started at `4b698ca4066815033260224a0748494c34ac12e7` with the pre-existing modified `godot/docs/statistical-simulation-prompts.md` and untracked `godot/Malton Reborn/` untouched. Checked the [Stage 1 evidence](#2027-01-01-stage-1-attempt-1), both passing manifests, their full input inventories against disk, probe sample counts, checkpoint and trace hashes, and the two pinned engine versions and hashes. The existing import cache was present. Generated only the eight new script sidecars with Godot ResourceUID. Local date 1 January in UTC−04, run IDs use UTC on 2 January.
+
+#### Changes
+
+- [Ledger](../../scripts/pds/ledger.gd) builds from generated records using the live [seven-state classifier](../../scripts/population_registry.gd). Each NPC has one stable ID. The player stays exact in the source world, with a site, human flag and reserved item references in the fixture. Ordered spatial lists include zero. NPC bins exclude zero. The constant-time human count includes player and revivifying humans. State changes and simultaneous moves accept synthetic completed effects. Validate the whole batch, withdraw in ID order and attach once. No travel authorization, action resolution or city clock runs here.
+- [Sites](../../scripts/pds/sites.gd) keeps one tier per real site, owner area and population totals, counts by compartment, state and seeking, and sparse ordered occupancy. Site mask changes preserve population and location. The effective generation is the later of the site and resident revisions. Between remote tiers a remap moves the site's seven counters into or out of the unresolved 10×10 census without touching IDs. Local crossings update only occupants and revoke or issue [stub tickets](../../scripts/pds/calendar.gd) with stand, busy, think and offline restrictions. No distant tickets. This is fixture accounting, with no interest manager, topology or scheduler activation.
+- [Cohorts](../../scripts/pds/cohorts.gd) maintains two inverse-indexed pools per physical site, compartment and state, sparse opening AP/XP and wound distributions, fixed stock counts and joint technician/dose and builder/tool access. Generation records are cold evidence. A UID handover changes the two indexed contributions. No per-resident refill, XP or inventory loop runs at distance. Unbound exposure, work and search counts split with seeded integer rounding. Exact claims follow their selected token. [Random v1](../../scripts/pds/random.gd) uses a fixed 32-bit integer mix with high-word vectors, sorted rank and ID tie-break, then a seeded episode offset. A small withdrawal probes just the requested number. Slot order cannot affect draws.
+- [Continuity](../../scripts/pds/continuity.gd) separates historical identification, demotion and the resolved cursor. Synthetic kit finds reserve deterministic UIDs before the first read. The same allocation survives a split, handover or reload. A repeat cannot spend it again. [Codec](../../scripts/pds/codec.gd) stores a checksummed, object-free Godot Variant relative to the same generated world, validates in a detached ledger and reconstructs secondary indexes and tickets. Scope is internal checkpoints only. No ordinary saves or converter. The [config](../../scripts/pds/config.gd), [entry](../../tests/pds/run.gd) and [wrapper](../../tools/pds/run.ps1) retain the Stage 1 profile.
+
+#### Verification from repository root
+
+PowerShell 7.7.0, Windows 11 Home build 26300, i5-13400F, 16 logical processors, 17,003,499,520 usable bytes, Balanced, RTX 4060 driver 32.0.16.1088, .NET SDK 11.0.100. [Stage 2 protocol](protocol.md#stage-2-addendum--2027-01-01), profile `audit-v1`, seed 731021, imported editor cache, Godot 4.7.2 ed1daf0bf debug, dummy display, one writer. The wrapper uses `godot/` as working directory with a distinct `.runtime/pds/<build>/<run-id>/<case>` root per invocation. Both manifests retain commands, input hashes, process clocks and host details. The envelope remained sealed.
+
+```powershell
+$Godot = 'C:\Program Files (x86)\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64_console.exe'
+$Standard = "$env:USERPROFILE\Downloads\Godot_v4.7.2-stable_win64.exe\Godot_v4.7.2-stable_win64_console.exe"
+& .\godot\tools\pds\run.ps1 -GodotPath $Standard -Suite Stage2
+& .\godot\tools\pds\run.ps1 -GodotPath $Godot -Suite Stage2 -CommonRules
+```
+
+The wrapper runs the earlier contract and observer fixtures followed by `--headless --path godot --script res://tests/pds/run.gd -- --scenario=pds --through=2 --suite=model --case=ledger`. For model-only runs omit `--case` to include the contract and ledger in one invocation. Use the wrapper for CPU measurements. Reports under `godot/reports/pds/audit-v1/` are ignored and machine-local.
+
+#### Checks and replay
+
+[Standard manifest](../../reports/pds/audit-v1/standard/20270102-034550-99ac6ab0/manifest.json) and [.NET manifest](../../reports/pds/audit-v1/mono/20270102-034728-dddb8640/manifest.json) have input digest `1EBE319DC9246E9F29D3BD4C1B5773767242D6B39C87F01DAFD1D45289FBC8FA`. Rechecked manifest file hashes against the final implementation. See the [standalone ledger test](../../tests/pds/ledger_test.gd), [standard checks](../../reports/pds/audit-v1/standard/20270102-034550-99ac6ab0/ledger/checks.json) and [.NET checks](../../reports/pds/audit-v1/mono/20270102-034728-dddb8640/ledger/checks.json).
+
+- Each build passed 101,246 ledger assertions. The 32-NPC random hospital fixture ran exactly 100,000 successful seeded operations. There were 30,253 state updates, 14,924 transfers of three known UIDs, 19,835 single moves, 14,940 simultaneous two-ID batches, 19,948 owner changes and 100 exact round trips. In registry order the state updates numbered 4,319 / 4,362 / 4,391 / 4,241 / 4,397 / 4,219 / 4,324. Total counted affected IDs 185,966 including local handoffs. Cohort insertions plus removals 163,148 including initialization, identification and rebuilds up to the final reload.
+- The independent slow oracle rebuilt the ordinary registry and scanned the actor records every 250 operations. Zero differences in 400 checkpoints per build across ownership, masks, seven bins, seekers, player-inclusive humans, location, ticket constraints, ordered spatial IDs, anchors, UID holdings, AP/XP/HP histograms, supplies and joint roles. No fast-path roster passes. The deliberate unlabelled scan was blocked. A separate zero-NPC world retained the player. Rejected 17 malformed loads and 100 additional seeded duplicate-UID loads per build, including intact checksums over invalid content. The 100 negative batches also exercised inverse-slot damage, stale epochs, zero, empty requests and duplicate withdrawals. Source encodings stayed byte-identical.
+- Five synthetic finds from seven searches reserved IDs 2, 7, 6, 16 and 9 across named and unseen pools. Reverse reads after a split and rejoin gave the same UIDs and historical observations. Repeats, duplicate episodes and overdrafts failed to add items. A second episode, withdrawal of the last member, promotion and reload closed six total claims. No live loot or gameplay rewards.
+- The [standard checkpoint series](../../reports/pds/audit-v1/standard/20270102-034550-99ac6ab0/ledger/ledger-checkpoints.json) and [.NET series](../../reports/pds/audit-v1/mono/20270102-034728-dddb8640/ledger/ledger-checkpoints.json) have SHA-256 `8A4DD86438F96B1686564BBB3642B16D00F50215D36D2BA215D38F4763D4DE4D`. Both [pending claims](../../reports/pds/audit-v1/mono/20270102-034728-dddb8640/ledger/pending-claims.bin) and [final ledger](../../reports/pds/audit-v1/mono/20270102-034728-dddb8640/ledger/final-ledger.bin) files matched byte for byte between builds. Final payload digest `3486099d6bb949fe24f13d97308ff57b6f0cf50ffd03a163837526424426cb48`. No first divergence.
+- Both [standard](../../reports/pds/audit-v1/standard/20270102-034550-99ac6ab0/contract/checks.json) and [.NET](../../reports/pds/audit-v1/mono/20270102-034728-dddb8640/contract/checks.json) again passed 1,433 contract checks with the Stage 1 state and RNG trace hashes, 20 observer samples, eleven invalid-argument cases and a collision rejection. No alternate dispatches. Median CPU ms per 100,000 queries for plain, disabled, counter and trace modes were 343.750 / 500 / 1,546.875 / 1,828.125 on standard and 328.125 / 500 / 1,515.625 / 1,812.500 on .NET. [Standard](../../reports/pds/audit-v1/standard/20270102-034550-99ac6ab0/cpu.csv) and [.NET](../../reports/pds/audit-v1/mono/20270102-034728-dddb8640/cpu.csv) raw samples separate CPU from elapsed time.
+- [Standard](../../reports/pds/audit-v1/standard/20270102-034550-99ac6ab0/checks.json) passed 15/15 runner commands and [.NET](../../reports/pds/audit-v1/mono/20270102-034728-dddb8640/checks.json) passed 27/27. The 12 independent .NET rule scripts repeated the earlier 1,187 assertions plus [16,398 visibility and 16,400 light checks](../../reports/pds/audit-v1/mono/20270102-034728-dddb8640/npc_neighborhood.log) with zero differences.
+
+#### Standalone measurements
+
+Natural Malton generation, equal opening H/Z. Live size is the Godot static allocator delta across ledger construction on top of the existing world. Encoded size includes the mask, player references, generation evidence and checksum. Both include fixed map costs. Counts are per opening, with one seed. A physical group is a site, compartment and life-state slice. The neighbourhood denominator counts only nonempty unresolved areas.
+
+| NPCs | Occupied NPC sites | Singleton physical groups | Single-resident neighbourhoods | Encoded bytes / NPC | Live bytes / NPC |
+|---:|---:|---:|---:|---:|---:|
+| 250 | 247 | 248 / 249 (99.60%) | 15 / 88 | 1,602.54 | 10,140.50 |
+| 4,000 | 3,295 | 3,505 / 3,746 (93.57%) | 0 / 100 | 966.58 | 8,302.43 |
+
+Transfer fixture after generation. Placed 32 IDs at one of two otherwise vacant adjacent sites. Warmed each mode with 128 units. Five rotated samples per density and mode. The mask-only sample changes remote ownership 32,768 times, touching zero IDs. Each other sample moves 4,096 IDs in batches of 1, 8 or 32, returning to the starting site. Each changed ID costs two cohort and two spatial bucket operations. Per build 40/40 samples passed with 122,880 affected IDs and 245,760 operations on each index. No unrelated membership work, routine full scans or game RNG, AP, inventory or planner callbacks. These are counts of index changes. Sorted arrays can shift within a busy site.
+
+Microseconds per transaction, total sample time divided by transactions. CPU is median Windows user plus kernel time for the engine process across all threads. Inner wall is median / maximum by Godot ticks. With five samples nearest-rank p95 and p99 equal the maximum. Outer Stopwatch wall includes handshake overhead. The [standard CSV](../../reports/pds/audit-v1/standard/20270102-034550-99ac6ab0/ledger-cpu.csv), [.NET CSV](../../reports/pds/audit-v1/mono/20270102-034728-dddb8640/ledger-cpu.csv), [standard summary](../../reports/pds/audit-v1/standard/20270102-034550-99ac6ab0/ledger-timings.json) and [.NET summary](../../reports/pds/audit-v1/mono/20270102-034728-dddb8640/ledger-timings.json) retain all three clocks.
+
+| NPCs | IDs per transaction | Standard CPU | Standard wall | .NET CPU | .NET wall |
+|---:|---:|---:|---:|---:|---:|
+| 250 | 0 | 9.06 | 9.25 / 9.57 | 9.54 | 9.75 / 9.78 |
+| 250 | 1 | 83.92 | 86.11 / 97.06 | 83.92 | 86.91 / 88.68 |
+| 250 | 8 | 579.83 | 598.10 / 627.10 | 549.32 | 607.70 / 680.88 |
+| 250 | 32 | 2,319.34 | 2,330.13 / 2,468.31 | 2,197.27 | 2,310.28 / 2,402.30 |
+| 4,000 | 0 | 9.54 | 9.70 / 10.13 | 8.58 | 8.61 / 9.38 |
+| 4,000 | 1 | 87.74 | 86.17 / 90.73 | 80.11 | 80.54 / 81.16 |
+| 4,000 | 8 | 579.83 | 599.78 / 627.64 | 549.32 | 557.91 / 582.26 |
+| 4,000 | 32 | 2,441.41 | 2,503.55 / 2,527.72 | 2,197.27 | 2,191.50 / 2,220.99 |
+
+Godot reported the same live and encoded sizes on both builds, including about 31.67 MiB live at 4,000 IDs. Peak working sets through the ledger samples, including generation, checks and the world, were 353.14 MiB standard and 376.32 MiB .NET. Observed process threads 26–27 and 29–30 respectively. CPU granularity 15.625 ms. Two accessible processes accounted for 15.625 CPU ms each sample over 300.269 and 314.292 ms of pre-ledger wall time respectively. Host-wide contention and allocation churn are unknown. The separate observer probes showed higher costs than the earlier Stage 1 record. Use these descriptive timings only for this capture. No confirmation of later live performance gates.
+
+#### Development evidence and handoff
+
+Direct .NET development invocations used the ledger arguments above with `--quit-after 5`, fresh runtime directories and `PDS_RUN_ROOT=res://reports/pds/audit-v1/mono/<id>`. Retained the [smoke subset](../../reports/pds/audit-v1/mono/dev-20270102-033825-43c4a2/ledger/checks.json), [first parse failure](../../reports/pds/audit-v1/mono/dev-20270102-034032-cab164/dev.log), [fuzz pass with incomplete timing gate](../../reports/pds/audit-v1/mono/dev-20270102-034041-7624ac/ledger/checks.json), [measurement parse failure](../../reports/pds/audit-v1/mono/dev-20270102-034134-57cd4b/dev.log), [first direct measurements](../../reports/pds/audit-v1/mono/dev-20270102-034147-64a5fb/ledger/checks.json) and [expanded checks](../../reports/pds/audit-v1/mono/dev-20270102-034432-a40bb3/ledger/checks.json). Fixed two inferred Variant types. High physical singleton counts prompted the incremental unresolved census. Added kit reconciliation, more UID and corruption cases, and retained binary checkpoints. Changed test inputs explain the earlier fuzz digest. No change to shared rules or plan decisions.
+
+The original game, defaults and saves are unchanged. Omit the standalone runner to leave the experiment inactive. The Stage 1 suite remains selectable. No deployment, conversion, commit or release. No play, balance, campaign, legal migration, live reconstruction or city CPU claim. Stage 3 can now start from the generated ledger and independent census. Use real district and structure rules for the new danger and topology fixtures. Keep physical singletons as indexes, avoid a per-site decision loop and verify the zero-idle-work requirement when scheduling becomes eligible.

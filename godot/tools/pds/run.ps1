@@ -2,7 +2,7 @@
 [CmdletBinding(PositionalBinding=$false)]
 param(
     [Parameter(Mandatory)][string]$GodotPath,
-    [ValidateSet('Stage1')][string]$Suite = 'Stage1',
+    [ValidateSet('Stage1','Stage2')][string]$Suite = 'Stage1',
     [switch]$CommonRules,
     [switch]$SealValidation
 )
@@ -75,7 +75,7 @@ function Get-PdsBackgroundSample {
 }
 
 function Wait-PdsBoundary($Process, [string]$Marker) {
-    $limit = [datetime]::UtcNow.AddSeconds(35)
+    $limit = [datetime]::UtcNow.AddSeconds(90)
     while (-not [IO.File]::Exists($Marker)) {
         if ($Process.HasExited) { throw "Engine exited before $Marker" }
         if ([datetime]::UtcNow -gt $limit) { throw "Timeout waiting for $Marker" }
@@ -83,10 +83,11 @@ function Wait-PdsBoundary($Process, [string]$Marker) {
     }
 }
 
-function Measure-PdsProbes($Process) {
-    $dir = Join-Path $root 'probe'
+function Measure-PdsProbes($Process, [string]$Name) {
+    $dir = Join-Path $root $Name
+    $count = if ($Name -eq 'ledger') { 40 } else { 20 }
     $samples = @()
-    foreach ($index in 0..19) {
+    foreach ($index in 0..($count - 1)) {
         $key = Join-Path $dir ('{0:d2}' -f $index)
         Wait-PdsBoundary $Process "$key.ready"
         $Process.Refresh()
@@ -120,7 +121,8 @@ function Invoke-PdsEngine([string]$Name, [string[]]$Arguments, [string]$Reject =
     $info.Environment['APPDATA'] = $userRoot
     $info.Environment['LOCALAPPDATA'] = "$userRoot/local"
     $info.Environment['PDS_RUN_ROOT'] = "res://$relative"
-    $info.Environment['PDS_CPU_HANDSHAKE'] = if ($Name -eq 'probe') { '1' } else { '0' }
+    $timed = $Name -in 'probe','ledger'
+    $info.Environment['PDS_CPU_HANDSHAKE'] = if ($timed) { '1' } else { '0' }
     foreach ($arg in @('--headless','--path',$project,'--quit-after','5') + $Arguments) {
         $info.ArgumentList.Add($arg)
     }
@@ -132,7 +134,7 @@ function Invoke-PdsEngine([string]$Name, [string[]]$Arguments, [string]$Reject =
     $stdout = $process.StandardOutput.ReadToEndAsync()
     $stderr = $process.StandardError.ReadToEndAsync()
     try {
-        if ($Name -eq 'probe') { $samples = Measure-PdsProbes $process }
+        if ($timed) { $samples = Measure-PdsProbes $process $Name }
         if (-not $process.WaitForExit(180000)) { throw "$Name timed out" }
     } finally {
         if (-not $process.HasExited) { $process.Kill(); $process.WaitForExit() }
@@ -147,7 +149,7 @@ function Invoke-PdsEngine([string]$Name, [string[]]$Arguments, [string]$Reject =
         if ($entry.exitCode -ne 2 -or $log -notmatch $Reject) { throw "Expected rejection missing in $Name" }
     } elseif ($entry.exitCode -ne 0) {
         throw "$Name exited with $($entry.exitCode)"
-    } elseif ($Name -in 'contract','probe') {
+    } elseif ($Name -in 'contract','probe','ledger') {
         $result = Get-Content -Raw -LiteralPath "$root/$Name/checks.json" | ConvertFrom-Json -AsHashtable
         if (-not $result.passed -or $result.checks -le 0 -or $result.config.case -cne $Name -or
             $result.config.protocol -cne $protocol -or $log -notmatch "PDS_RESULT $Name ") {
@@ -155,6 +157,10 @@ function Invoke-PdsEngine([string]$Name, [string[]]$Arguments, [string]$Reject =
         }
         $entry.checks = $result.checks
         if ($Name -eq 'probe') { Write-PdsMeasurements $samples $result }
+        if ($Name -eq 'ledger') {
+            if (-not $result.ledger.complete -or $result.ledger.operations -lt 100000) { throw 'Incomplete ledger' }
+            Write-PdsMeasurements $samples $result.ledger 'ledger-'
+        }
     } elseif ($log -notmatch 'CHECKS:\s*[1-9]\d*') { throw "No checks ran for $Name" }
     $entry.passed = $true
     Write-Host "$Name passed"
@@ -169,23 +175,31 @@ function Get-PdsDistribution([double[]]$Values) {
     return $out
 }
 
-function Write-PdsMeasurements($Samples, $Result) {
-    if ($Samples.Count -ne 20 -or $Result.samples.Count -ne 20) { throw 'Incomplete measurement set' }
+function Write-PdsMeasurements($Samples, $Result, [string]$Prefix = '') {
+    $modes = if ($Prefix) {
+        foreach ($n in 250,4000) { foreach ($batch in 0,1,8,32) { "$n-$batch" } }
+    } else { 'plain','disabled','counts','trace' }
+    if ($Samples.Count -ne 5 * $modes.Count -or $Result.samples.Count -ne $Samples.Count) { throw 'Incomplete measurement set' }
     $rows = foreach ($sample in $Samples) {
         $data = $Result.samples[$sample.index]
+        if ($Prefix) {
+            $sample | Add-Member -NotePropertyMembers @{
+                affected=$data.affected; cohortOps=$data.bucket_ops; spatialOps=$data.spatial_ops; batch=$data.batch
+            }
+        }
         $sample | Add-Member -NotePropertyMembers @{
             mode=$data.mode; iterations=$data.n; innerMs=$data.usec/1000.0; traceRows=$data.rows
         } -PassThru
     }
-    $rows | Export-Csv -LiteralPath "$root/cpu.csv"
+    $rows | Export-Csv -LiteralPath "$root/${Prefix}cpu.csv"
     $stats = [ordered]@{}
-    foreach ($mode in 'plain','disabled','counts','trace') {
+    foreach ($mode in $modes) {
         $group = @($rows | Where-Object mode -EQ $mode)
         if ($group.Count -ne 5 -or ($group.cpuMs | Measure-Object -Sum).Sum -le 0) { throw "Missing $mode CPU data" }
         $stats[$mode] = @{innerMs=Get-PdsDistribution $group.innerMs; cpuMs=Get-PdsDistribution $group.cpuMs
             outerMs=Get-PdsDistribution $group.outerMs; iterations=$group[0].iterations}
     }
-    Write-PdsJson 'timings.json' $stats
+    Write-PdsJson "${Prefix}timings.json" $stats
 }
 
 $gpu = Get-Item -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000'
@@ -220,7 +234,7 @@ try {
     # The shared simulation contains dormant alternatives. PDS must have no
     # direct dependency on their controllers or any benchmark harness.
     $allowed = @('catalog.gd','extended_rules.gd','npc_ai.gd','npc_utility/location_memory.gd',
-        'simulation.gd','sleep_simulation.gd','world_builder.gd')
+        'simulation.gd','sleep_simulation.gd','world_builder.gd','population_registry.gd')
     $dependencies = foreach ($path in $paths | Where-Object { $_ -match '^(scripts|tests)/pds/' }) {
         $code = Get-Content -LiteralPath "$project/$path" -Raw
         foreach ($match in [regex]::Matches($code, '(?:\bextends\s+|\b(?:pre)?load\s*\(\s*)["'']res://([^"'']+)')) {
@@ -234,6 +248,7 @@ try {
     }
     $manifest.directDependencies = @($dependencies | Sort-Object -Unique)
     if ('scripts/simulation.gd' -notin $manifest.directDependencies) { throw 'Shared resolver missing' }
+    if ($SealValidation -and $Suite -ne 'Stage1') { throw 'Only Stage 1 establishes validation custody' }
     if ($SealValidation) { $manifest.seal = New-PdsValidationEnvelope }
     $sealedDir = Join-Path $project "reports/pds/$protocol/sealed"
     if (Test-Path -LiteralPath "$sealedDir/receipt.json") {
@@ -268,6 +283,13 @@ try {
     if ((Get-FileHash "$root/contract/checks.json").Hash -ne $oldHash) { throw 'Collision damaged prior evidence' }
     $manifest.loadBeforeProbe = Get-PdsBackgroundSample
     Invoke-PdsEngine 'probe' ($scriptArgs + $model + '--case=probe')
+    if ($Suite -eq 'Stage2') {
+        $ledger = @('--scenario=pds','--through=2','--suite=model')
+        Invoke-PdsEngine 'invalid-ledger' ($scriptArgs + $model + '--case=ledger') 'PDS_INVALID_ARGUMENTS'
+        Invoke-PdsEngine 'invalid-probe' ($scriptArgs + $ledger + '--case=probe') 'PDS_INVALID_ARGUMENTS'
+        $manifest.loadBeforeLedger = Get-PdsBackgroundSample
+        Invoke-PdsEngine 'ledger' ($scriptArgs + $ledger + '--case=ledger')
+    }
     if ($CommonRules) {
         foreach ($name in 'world','npc_balance','npc_neighborhood','npc_recovery','sleep','ruin_debt',
                 'fort_rules','free_running','barricade','search','survival','encumbrance') {
